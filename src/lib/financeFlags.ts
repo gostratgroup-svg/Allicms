@@ -48,7 +48,7 @@ export function getMonthlyFinanceFlagsByPatient({ invoices, billingMetadata, tim
   if (!billingMetadata || typeof billingMetadata !== 'object' || Array.isArray(billingMetadata)) return flags
   if (billingMetadata.billing_cycle !== 'per_statement' || billingMetadata.statement_schedule !== 'monthly') return flags
 
-  const statementDay = 27
+  const statementDay = Math.min(28, getPositiveMetadataNumber(billingMetadata, 'monthly_statement_day', 27))
   const orangeCycles = getPositiveMetadataNumber(billingMetadata, 'orange_flag_cycles', 1)
   const redCycles = getPositiveMetadataNumber(billingMetadata, 'red_flag_cycles', 2)
   const blackCycles = getPositiveMetadataNumber(billingMetadata, 'black_flag_cycles', 3)

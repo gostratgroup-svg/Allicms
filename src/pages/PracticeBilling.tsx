@@ -30,6 +30,7 @@ type BillingSettingsFormState = {
   allow_therapist_practice_number_overrides: boolean
   billing_cycle: BillingCycle
   statement_schedule: StatementSchedule
+  monthly_statement_day: string
   orange_flag_cycles: string
   red_flag_cycles: string
   black_flag_cycles: string
@@ -47,6 +48,7 @@ const emptyBillingSettingsForm: BillingSettingsFormState = {
   allow_therapist_practice_number_overrides: false,
   billing_cycle: 'per_invoice',
   statement_schedule: 'monthly',
+  monthly_statement_day: '27',
   orange_flag_cycles: '1',
   red_flag_cycles: '2',
   black_flag_cycles: '3',
@@ -73,6 +75,7 @@ function formFromBillingSettings(settings: BillingSettingsRow | null): BillingSe
     allow_therapist_practice_number_overrides: metadata.allow_therapist_practice_number_overrides === true,
     billing_cycle: metadata.billing_cycle === 'per_statement' ? 'per_statement' : 'per_invoice',
     statement_schedule: metadata.statement_schedule === 'custom' ? 'custom' : 'monthly',
+    monthly_statement_day: String(typeof metadata.monthly_statement_day === 'number' ? metadata.monthly_statement_day : 27),
     orange_flag_cycles: String(typeof metadata.orange_flag_cycles === 'number' ? metadata.orange_flag_cycles : 1),
     red_flag_cycles: String(typeof metadata.red_flag_cycles === 'number' ? metadata.red_flag_cycles : 2),
     black_flag_cycles: String(typeof metadata.black_flag_cycles === 'number' ? metadata.black_flag_cycles : 3),
@@ -82,7 +85,7 @@ function formFromBillingSettings(settings: BillingSettingsRow | null): BillingSe
 function formatBillingCycle(formState: BillingSettingsFormState) {
   if (formState.billing_cycle === 'per_invoice') return 'Per invoice'
   return formState.statement_schedule === 'monthly'
-    ? 'Per statement · Monthly on the 27th'
+    ? `Per statement · Monthly on day ${formState.monthly_statement_day}`
     : 'Per statement · Custom'
 }
 
@@ -98,6 +101,7 @@ function validateBillingSettings(formState: BillingSettingsFormState) {
   const orangeFlagCycles = toPositiveInteger(formState.orange_flag_cycles)
   const redFlagCycles = toPositiveInteger(formState.red_flag_cycles)
   const blackFlagCycles = toPositiveInteger(formState.black_flag_cycles)
+  const monthlyStatementDay = toPositiveInteger(formState.monthly_statement_day)
 
   if (!formState.invoice_prefix.trim()) return 'Invoice prefix cannot be empty.'
   if (!formState.statement_prefix.trim()) return 'Statement prefix cannot be empty.'
@@ -105,6 +109,7 @@ function validateBillingSettings(formState: BillingSettingsFormState) {
   if (!Number.isInteger(nextStatementNumber) || nextStatementNumber <= 0) return 'Next statement number must be a positive integer.'
   if (!Number.isInteger(paymentTermsDays) || paymentTermsDays <= 0) return 'Payment terms days must be a positive integer.'
   if (formState.billing_cycle === 'per_statement' && formState.statement_schedule === 'monthly') {
+    if (!Number.isInteger(monthlyStatementDay) || monthlyStatementDay < 1 || monthlyStatementDay > 28) return 'Monthly billing day must be between 1 and 28.'
     if (![orangeFlagCycles, redFlagCycles, blackFlagCycles].every((cycles) => Number.isInteger(cycles) && cycles > 0)) return 'Finance flag cycles must be positive integers.'
     if (!(orangeFlagCycles < redFlagCycles && redFlagCycles < blackFlagCycles)) return 'Finance flag cycles must increase from orange to red to black.'
   }
@@ -129,7 +134,7 @@ function toBillingSettingsPayload(formState: BillingSettingsFormState, existingS
       allow_therapist_practice_number_overrides: formState.allow_therapist_practice_number_overrides,
       billing_cycle: formState.billing_cycle,
       statement_schedule: formState.statement_schedule,
-      monthly_statement_day: formState.statement_schedule === 'monthly' ? 27 : null,
+      monthly_statement_day: formState.statement_schedule === 'monthly' ? toPositiveInteger(formState.monthly_statement_day) : null,
       orange_flag_cycles: toPositiveInteger(formState.orange_flag_cycles),
       red_flag_cycles: toPositiveInteger(formState.red_flag_cycles),
       black_flag_cycles: toPositiveInteger(formState.black_flag_cycles),
@@ -390,9 +395,21 @@ export function PracticeBillingPage() {
           {showEditableFields && formState.billing_cycle === 'per_statement' && (
             <EditableField label="Statement schedule" isEditing value={formatBillingCycle(formState)}>
               <select value={formState.statement_schedule} disabled={isReadOnly} onChange={(event) => updateField('statement_schedule', event.target.value as StatementSchedule)}>
-                <option value="monthly">Monthly · available on the 27th</option>
+                <option value="monthly">Monthly · configured billing day</option>
                 <option value="custom">Custom · create manually</option>
               </select>
+            </EditableField>
+          )}
+          {showEditableFields && formState.billing_cycle === 'per_statement' && formState.statement_schedule === 'monthly' && (
+            <EditableField label="Monthly billing day" isEditing value={`Day ${formState.monthly_statement_day}`}>
+              <input
+                type="number"
+                min="1"
+                max="28"
+                value={formState.monthly_statement_day}
+                disabled={isReadOnly}
+                onChange={(event) => updateField('monthly_statement_day', event.target.value)}
+              />
             </EditableField>
           )}
           {formState.billing_cycle === 'per_statement' && formState.statement_schedule === 'monthly' && (

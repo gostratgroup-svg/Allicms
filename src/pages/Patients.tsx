@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { PencilIcon, SaveIcon } from '../components/icons'
 import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
+import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import type { Database } from '../lib/database.types'
+import type { Database, Json } from '../lib/database.types'
+import { FinancePage } from './Finance'
 
 type PatientRow = Database['public']['Tables']['patients']['Row']
 type PatientInsert = Database['public']['Tables']['patients']['Insert']
@@ -31,6 +34,10 @@ type PatientConsentInsert = Database['public']['Tables']['patient_consents']['In
 type PatientConsentUpdate = Database['public']['Tables']['patient_consents']['Update']
 type PatientHistoryEventRow = Database['public']['Tables']['patient_history_events']['Row']
 type PatientHistoryEventInsert = Database['public']['Tables']['patient_history_events']['Insert']
+type ClinicalNoteRow = Database['public']['Tables']['clinical_notes']['Row']
+type BookingSummaryRow = Pick<Database['public']['Tables']['bookings']['Row'], 'id' | 'patient_id' | 'booking_status' | 'start_at' | 'end_at'>
+type SessionSummaryRow = Pick<Database['public']['Tables']['sessions']['Row'], 'id' | 'patient_id' | 'session_status'>
+type InvoiceFlagRow = Pick<Database['public']['Tables']['invoices']['Row'], 'patient_id' | 'invoice_status' | 'balance_due' | 'issued_at'>
 
 type PatientFormState = {
   patient_number: string
@@ -117,11 +124,14 @@ type ConsentFormState = {
   source: string
 }
 
-type PatientWorkspaceSection = 'overview' | 'contact' | 'responsible' | 'medical' | 'alerts' | 'consents' | 'history'
+type PatientWorkspaceSection = 'overview' | 'details' | 'accounts' | 'notes' | 'history'
+type PatientDetailsSection = 'patient' | 'contact' | 'responsible' | 'medical' | 'alerts' | 'consents'
+type PatientNotesSection = 'process_notes' | 'session_feedback' | 'reports'
+type PatientDetailEditor = 'patient' | 'responsible' | 'address' | 'emergency' | 'medical' | 'alert' | 'consent'
 
 const emptyPatientForm: PatientFormState = {
   patient_number: '',
-  patient_status: 'prospective',
+  patient_status: 'active',
   patient_type: 'unspecified',
   title: '',
   first_name: '',
@@ -204,7 +214,7 @@ const emptyConsentForm: ConsentFormState = {
   source: 'internal',
 }
 
-const patientStatuses = ['prospective', 'intake_sent', 'intake_in_progress', 'pending_review', 'registered', 'active', 'inactive', 'archived', 'merged']
+const patientStatuses = ['active', 'inactive']
 const patientTypes = ['adult', 'teen', 'child', 'other', 'unspecified']
 const partyTypes = ['person', 'organisation', 'employer', 'school', 'medical_aid_member', 'third_party']
 const accountStatuses = ['active', 'inactive', 'pending_review']
@@ -215,12 +225,23 @@ const consentTypes = ['popia', 'treatment', 'assessment', 'communication', 'fina
 const consentSources = ['internal', 'patient_link', 'imported']
 const patientWorkspaceSections: Array<{ id: PatientWorkspaceSection; label: string }> = [
   { id: 'overview', label: 'Overview' },
+  { id: 'details', label: 'Personal Details' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'notes', label: 'Notes' },
+  { id: 'history', label: 'History' },
+]
+const patientDetailsSections: Array<{ id: PatientDetailsSection; label: string }> = [
+  { id: 'patient', label: 'Patient' },
   { id: 'contact', label: 'Contact and Address' },
   { id: 'responsible', label: 'Responsible Party' },
-  { id: 'medical', label: 'Medical Information' },
+  { id: 'medical', label: 'Medical Aid' },
   { id: 'alerts', label: 'Alerts' },
   { id: 'consents', label: 'Consents' },
-  { id: 'history', label: 'History' },
+]
+const patientNotesSections: Array<{ id: PatientNotesSection; label: string }> = [
+  { id: 'process_notes', label: 'Process Notes' },
+  { id: 'session_feedback', label: 'Session Feedback' },
+  { id: 'reports', label: 'Reports' },
 ]
 
 function emptyToNull(value: string) {
@@ -234,6 +255,15 @@ function formatLabel(value: string) {
 
 function formatPatientName(patient: PatientRow) {
   return `${patient.first_name} ${patient.last_name}`.trim()
+}
+
+function getPatientStatus(status: string) {
+  return ['inactive', 'archived', 'merged'].includes(status) ? 'inactive' : 'active'
+}
+
+function formatDateTime(value: string | null | undefined) {
+  if (!value) return 'Not recorded'
+  return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
 function isValidEmail(value: string) {
@@ -257,7 +287,7 @@ function formFromPatient(patient: PatientRow | null): PatientFormState {
 
   return {
     patient_number: patient.patient_number ?? '',
-    patient_status: patient.patient_status,
+    patient_status: getPatientStatus(patient.patient_status),
     patient_type: patient.patient_type,
     title: patient.title ?? '',
     first_name: patient.first_name,
@@ -386,16 +416,24 @@ function toPatientPayload(formState: PatientFormState, actorProfileId: string | 
   }
 }
 
+function getJsonText(metadata: Json, key: string) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return ''
+  const value = metadata[key]
+  return typeof value === 'string' ? value : ''
+}
+
 export function PatientsPage() {
   const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
   const { activeTenant, profile } = useAuth()
   const authorization = useAuthorization()
   const canEditPatients = authorization.hasPermission('tenant.patients.manage')
   const canEditFinanceContact = authorization.hasPermission('tenant.patients.manage', 'tenant.finance.manage')
   const canEditMedical = authorization.hasPermission('tenant.clinical.manage')
   const canViewClinical = authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin
+  const canViewFinance = authorization.hasPermission('tenant.finance.view') && !authorization.isSuperAdmin
+  const canViewBookings = authorization.hasPermission('tenant.bookings.view') && !authorization.isSuperAdmin
   const canReadCareDetails = authorization.hasRole('admin', 'receptionist', 'therapist')
+  const canEditInternalNote = authorization.hasRole('admin')
   const [patients, setPatients] = useState<PatientRow[]>([])
   const [responsibleParties, setResponsibleParties] = useState<ResponsiblePartyRow[]>([])
   const [addresses, setAddresses] = useState<PatientAddressRow[]>([])
@@ -404,8 +442,15 @@ export function PatientsPage() {
   const [alerts, setAlerts] = useState<PatientAlertRow[]>([])
   const [consents, setConsents] = useState<PatientConsentRow[]>([])
   const [historyEvents, setHistoryEvents] = useState<PatientHistoryEventRow[]>([])
+  const [clinicalNotes, setClinicalNotes] = useState<ClinicalNoteRow[]>([])
+  const [bookingSummaries, setBookingSummaries] = useState<BookingSummaryRow[]>([])
+  const [sessionSummaries, setSessionSummaries] = useState<SessionSummaryRow[]>([])
+  const [invoiceFlagRows, setInvoiceFlagRows] = useState<InvoiceFlagRow[]>([])
+  const [billingFlagMetadata, setBillingFlagMetadata] = useState<Json | null>(null)
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
   const [selectedSection, setSelectedSection] = useState<PatientWorkspaceSection>('overview')
+  const [selectedDetailsSection, setSelectedDetailsSection] = useState<PatientDetailsSection>('patient')
+  const [selectedNotesSection, setSelectedNotesSection] = useState<PatientNotesSection>('process_notes')
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null)
   const [selectedConsentId, setSelectedConsentId] = useState<string | null>(null)
   const [patientForm, setPatientForm] = useState<PatientFormState>(emptyPatientForm)
@@ -423,7 +468,10 @@ export function PatientsPage() {
   const [loadError, setLoadError] = useState('')
   const [saveError, setSaveError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
-  const createRequestHandled = useRef(false)
+  const [internalNoteDraft, setInternalNoteDraft] = useState('')
+  const [editingInternalNote, setEditingInternalNote] = useState(false)
+  const [savingInternalNote, setSavingInternalNote] = useState(false)
+  const [editingDetail, setEditingDetail] = useState<PatientDetailEditor | null>(null)
 
   useEffect(() => {
     if (saveError) showErrorNotice(saveError)
@@ -465,6 +513,38 @@ export function PatientsPage() {
     () => historyEvents.filter((event) => event.patient_id === selectedPatientId),
     [historyEvents, selectedPatientId],
   )
+  const selectedInternalPatientNote = useMemo(
+    () => selectedPatientHistory
+      .filter((event) => (
+        event.event_type === 'internal_patient_note'
+        && event.is_patient_visible === false
+        && (getJsonText(event.metadata, 'note_kind') === 'initial_patient_note' || event.source_table === 'patients')
+      ))
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null,
+    [selectedPatientHistory],
+  )
+  const selectedPatientProcessNotes = useMemo(
+    () => clinicalNotes
+      .filter((note) => note.patient_id === selectedPatientId && note.note_type === 'process_note')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    [clinicalNotes, selectedPatientId],
+  )
+  const selectedPatientProcessNoteSkips = useMemo(
+    () => selectedPatientHistory.filter((event) => event.event_type === 'process_note_skipped'),
+    [selectedPatientHistory],
+  )
+  const selectedPatientSessionFeedback = useMemo(
+    () => clinicalNotes
+      .filter((note) => note.patient_id === selectedPatientId && note.note_type === 'session_feedback')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    [clinicalNotes, selectedPatientId],
+  )
+  const selectedPatientReports = useMemo(
+    () => clinicalNotes
+      .filter((note) => note.patient_id === selectedPatientId && note.note_type === 'report_note')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    [clinicalNotes, selectedPatientId],
+  )
   const selectedAlert = useMemo(
     () => selectedPatientAlerts.find((alert) => alert.id === selectedAlertId) ?? null,
     [selectedAlertId, selectedPatientAlerts],
@@ -473,19 +553,30 @@ export function PatientsPage() {
     () => selectedPatientConsents.find((consent) => consent.id === selectedConsentId) ?? null,
     [selectedConsentId, selectedPatientConsents],
   )
-  const selectedAlertCount = useMemo(
-    () => alerts.filter((alert) => alert.patient_id === selectedPatientId && alert.is_active).length,
-    [alerts, selectedPatientId],
+  const selectedCompletedSessionCount = useMemo(
+    () => sessionSummaries.filter((session) => session.patient_id === selectedPatientId && session.session_status === 'completed').length,
+    [selectedPatientId, sessionSummaries],
   )
-  const selectedConsentCount = useMemo(
-    () => consents.filter((consent) => consent.patient_id === selectedPatientId && consent.consent_status === 'accepted').length,
-    [consents, selectedPatientId],
-  )
+  const selectedUpcomingBookingCount = useMemo(() => {
+    const now = Date.now()
+    return bookingSummaries.filter((booking) => (
+      booking.patient_id === selectedPatientId
+      && Boolean(booking.start_at)
+      && new Date(booking.start_at ?? '').getTime() > now
+      && !['cancelled', 'no_show', 'completed'].includes(booking.booking_status)
+    )).length
+  }, [bookingSummaries, selectedPatientId])
+  const financeFlagByPatientId = useMemo(() => getMonthlyFinanceFlagsByPatient({
+    invoices: invoiceFlagRows,
+    billingMetadata: billingFlagMetadata,
+    timeZone: activeTenant?.time_zone,
+  }), [activeTenant?.time_zone, billingFlagMetadata, invoiceFlagRows])
+  const selectedPatientFinanceFlag = selectedPatientId ? financeFlagByPatientId.get(selectedPatientId) ?? null : null
   const filteredPatients = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase()
 
     return patients.filter((patient) => {
-      const matchesStatus = statusFilter === 'all' || patient.patient_status === statusFilter
+      const matchesStatus = statusFilter === 'all' || getPatientStatus(patient.patient_status) === statusFilter
       const matchesSearch = !normalizedSearch
         || formatPatientName(patient).toLowerCase().includes(normalizedSearch)
         || (patient.patient_number ?? '').toLowerCase().includes(normalizedSearch)
@@ -495,9 +586,13 @@ export function PatientsPage() {
       return matchesStatus && matchesSearch
     })
   }, [patients, searchTerm, statusFilter])
-  const isPatientReadOnly = !canEditPatients || savingPatient
-  const isRelatedReadOnly = !canEditFinanceContact || savingRelated || !selectedPatientId
-  const isMedicalReadOnly = !canEditMedical || savingRelated || !selectedPatientId
+  const isPatientReadOnly = !canEditPatients || savingPatient || editingDetail !== 'patient'
+  const isResponsibleReadOnly = !canEditFinanceContact || savingRelated || !selectedPatientId || editingDetail !== 'responsible'
+  const isAddressReadOnly = !canEditFinanceContact || savingRelated || !selectedPatientId || editingDetail !== 'address'
+  const isEmergencyReadOnly = !canEditPatients || savingRelated || !selectedPatientId || editingDetail !== 'emergency'
+  const isMedicalReadOnly = !canEditMedical || savingRelated || !selectedPatientId || editingDetail !== 'medical'
+  const isAlertReadOnly = !canEditMedical || savingRelated || !selectedPatientId || editingDetail !== 'alert'
+  const isConsentReadOnly = !canEditPatients || savingRelated || !selectedPatientId || editingDetail !== 'consent'
 
   useEffect(() => {
     if (!activeTenant?.id) {
@@ -523,7 +618,8 @@ export function PatientsPage() {
       setSuccessMessage('')
 
       const restrictedEmptyResult = Promise.resolve({ data: [], error: null })
-      const [patientsResult, responsiblePartiesResult, addressesResult, emergencyContactsResult, medicalResult, alertsResult, consentsResult, historyResult] = await Promise.all([
+      const restrictedEmptySingleResult = Promise.resolve({ data: null, error: null })
+      const [patientsResult, responsiblePartiesResult, addressesResult, emergencyContactsResult, medicalResult, alertsResult, consentsResult, historyResult, clinicalNotesResult, bookingsResult, sessionsResult, invoicesResult, billingSettingsResult] = await Promise.all([
         supabaseClient
           .from('patients')
           .select('id, tenant_id, patient_number, patient_status, patient_type, title, first_name, last_name, preferred_name, date_of_birth, id_number, gender, language, email, phone, referral_source, active_icd10_code, assigned_therapist_profile_id, intake_sent_at, intake_started_at, intake_completed_at, reviewed_at, archived_at, archive_reason, merged_into_patient_id, metadata, created_by_profile_id, updated_by_profile_id, deleted_at, created_at, updated_at')
@@ -574,11 +670,49 @@ export function PatientsPage() {
           .eq('tenant_id', tenantId)
           .is('deleted_at', null)
           .order('occurred_at', { ascending: false }),
+        canViewClinical
+          ? supabaseClient
+              .from('clinical_notes')
+              .select('*')
+              .eq('tenant_id', tenantId)
+              .in('note_type', ['process_note', 'session_feedback', 'report_note'])
+              .is('deleted_at', null)
+              .order('created_at', { ascending: false })
+          : restrictedEmptyResult,
+        canViewBookings
+          ? supabaseClient
+              .from('bookings')
+              .select('id, patient_id, booking_status, start_at, end_at')
+              .eq('tenant_id', tenantId)
+              .is('deleted_at', null)
+          : restrictedEmptyResult,
+        canViewBookings || canViewClinical
+          ? supabaseClient
+              .from('sessions')
+              .select('id, patient_id, session_status')
+              .eq('tenant_id', tenantId)
+              .is('deleted_at', null)
+          : restrictedEmptyResult,
+        canViewFinance
+          ? supabaseClient
+              .from('invoices')
+              .select('patient_id, invoice_status, balance_due, issued_at')
+              .eq('tenant_id', tenantId)
+              .is('deleted_at', null)
+          : restrictedEmptyResult,
+        canViewFinance
+          ? supabaseClient
+              .from('billing_settings')
+              .select('metadata')
+              .eq('tenant_id', tenantId)
+              .is('deleted_at', null)
+              .maybeSingle()
+          : restrictedEmptySingleResult,
       ])
 
       if (!isMounted) return
 
-      const firstError = patientsResult.error || responsiblePartiesResult.error || addressesResult.error || emergencyContactsResult.error || medicalResult.error || alertsResult.error || consentsResult.error || historyResult.error
+      const firstError = patientsResult.error || responsiblePartiesResult.error || addressesResult.error || emergencyContactsResult.error || medicalResult.error || alertsResult.error || consentsResult.error || historyResult.error || clinicalNotesResult.error || bookingsResult.error || sessionsResult.error || invoicesResult.error || billingSettingsResult.error
       if (firstError) {
         setLoadError(firstError.message)
         setLoading(false)
@@ -594,6 +728,11 @@ export function PatientsPage() {
       setAlerts((alertsResult.data ?? []) as PatientAlertRow[])
       setConsents((consentsResult.data ?? []) as PatientConsentRow[])
       setHistoryEvents((historyResult.data ?? []) as PatientHistoryEventRow[])
+      setClinicalNotes((clinicalNotesResult.data ?? []) as ClinicalNoteRow[])
+      setBookingSummaries((bookingsResult.data ?? []) as BookingSummaryRow[])
+      setSessionSummaries((sessionsResult.data ?? []) as SessionSummaryRow[])
+      setInvoiceFlagRows((invoicesResult.data ?? []) as InvoiceFlagRow[])
+      setBillingFlagMetadata(billingSettingsResult.data?.metadata ?? null)
       const firstPatient = nextPatients[0] ?? null
       setSelectedPatientId(firstPatient?.id ?? null)
       setPatientForm(formFromPatient(firstPatient))
@@ -605,7 +744,7 @@ export function PatientsPage() {
     return () => {
       isMounted = false
     }
-  }, [activeTenant?.id, canReadCareDetails])
+  }, [activeTenant?.id, canReadCareDetails, canViewBookings, canViewClinical, canViewFinance])
 
   useEffect(() => {
     const requestedPatientId = searchParams.get('patient')
@@ -624,39 +763,25 @@ export function PatientsPage() {
     setConsentForm(formFromConsent(selectedConsent))
   }, [selectedAddress, selectedAlert, selectedConsent, selectedEmergencyContact, selectedMedicalInfo, selectedPatient, selectedResponsibleParty])
 
+  useEffect(() => {
+    setInternalNoteDraft(selectedInternalPatientNote?.event_body ?? '')
+    setEditingInternalNote(false)
+  }, [selectedInternalPatientNote])
+
   const updatePatientField = <Field extends keyof PatientFormState>(field: Field, value: PatientFormState[Field]) => {
     setPatientForm((currentFormState) => ({ ...currentFormState, [field]: value }))
     setSaveError('')
     setSuccessMessage('')
   }
 
-  const startCreatePatient = () => {
-    setSelectedPatientId(null)
-    setPatientForm(emptyPatientForm)
-    setResponsiblePartyForm(emptyResponsiblePartyForm)
-    setAddressForm(emptyAddressForm)
-    setEmergencyForm(emptyEmergencyContactForm)
-    setMedicalForm(emptyMedicalInfoForm)
-    setAlertForm(emptyAlertForm)
-    setConsentForm(emptyConsentForm)
-    setSelectedAlertId(null)
-    setSelectedConsentId(null)
-    setSelectedSection('overview')
-    setSaveError('')
-    setSuccessMessage('')
-  }
-
-  useEffect(() => {
-    if (loading || searchParams.get('new') !== '1' || createRequestHandled.current) return
-    createRequestHandled.current = true
-    startCreatePatient()
-  }, [loading, searchParams])
-
   const selectPatient = (patient: PatientRow) => {
     setSelectedPatientId(patient.id)
     setSelectedSection('overview')
+    setSelectedDetailsSection('patient')
+    setSelectedNotesSection('process_notes')
     setSelectedAlertId(null)
     setSelectedConsentId(null)
+    setEditingDetail(null)
     setSaveError('')
     setSuccessMessage('')
   }
@@ -683,8 +808,80 @@ export function PatientsPage() {
     }
   }
 
+  const saveInternalPatientNote = async () => {
+    if (!activeTenant?.id || !selectedPatientId || !supabase || !canEditInternalNote) return
+    const noteText = internalNoteDraft.trim()
+    if (!noteText) {
+      setSaveError('Add the internal note before saving.')
+      return
+    }
+
+    setSavingInternalNote(true)
+    setSaveError('')
+    setSuccessMessage('')
+    const editedAt = new Date().toISOString()
+    const existingMetadata = selectedInternalPatientNote?.metadata
+    const metadata = existingMetadata && typeof existingMetadata === 'object' && !Array.isArray(existingMetadata)
+      ? existingMetadata
+      : {}
+
+    const result = selectedInternalPatientNote
+      ? await supabase
+          .from('patient_history_events')
+          .update({
+            event_body: noteText,
+            metadata: {
+              ...metadata,
+              note_kind: 'initial_patient_note',
+              visibility: 'internal',
+              last_edited_at: editedAt,
+              last_edited_by_profile_id: profile?.id ?? null,
+            },
+          })
+          .eq('id', selectedInternalPatientNote.id)
+          .eq('tenant_id', activeTenant.id)
+          .eq('patient_id', selectedPatientId)
+          .eq('is_patient_visible', false)
+          .select()
+          .single()
+      : await supabase
+          .from('patient_history_events')
+          .insert({
+            tenant_id: activeTenant.id,
+            patient_id: selectedPatientId,
+            event_type: 'internal_patient_note',
+            event_title: 'Internal patient note',
+            event_body: noteText,
+            source_table: 'patients',
+            source_id: selectedPatientId,
+            is_patient_visible: false,
+            metadata: {
+              source: 'patient_overview',
+              note_kind: 'initial_patient_note',
+              visibility: 'internal',
+            },
+            created_by_profile_id: profile?.id ?? null,
+          } satisfies PatientHistoryEventInsert)
+          .select()
+          .single()
+
+    setSavingInternalNote(false)
+    if (result.error || !result.data) {
+      setSaveError(result.error?.message ?? 'The internal patient note could not be saved.')
+      return
+    }
+
+    const savedNote = result.data as PatientHistoryEventRow
+    setHistoryEvents((currentEvents) => selectedInternalPatientNote
+      ? currentEvents.map((event) => event.id === savedNote.id ? savedNote : event)
+      : [savedNote, ...currentEvents])
+    setInternalNoteDraft(savedNote.event_body ?? '')
+    setEditingInternalNote(false)
+    setSuccessMessage('Internal patient note saved.')
+  }
+
   const savePatient = async () => {
-    if (!activeTenant?.id || !supabase || !canEditPatients) return
+    if (!activeTenant?.id || !supabase || !canEditPatients || !selectedPatient) return
 
     if (!patientForm.first_name.trim() || !patientForm.last_name.trim()) {
       setSaveError('Patient first name and last name are required.')
@@ -707,8 +904,7 @@ export function PatientsPage() {
     setSaveError('')
     setSuccessMessage('')
 
-    const isCreatingPatient = !selectedPatient?.id
-    const previousStatus = selectedPatient?.patient_status ?? null
+    const previousStatus = selectedPatient.patient_status
     const payload = toPatientPayload(patientForm, profile?.id ?? null)
     if (selectedPatient && valuesMatch(payload.patient_number, selectedPatient.patient_number)
       && valuesMatch(payload.patient_status, selectedPatient.patient_status)
@@ -727,77 +923,13 @@ export function PatientsPage() {
       && valuesMatch(payload.active_icd10_code, selectedPatient.active_icd10_code)) {
       setSuccessMessage('No patient changes to save.')
       setSavingPatient(false)
+      setEditingDetail(null)
       return
     }
-
-    const result = selectedPatient?.id
-      ? await supabase
-          .from('patients')
-          .update(payload satisfies PatientUpdate)
-          .eq('id', selectedPatient.id)
-          .eq('tenant_id', activeTenant.id)
-          .select()
-          .single()
-      : await supabase
-          .from('patients')
-          .insert({ ...payload, tenant_id: activeTenant.id, created_by_profile_id: profile?.id ?? null })
-          .select()
-          .single()
-
-    if (result.error) {
-      setSaveError(result.error.message)
-      setSavingPatient(false)
-      return
-    }
-
-    const savedPatient = result.data as PatientRow
-    setPatients((currentPatients) => {
-      const nextPatients = selectedPatient?.id
-        ? currentPatients.map((patient) => (patient.id === savedPatient.id ? savedPatient : patient))
-        : [...currentPatients, savedPatient]
-
-      return nextPatients.sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name))
-    })
-    setSelectedPatientId(savedPatient.id)
-    setPatientForm(formFromPatient(savedPatient))
-    setSuccessMessage(selectedPatient?.id ? 'Patient updated.' : 'Patient created.')
-    await recordHistoryEvent(savedPatient.id, {
-      event_type: selectedPatient?.id ? (previousStatus !== savedPatient.patient_status ? 'patient_status_changed' : 'patient_updated') : 'patient_created',
-      event_title: selectedPatient?.id ? (previousStatus !== savedPatient.patient_status ? 'Patient status changed' : 'Patient updated') : 'Patient created',
-      event_body: selectedPatient?.id && previousStatus !== savedPatient.patient_status
-        ? `Status changed from ${formatLabel(previousStatus ?? 'unknown')} to ${formatLabel(savedPatient.patient_status)}.`
-        : `${formatPatientName(savedPatient)} was ${selectedPatient?.id ? 'updated' : 'created'}.`,
-      source_table: 'patients',
-      source_id: savedPatient.id,
-      is_patient_visible: false,
-      metadata: {},
-    })
-    setSavingPatient(false)
-
-    const returnTo = searchParams.get('returnTo')
-    if (isCreatingPatient && returnTo?.startsWith('/bookings')) {
-      const separator = returnTo.includes('?') ? '&' : '?'
-      navigate(`${returnTo}${separator}patient=${encodeURIComponent(savedPatient.id)}`)
-    }
-  }
-
-  const archivePatient = async () => {
-    if (!activeTenant?.id || !supabase || !canEditPatients || !selectedPatient) return
-    const confirmed = window.confirm(`Archive ${formatPatientName(selectedPatient)}? This keeps the record but removes it from active patient work.`)
-    if (!confirmed) return
-
-    setSavingPatient(true)
-    setSaveError('')
-    setSuccessMessage('')
 
     const result = await supabase
       .from('patients')
-      .update({
-        patient_status: 'archived',
-        archived_at: new Date().toISOString(),
-        archive_reason: 'Archived from patient management foundation.',
-        updated_by_profile_id: profile?.id ?? null,
-      } satisfies PatientUpdate)
+      .update(payload satisfies PatientUpdate)
       .eq('id', selectedPatient.id)
       .eq('tenant_id', activeTenant.id)
       .select()
@@ -809,21 +941,26 @@ export function PatientsPage() {
       return
     }
 
-    const archivedPatient = result.data as PatientRow
-    setPatients((currentPatients) => currentPatients.map((patient) => (patient.id === archivedPatient.id ? archivedPatient : patient)))
-    setSelectedPatientId(archivedPatient.id)
-    setPatientForm(formFromPatient(archivedPatient))
-    setSuccessMessage('Patient archived.')
-    await recordHistoryEvent(archivedPatient.id, {
-      event_type: 'patient_archived',
-      event_title: 'Patient archived',
-      event_body: `${formatPatientName(archivedPatient)} was archived.`,
+    const savedPatient = result.data as PatientRow
+    setPatients((currentPatients) => currentPatients
+      .map((patient) => (patient.id === savedPatient.id ? savedPatient : patient))
+      .sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name)))
+    setSelectedPatientId(savedPatient.id)
+    setPatientForm(formFromPatient(savedPatient))
+    setSuccessMessage('Patient updated.')
+    await recordHistoryEvent(savedPatient.id, {
+      event_type: previousStatus !== savedPatient.patient_status ? 'patient_status_changed' : 'patient_updated',
+      event_title: previousStatus !== savedPatient.patient_status ? 'Patient status changed' : 'Patient updated',
+      event_body: previousStatus !== savedPatient.patient_status
+        ? `Status changed from ${formatLabel(previousStatus ?? 'unknown')} to ${formatLabel(savedPatient.patient_status)}.`
+        : `${formatPatientName(savedPatient)} was updated.`,
       source_table: 'patients',
-      source_id: archivedPatient.id,
+      source_id: savedPatient.id,
       is_patient_visible: false,
       metadata: {},
     })
     setSavingPatient(false)
+    setEditingDetail(null)
   }
 
   const saveResponsibleParty = async () => {
@@ -887,6 +1024,7 @@ export function PatientsPage() {
       metadata: {},
     })
     setSavingRelated(false)
+    setEditingDetail(null)
   }
 
   const saveAddress = async () => {
@@ -937,6 +1075,7 @@ export function PatientsPage() {
       metadata: {},
     })
     setSavingRelated(false)
+    setEditingDetail(null)
   }
 
   const saveEmergencyContact = async () => {
@@ -994,6 +1133,7 @@ export function PatientsPage() {
       metadata: {},
     })
     setSavingRelated(false)
+    setEditingDetail(null)
   }
 
   const saveMedicalInfo = async () => {
@@ -1044,6 +1184,7 @@ export function PatientsPage() {
       metadata: {},
     })
     setSavingRelated(false)
+    setEditingDetail(null)
   }
 
   const startNewAlert = () => {
@@ -1051,6 +1192,7 @@ export function PatientsPage() {
     setAlertForm(emptyAlertForm)
     setSaveError('')
     setSuccessMessage('')
+    setEditingDetail('alert')
   }
 
   const saveAlert = async () => {
@@ -1103,6 +1245,7 @@ export function PatientsPage() {
       metadata: {},
     })
     setSavingRelated(false)
+    setEditingDetail(null)
   }
 
   const archiveAlert = async (alert: PatientAlertRow) => {
@@ -1133,6 +1276,7 @@ export function PatientsPage() {
     setAlerts((currentAlerts) => currentAlerts.filter((currentAlert) => currentAlert.id !== alert.id))
     setSelectedAlertId(null)
     setAlertForm(emptyAlertForm)
+    setEditingDetail(null)
     setSuccessMessage('Alert archived.')
     await recordHistoryEvent(selectedPatientId, {
       event_type: 'patient_alert_archived',
@@ -1151,6 +1295,7 @@ export function PatientsPage() {
     setConsentForm(emptyConsentForm)
     setSaveError('')
     setSuccessMessage('')
+    setEditingDetail('consent')
   }
 
   const saveConsent = async () => {
@@ -1215,6 +1360,7 @@ export function PatientsPage() {
       metadata: {},
     })
     setSavingRelated(false)
+    setEditingDetail(null)
   }
 
   const archiveConsent = async (consent: PatientConsentRow) => {
@@ -1246,6 +1392,7 @@ export function PatientsPage() {
     setConsents((currentConsents) => currentConsents.filter((currentConsent) => currentConsent.id !== consent.id))
     setSelectedConsentId(null)
     setConsentForm(emptyConsentForm)
+    setEditingDetail(null)
     setSuccessMessage('Consent archived.')
     await recordHistoryEvent(selectedPatientId, {
       event_type: 'patient_consent_archived',
@@ -1275,32 +1422,12 @@ export function PatientsPage() {
 
   return (
     <div className="patients-engine-page">
-      <Card className="practice-profile-summary">
-        <div>
-          <span>Patient Engine</span>
-          <h3>{activeTenant?.practice_name ?? 'Patients'}</h3>
-          <p>
-            Manage tenant-owned patient records, responsible parties and core intake details. Bookings, finance, clinical notes and Patient Link workflows are not connected yet.
-          </p>
-        </div>
-        <div className="practice-profile-summary-actions">
-          <StatusBadge tone="info">{patients.length} patients</StatusBadge>
-          {!canEditPatients && <StatusBadge tone="warning">Read only</StatusBadge>}
-        </div>
-      </Card>
-
       <div className="practice-locations-layout patients-engine-layout">
-        <Card className="practice-locations-list-card">
+        <section className="patients-browser">
           <div className="practice-locations-list-header">
             <div>
-              <span>Patient database</span>
               <h3>Patients</h3>
             </div>
-            {canEditPatients && (
-              <Button variant="secondary" onClick={startCreatePatient}>
-                New Patient
-              </Button>
-            )}
           </div>
 
           <div className="patients-filter-row">
@@ -1332,35 +1459,76 @@ export function PatientsPage() {
                     <span>{patient.patient_number || 'No patient number'} · {formatLabel(patient.patient_type)}</span>
                   </div>
                   <div className="practice-location-card-badges">
-                    <StatusBadge tone={patient.patient_status === 'active' ? 'success' : patient.patient_status === 'archived' ? 'neutral' : 'info'}>
-                      {formatLabel(patient.patient_status)}
+                    <StatusBadge tone={getPatientStatus(patient.patient_status) === 'active' ? 'success' : 'neutral'}>
+                      {formatLabel(getPatientStatus(patient.patient_status))}
                     </StatusBadge>
                   </div>
                 </button>
               ))}
             </div>
           )}
-        </Card>
+        </section>
 
-        <div className="practice-therapist-editor-stack">
-          <Card className="practice-profile-form-card">
+        <div className="practice-therapist-editor-stack patients-file-workspace">
+          {selectedPatientId && (
+            <>
+            <div className="patients-file-header">
+              <div>
+                <span>Patient File</span>
+                <h2>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient details'}</h2>
+                <small>{selectedPatient?.patient_number || 'No patient number'}</small>
+              </div>
+              <div className="segmented patients-workspace-tabs" role="tablist" aria-label="Patient file sections">
+                {patientWorkspaceSections
+                  .filter((section) => section.id !== 'accounts' || canViewFinance)
+                  .filter((section) => section.id !== 'notes' || canViewClinical)
+                  .map((section) => (
+                    <button
+                      className={selectedSection === section.id ? 'active' : ''}
+                      type="button"
+                      role="tab"
+                      aria-selected={selectedSection === section.id}
+                      onClick={() => { setSelectedSection(section.id); setEditingDetail(null) }}
+                      key={section.id}
+                    >
+                      {section.label}
+                    </button>
+                  ))}
+              </div>
+            </div>
+            {selectedSection === 'details' && (
+              <div className="segmented patients-detail-tabs" role="tablist" aria-label="Personal detail sections">
+                {patientDetailsSections
+                  .filter((section) => !['medical', 'alerts'].includes(section.id) || canReadCareDetails)
+                  .map((section) => (
+                    <button
+                      type="button"
+                      className={selectedDetailsSection === section.id ? 'active' : ''}
+                      role="tab"
+                      aria-selected={selectedDetailsSection === section.id}
+                      onClick={() => { setSelectedDetailsSection(section.id); setEditingDetail(null) }}
+                      key={section.id}
+                    >
+                      {section.label}
+                    </button>
+                  ))}
+              </div>
+            )}
+            </>
+          )}
+
+          {selectedPatientId && selectedSection === 'details' && selectedDetailsSection === 'patient' && (
+          <Card className={`practice-profile-form-card patient-detail-editor ${editingDetail === 'patient' ? 'is-editing' : 'is-saved'}`}>
             <div className="practice-profile-form-header">
               <div>
-                <span>{selectedPatient ? 'Edit patient' : 'Create patient'}</span>
-                <h3>{selectedPatient ? formatPatientName(selectedPatient) : 'New patient'}</h3>
+                <span>Patient details</span>
+                <h3>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient'}</h3>
               </div>
-              <div className="patients-action-row">
-                {canEditPatients && selectedPatient && selectedPatient.patient_status !== 'archived' && (
-                  <Button variant="secondary" disabled={savingPatient} onClick={archivePatient}>
-                    Archive
-                  </Button>
-                )}
-                {canEditPatients && (
-                  <Button disabled={savingPatient} onClick={savePatient}>
-                    {savingPatient ? 'Saving' : 'Save Patient'}
-                  </Button>
-                )}
-              </div>
+              {canEditPatients && (
+                <button type="button" className="ui-icon-action" aria-label={editingDetail === 'patient' ? 'Save patient details' : 'Edit patient details'} title={editingDetail === 'patient' ? 'Save' : 'Edit'} disabled={savingPatient} onClick={() => editingDetail === 'patient' ? savePatient() : setEditingDetail('patient')}>
+                  {editingDetail === 'patient' ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                </button>
+              )}
             </div>
 
             <div className="settings-form-grid patients-form-grid">
@@ -1430,124 +1598,170 @@ export function PatientsPage() {
               </label>
             </div>
           </Card>
+          )}
 
           {selectedPatientId ? (
             <>
-              <Card className="patients-workspace-tabs-card">
-                <div>
-                  <span>Patient workspace</span>
-                  <h3>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient details'}</h3>
-                </div>
-                {canViewClinical && (
-                  <Link className="ui-button ui-button-secondary patients-clinical-link" to={`/patients/clinical?patient=${selectedPatientId}`}>
-                    Clinical Workspace
-                  </Link>
-                )}
-                <div className="patients-workspace-tabs">
-                  {patientWorkspaceSections.map((section) => (
-                    <button
-                      className={selectedSection === section.id ? 'active' : ''}
-                      type="button"
-                      onClick={() => setSelectedSection(section.id)}
-                      key={section.id}
-                    >
-                      {section.label}
-                    </button>
-                  ))}
-                </div>
-              </Card>
-
               {selectedSection === 'overview' && (
-                <Card className="patients-foundation-card">
-                  <span>Overview</span>
-                  <div className="patients-overview-grid">
-                    <div>
-                      <strong>{selectedPatient?.patient_number || 'No patient number'}</strong>
-                      <span>Patient number</span>
-                    </div>
-                    <div>
-                      <strong>{formatLabel(selectedPatient?.patient_status ?? 'unknown')}</strong>
-                      <span>Lifecycle status</span>
-                    </div>
-                    <div>
-                      <strong>{selectedResponsibleParty?.full_name || 'Not captured'}</strong>
-                      <span>Responsible party</span>
-                    </div>
-                    <div>
-                      <strong>{selectedPatient?.active_icd10_code || 'Not captured'}</strong>
-                      <span>Active ICD-10</span>
-                    </div>
+                <div className="patient-overview-workspace">
+                  <div className="patient-overview-labels" aria-label="Patient activity summary">
+                    {canViewFinance && (
+                      <button
+                        type="button"
+                        className={selectedPatientFinanceFlag ? `finance-flag-${selectedPatientFinanceFlag}` : ''}
+                        onClick={() => setSelectedSection('accounts')}
+                        title={selectedPatientFinanceFlag ? `${formatLabel(selectedPatientFinanceFlag)} payment flag` : 'No payment flags'}
+                      >
+                        <strong>{selectedPatientFinanceFlag ? 1 : 0}</strong>
+                        <span>{selectedPatientFinanceFlag ? `${formatLabel(selectedPatientFinanceFlag)} flag` : 'Flags'}</span>
+                      </button>
+                    )}
+                    <div><strong>{selectedCompletedSessionCount}</strong><span>{selectedCompletedSessionCount === 1 ? 'Session completed' : 'Sessions completed'}</span></div>
+                    <div><strong>{selectedUpcomingBookingCount}</strong><span>{selectedUpcomingBookingCount === 1 ? 'Upcoming session booked' : 'Upcoming sessions booked'}</span></div>
                   </div>
-                  <div className="patients-foundation-grid">
-                    <StatusBadge tone={selectedAlertCount > 0 ? 'warning' : 'neutral'}>{selectedAlertCount} active alerts</StatusBadge>
-                    <StatusBadge tone={selectedConsentCount > 0 ? 'success' : 'neutral'}>{selectedConsentCount} accepted consents</StatusBadge>
-                    <StatusBadge tone="info">{selectedPatientHistory.length} history events</StatusBadge>
+
+                  <div className="patient-overview-details-grid">
+                    <Card className="patient-overview-card">
+                      <div className="patient-overview-card-heading">
+                        <div><span>Patient details</span><h3>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient'}</h3></div>
+                        <Button variant="ghost" onClick={() => { setSelectedSection('details'); setSelectedDetailsSection('patient') }}>View</Button>
+                      </div>
+                      <dl className="patient-overview-detail-list">
+                        <div><dt>Patient number</dt><dd>{selectedPatient?.patient_number || 'Not captured'}</dd></div>
+                        <div><dt>Date of birth</dt><dd>{selectedPatient?.date_of_birth ? new Date(`${selectedPatient.date_of_birth}T00:00:00`).toLocaleDateString() : 'Not captured'}</dd></div>
+                        <div><dt>Cellphone</dt><dd>{selectedPatient?.phone || 'Not captured'}</dd></div>
+                        <div><dt>Email</dt><dd>{selectedPatient?.email || 'Not captured'}</dd></div>
+                      </dl>
+                    </Card>
+
+                    <Card className="patient-overview-card">
+                      <div className="patient-overview-card-heading">
+                        <div>
+                          <span>{selectedResponsibleParty ? 'Parent / Guardian' : 'Secondary contact'}</span>
+                          <h3>{selectedResponsibleParty?.full_name || selectedEmergencyContact?.full_name || 'Not captured'}</h3>
+                        </div>
+                        <Button variant="ghost" onClick={() => { setSelectedSection('details'); setSelectedDetailsSection(selectedResponsibleParty ? 'responsible' : 'contact') }}>View</Button>
+                      </div>
+                      <dl className="patient-overview-detail-list">
+                        <div><dt>Relationship</dt><dd>{selectedResponsibleParty?.relationship_to_patient ? formatLabel(selectedResponsibleParty.relationship_to_patient) : selectedEmergencyContact?.relationship_to_patient || 'Not captured'}</dd></div>
+                        <div><dt>Cellphone</dt><dd>{selectedResponsibleParty?.phone || selectedEmergencyContact?.phone || 'Not captured'}</dd></div>
+                        <div><dt>Email</dt><dd>{selectedResponsibleParty?.email || selectedEmergencyContact?.email || 'Not captured'}</dd></div>
+                        <div><dt>Contact type</dt><dd>{selectedResponsibleParty?.is_primary ? 'Primary contact' : selectedEmergencyContact?.is_primary ? 'Primary emergency contact' : 'Secondary contact'}</dd></div>
+                      </dl>
+                    </Card>
                   </div>
-                </Card>
+
+                  <Card className="patient-overview-note-card">
+                    <div className="patient-overview-card-heading">
+                      <div><span>Internal note</span><h3>Booking intake note</h3></div>
+                      {canEditInternalNote && (
+                        <button
+                          type="button"
+                          className="ui-icon-action"
+                          aria-label={editingInternalNote ? 'Save internal note' : 'Edit internal note'}
+                          title={editingInternalNote ? 'Save' : 'Edit'}
+                          disabled={savingInternalNote}
+                          onClick={() => editingInternalNote ? saveInternalPatientNote() : setEditingInternalNote(true)}
+                        >
+                          {editingInternalNote ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                        </button>
+                      )}
+                    </div>
+                    {editingInternalNote ? (
+                      <textarea
+                        rows={4}
+                        value={internalNoteDraft}
+                        disabled={savingInternalNote}
+                        autoFocus
+                        onChange={(event) => setInternalNoteDraft(event.target.value)}
+                        placeholder="Add an internal patient note"
+                      />
+                    ) : (
+                      <p>{selectedInternalPatientNote?.event_body || 'No internal booking note captured.'}</p>
+                    )}
+                    <small>Internal practice information. Never shared through Patient Link.</small>
+                  </Card>
+                </div>
               )}
 
-              {selectedSection === 'responsible' && (
-              <Card className="practice-profile-form-card">
+              {selectedSection === 'details' && selectedDetailsSection === 'responsible' && (
+              <Card className={`practice-profile-form-card patient-detail-editor ${editingDetail === 'responsible' ? 'is-editing' : 'is-saved'}`}>
                 <div className="practice-profile-form-header">
                   <div>
                     <span>Responsible party</span>
                     <h3>{selectedResponsibleParty ? selectedResponsibleParty.full_name : 'Account contact'}</h3>
                   </div>
-                  {canEditFinanceContact && <Button disabled={savingRelated} onClick={saveResponsibleParty}>{selectedResponsibleParty ? 'Save Contact' : 'Add Contact'}</Button>}
+                  {canEditFinanceContact && (
+                    <button type="button" className="ui-icon-action" aria-label={editingDetail === 'responsible' ? 'Save responsible party' : 'Edit responsible party'} title={editingDetail === 'responsible' ? 'Save' : 'Edit'} disabled={savingRelated} onClick={() => editingDetail === 'responsible' ? saveResponsibleParty() : setEditingDetail('responsible')}>
+                      {editingDetail === 'responsible' ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                    </button>
+                  )}
                 </div>
                 <div className="settings-form-grid patients-form-grid">
-                  <label><span>Full name</span><input value={responsiblePartyForm.full_name} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, full_name: event.target.value }))} /></label>
-                  <label><span>Relationship</span><input value={responsiblePartyForm.relationship_to_patient} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, relationship_to_patient: event.target.value }))} /></label>
-                  <label><span>Party type</span><select value={responsiblePartyForm.party_type} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, party_type: event.target.value }))}>{partyTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
-                  <label><span>ID number</span><input value={responsiblePartyForm.id_number} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, id_number: event.target.value }))} /></label>
-                  <label><span>Phone</span><input value={responsiblePartyForm.phone} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, phone: event.target.value }))} /></label>
-                  <label><span>Email</span><input type="email" value={responsiblePartyForm.email} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, email: event.target.value }))} /></label>
-                  <label><span>Account status</span><select value={responsiblePartyForm.account_responsibility_status} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, account_responsibility_status: event.target.value }))}>{accountStatuses.map((status) => <option value={status} key={status}>{formatLabel(status)}</option>)}</select></label>
-                  <label><span>Medical aid member no.</span><input value={responsiblePartyForm.medical_aid_member_number} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, medical_aid_member_number: event.target.value }))} /></label>
-                  <label><span>Dependent code</span><input value={responsiblePartyForm.medical_aid_dependant_code} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, medical_aid_dependant_code: event.target.value }))} /></label>
-                  <label className="practice-number-toggle"><input type="checkbox" checked={responsiblePartyForm.is_billing_contact} disabled={isRelatedReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, is_billing_contact: event.target.checked }))} /><span>Billing contact</span></label>
+                  <label><span>Full name</span><input value={responsiblePartyForm.full_name} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, full_name: event.target.value }))} /></label>
+                  <label><span>Relationship</span><input value={responsiblePartyForm.relationship_to_patient} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, relationship_to_patient: event.target.value }))} /></label>
+                  <label><span>Party type</span><select value={responsiblePartyForm.party_type} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, party_type: event.target.value }))}>{partyTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
+                  <label><span>ID number</span><input value={responsiblePartyForm.id_number} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, id_number: event.target.value }))} /></label>
+                  <label><span>Phone</span><input value={responsiblePartyForm.phone} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, phone: event.target.value }))} /></label>
+                  <label><span>Email</span><input type="email" value={responsiblePartyForm.email} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, email: event.target.value }))} /></label>
+                  <label><span>Account status</span><select value={responsiblePartyForm.account_responsibility_status} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, account_responsibility_status: event.target.value }))}>{accountStatuses.map((status) => <option value={status} key={status}>{formatLabel(status)}</option>)}</select></label>
+                  <label><span>Medical aid member no.</span><input value={responsiblePartyForm.medical_aid_member_number} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, medical_aid_member_number: event.target.value }))} /></label>
+                  <label><span>Dependent code</span><input value={responsiblePartyForm.medical_aid_dependant_code} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, medical_aid_dependant_code: event.target.value }))} /></label>
+                  <label className="practice-number-toggle"><input type="checkbox" checked={responsiblePartyForm.is_billing_contact} disabled={isResponsibleReadOnly} onChange={(event) => setResponsiblePartyForm((current) => ({ ...current, is_billing_contact: event.target.checked }))} /><span>Billing contact</span></label>
                 </div>
               </Card>
               )}
 
-              {selectedSection === 'contact' && (
+              {selectedSection === 'details' && selectedDetailsSection === 'contact' && (
               <>
-              <Card className="practice-profile-form-card">
+              <Card className={`practice-profile-form-card patient-detail-editor ${editingDetail === 'address' ? 'is-editing' : 'is-saved'}`}>
                 <div className="practice-profile-form-header">
                   <div><span>Address</span><h3>Residential address</h3></div>
-                  {canEditFinanceContact && <Button disabled={savingRelated} onClick={saveAddress}>{selectedAddress ? 'Save Address' : 'Add Address'}</Button>}
+                  {canEditFinanceContact && (
+                    <button type="button" className="ui-icon-action" aria-label={editingDetail === 'address' ? 'Save address' : 'Edit address'} title={editingDetail === 'address' ? 'Save' : 'Edit'} disabled={savingRelated} onClick={() => editingDetail === 'address' ? saveAddress() : setEditingDetail('address')}>
+                      {editingDetail === 'address' ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                    </button>
+                  )}
                 </div>
                 <div className="settings-form-grid patients-form-grid">
-                  <label><span>Street address</span><input value={addressForm.address_line_1} disabled={isRelatedReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, address_line_1: event.target.value }))} /></label>
-                  <label><span>Address line 2</span><input value={addressForm.address_line_2} disabled={isRelatedReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, address_line_2: event.target.value }))} /></label>
-                  <label><span>Suburb / area</span><input value={addressForm.suburb} disabled={isRelatedReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, suburb: event.target.value }))} /></label>
-                  <label><span>City</span><input value={addressForm.city} disabled={isRelatedReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, city: event.target.value }))} /></label>
-                  <label><span>Province</span><input value={addressForm.province} disabled={isRelatedReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, province: event.target.value }))} /></label>
-                  <label><span>Code</span><input value={addressForm.postal_code} disabled={isRelatedReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, postal_code: event.target.value }))} /></label>
+                  <label><span>Street address</span><input value={addressForm.address_line_1} disabled={isAddressReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, address_line_1: event.target.value }))} /></label>
+                  <label><span>Address line 2</span><input value={addressForm.address_line_2} disabled={isAddressReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, address_line_2: event.target.value }))} /></label>
+                  <label><span>Suburb / area</span><input value={addressForm.suburb} disabled={isAddressReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, suburb: event.target.value }))} /></label>
+                  <label><span>City</span><input value={addressForm.city} disabled={isAddressReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, city: event.target.value }))} /></label>
+                  <label><span>Province</span><input value={addressForm.province} disabled={isAddressReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, province: event.target.value }))} /></label>
+                  <label><span>Code</span><input value={addressForm.postal_code} disabled={isAddressReadOnly} onChange={(event) => setAddressForm((current) => ({ ...current, postal_code: event.target.value }))} /></label>
                 </div>
               </Card>
 
-              <Card className="practice-profile-form-card">
+              <Card className={`practice-profile-form-card patient-detail-editor ${editingDetail === 'emergency' ? 'is-editing' : 'is-saved'}`}>
                 <div className="practice-profile-form-header">
                   <div><span>Emergency contact</span><h3>{selectedEmergencyContact ? selectedEmergencyContact.full_name : 'Primary emergency contact'}</h3></div>
-                  {canEditPatients && <Button disabled={savingRelated} onClick={saveEmergencyContact}>{selectedEmergencyContact ? 'Save Emergency' : 'Add Emergency'}</Button>}
+                  {canEditPatients && (
+                    <button type="button" className="ui-icon-action" aria-label={editingDetail === 'emergency' ? 'Save emergency contact' : 'Edit emergency contact'} title={editingDetail === 'emergency' ? 'Save' : 'Edit'} disabled={savingRelated} onClick={() => editingDetail === 'emergency' ? saveEmergencyContact() : setEditingDetail('emergency')}>
+                      {editingDetail === 'emergency' ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                    </button>
+                  )}
                 </div>
                 <div className="settings-form-grid patients-form-grid">
-                  <label><span>Emergency contact</span><input value={emergencyForm.full_name} disabled={!canEditPatients || savingRelated} onChange={(event) => setEmergencyForm((current) => ({ ...current, full_name: event.target.value }))} /></label>
-                  <label><span>Cell</span><input value={emergencyForm.phone} disabled={!canEditPatients || savingRelated} onChange={(event) => setEmergencyForm((current) => ({ ...current, phone: event.target.value }))} /></label>
-                  <label><span>Relation</span><input value={emergencyForm.relationship_to_patient} disabled={!canEditPatients || savingRelated} onChange={(event) => setEmergencyForm((current) => ({ ...current, relationship_to_patient: event.target.value }))} /></label>
-                  <label><span>Email</span><input type="email" value={emergencyForm.email} disabled={!canEditPatients || savingRelated} onChange={(event) => setEmergencyForm((current) => ({ ...current, email: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Notes</span><textarea value={emergencyForm.notes} disabled={!canEditPatients || savingRelated} onChange={(event) => setEmergencyForm((current) => ({ ...current, notes: event.target.value }))} /></label>
+                  <label><span>Emergency contact</span><input value={emergencyForm.full_name} disabled={isEmergencyReadOnly} onChange={(event) => setEmergencyForm((current) => ({ ...current, full_name: event.target.value }))} /></label>
+                  <label><span>Cell</span><input value={emergencyForm.phone} disabled={isEmergencyReadOnly} onChange={(event) => setEmergencyForm((current) => ({ ...current, phone: event.target.value }))} /></label>
+                  <label><span>Relation</span><input value={emergencyForm.relationship_to_patient} disabled={isEmergencyReadOnly} onChange={(event) => setEmergencyForm((current) => ({ ...current, relationship_to_patient: event.target.value }))} /></label>
+                  <label><span>Email</span><input type="email" value={emergencyForm.email} disabled={isEmergencyReadOnly} onChange={(event) => setEmergencyForm((current) => ({ ...current, email: event.target.value }))} /></label>
+                  <label className="wide-field"><span>Notes</span><textarea value={emergencyForm.notes} disabled={isEmergencyReadOnly} onChange={(event) => setEmergencyForm((current) => ({ ...current, notes: event.target.value }))} /></label>
                 </div>
               </Card>
               </>
               )}
 
-              {selectedSection === 'medical' && (
-              <Card className="practice-profile-form-card">
+              {selectedSection === 'details' && selectedDetailsSection === 'medical' && (
+              <Card className={`practice-profile-form-card patient-detail-editor ${editingDetail === 'medical' ? 'is-editing' : 'is-saved'}`}>
                 <div className="practice-profile-form-header">
                   <div><span>Medical information</span><h3>Medical aid and clinical context</h3></div>
-                  {canEditMedical && <Button disabled={savingRelated} onClick={saveMedicalInfo}>{selectedMedicalInfo ? 'Save Medical' : 'Add Medical'}</Button>}
+                  {canEditMedical && (
+                    <button type="button" className="ui-icon-action" aria-label={editingDetail === 'medical' ? 'Save medical information' : 'Edit medical information'} title={editingDetail === 'medical' ? 'Save' : 'Edit'} disabled={savingRelated} onClick={() => editingDetail === 'medical' ? saveMedicalInfo() : setEditingDetail('medical')}>
+                      {editingDetail === 'medical' ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                    </button>
+                  )}
                 </div>
                 <div className="settings-form-grid patients-form-grid">
                   <label className="practice-number-toggle"><input type="checkbox" checked={medicalForm.has_medical_aid} disabled={isMedicalReadOnly} onChange={(event) => setMedicalForm((current) => ({ ...current, has_medical_aid: event.target.checked }))} /><span>Has medical aid</span></label>
@@ -1562,67 +1776,155 @@ export function PatientsPage() {
               </Card>
               )}
 
-              {selectedSection === 'alerts' && (
-                <Card className="practice-profile-form-card">
+              {selectedSection === 'details' && selectedDetailsSection === 'alerts' && (
+                <Card className={`practice-profile-form-card patient-detail-editor ${editingDetail === 'alert' ? 'is-editing' : 'is-saved'}`}>
                   <div className="practice-profile-form-header">
                     <div><span>Alerts and allergies</span><h3>{selectedAlert ? selectedAlert.title : 'New alert'}</h3></div>
                     <div className="patients-action-row">
                       {canEditMedical && <Button variant="secondary" disabled={savingRelated} onClick={startNewAlert}>New Alert</Button>}
                       {canEditMedical && selectedAlert && <Button variant="secondary" disabled={savingRelated} onClick={() => archiveAlert(selectedAlert)}>Archive</Button>}
-                      {canEditMedical && <Button disabled={savingRelated} onClick={saveAlert}>{selectedAlert ? 'Save Alert' : 'Add Alert'}</Button>}
+                      {canEditMedical && (
+                        <button type="button" className="ui-icon-action" aria-label={editingDetail === 'alert' ? 'Save alert' : 'Edit alert'} title={editingDetail === 'alert' ? 'Save' : 'Edit'} disabled={savingRelated} onClick={() => editingDetail === 'alert' ? saveAlert() : setEditingDetail('alert')}>
+                          {editingDetail === 'alert' ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="patients-record-list">
                     {selectedPatientAlerts.length === 0 ? (
                       <EmptyState title="No alerts captured" description="Patient alerts and allergies will appear here." />
                     ) : selectedPatientAlerts.map((alert) => (
-                      <button className={selectedAlertId === alert.id ? 'active' : ''} type="button" onClick={() => setSelectedAlertId(alert.id)} key={alert.id}>
+                      <button className={selectedAlertId === alert.id ? 'active' : ''} type="button" onClick={() => { setSelectedAlertId(alert.id); setEditingDetail(null) }} key={alert.id}>
                         <strong>{alert.title}</strong>
                         <span>{formatLabel(alert.alert_type)} · {formatLabel(alert.severity)} · {alert.is_active ? 'Active' : 'Inactive'}</span>
                       </button>
                     ))}
                   </div>
                   <div className="settings-form-grid patients-form-grid">
-                    <label><span>Alert type</span><select value={alertForm.alert_type} disabled={isMedicalReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, alert_type: event.target.value }))}>{alertTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
-                    <label><span>Severity</span><select value={alertForm.severity} disabled={isMedicalReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, severity: event.target.value }))}>{alertSeverities.map((severity) => <option value={severity} key={severity}>{formatLabel(severity)}</option>)}</select></label>
-                    <label><span>Title</span><input value={alertForm.title} disabled={isMedicalReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, title: event.target.value }))} /></label>
-                    <label className="wide-field"><span>Description</span><textarea value={alertForm.description} disabled={isMedicalReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, description: event.target.value }))} /></label>
-                    <label className="practice-number-toggle"><input type="checkbox" checked={alertForm.is_active} disabled={isMedicalReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, is_active: event.target.checked }))} /><span>Active alert</span></label>
-                    <label className="practice-number-toggle"><input type="checkbox" checked={alertForm.is_patient_visible} disabled={isMedicalReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, is_patient_visible: event.target.checked }))} /><span>Patient visible later</span></label>
+                    <label><span>Alert type</span><select value={alertForm.alert_type} disabled={isAlertReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, alert_type: event.target.value }))}>{alertTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
+                    <label><span>Severity</span><select value={alertForm.severity} disabled={isAlertReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, severity: event.target.value }))}>{alertSeverities.map((severity) => <option value={severity} key={severity}>{formatLabel(severity)}</option>)}</select></label>
+                    <label><span>Title</span><input value={alertForm.title} disabled={isAlertReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, title: event.target.value }))} /></label>
+                    <label className="wide-field"><span>Description</span><textarea value={alertForm.description} disabled={isAlertReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, description: event.target.value }))} /></label>
+                    <label className="practice-number-toggle"><input type="checkbox" checked={alertForm.is_active} disabled={isAlertReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, is_active: event.target.checked }))} /><span>Active alert</span></label>
+                    <label className="practice-number-toggle"><input type="checkbox" checked={alertForm.is_patient_visible} disabled={isAlertReadOnly} onChange={(event) => setAlertForm((current) => ({ ...current, is_patient_visible: event.target.checked }))} /><span>Patient visible later</span></label>
                   </div>
                 </Card>
               )}
 
-              {selectedSection === 'consents' && (
-                <Card className="practice-profile-form-card">
+              {selectedSection === 'details' && selectedDetailsSection === 'consents' && (
+                <Card className={`practice-profile-form-card patient-detail-editor ${editingDetail === 'consent' ? 'is-editing' : 'is-saved'}`}>
                   <div className="practice-profile-form-header">
                     <div><span>Consents</span><h3>{selectedConsent ? formatLabel(selectedConsent.consent_type) : 'Record consent'}</h3></div>
                     <div className="patients-action-row">
                       {canEditPatients && <Button variant="secondary" disabled={savingRelated} onClick={startNewConsent}>New Consent</Button>}
                       {canEditPatients && selectedConsent && <Button variant="secondary" disabled={savingRelated} onClick={() => archiveConsent(selectedConsent)}>Archive</Button>}
-                      {canEditPatients && <Button disabled={savingRelated} onClick={saveConsent}>{selectedConsent ? 'Save Consent' : 'Record Consent'}</Button>}
+                      {canEditPatients && (
+                        <button type="button" className="ui-icon-action" aria-label={editingDetail === 'consent' ? 'Save consent' : 'Edit consent'} title={editingDetail === 'consent' ? 'Save' : 'Edit'} disabled={savingRelated} onClick={() => editingDetail === 'consent' ? saveConsent() : setEditingDetail('consent')}>
+                          {editingDetail === 'consent' ? <SaveIcon size={17} /> : <PencilIcon size={17} />}
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="patients-record-list">
                     {selectedPatientConsents.length === 0 ? (
                       <EmptyState title="No consents recorded" description="POPIA, intake and treatment consents will appear here." />
                     ) : selectedPatientConsents.map((consent) => (
-                      <button className={selectedConsentId === consent.id ? 'active' : ''} type="button" onClick={() => setSelectedConsentId(consent.id)} key={consent.id}>
+                      <button className={selectedConsentId === consent.id ? 'active' : ''} type="button" onClick={() => { setSelectedConsentId(consent.id); setEditingDetail(null) }} key={consent.id}>
                         <strong>{formatLabel(consent.consent_type)}</strong>
                         <span>{formatLabel(consent.consent_status)} · {consent.signed_by_name || 'No signer captured'}</span>
                       </button>
                     ))}
                   </div>
                   <div className="settings-form-grid patients-form-grid">
-                    <label><span>Consent type</span><select value={consentForm.consent_type} disabled={!canEditPatients || savingRelated} onChange={(event) => setConsentForm((current) => ({ ...current, consent_type: event.target.value }))}>{consentTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
-                    <label><span>Status</span><select value={consentForm.consent_status} disabled={!canEditPatients || savingRelated} onChange={(event) => setConsentForm((current) => ({ ...current, consent_status: event.target.value }))}>{consentStatuses.map((status) => <option value={status} key={status}>{formatLabel(status)}</option>)}</select></label>
-                    <label><span>Version</span><input value={consentForm.consent_version} disabled={!canEditPatients || savingRelated} onChange={(event) => setConsentForm((current) => ({ ...current, consent_version: event.target.value }))} /></label>
-                    <label><span>Signed by</span><input value={consentForm.signed_by_name} disabled={!canEditPatients || savingRelated} onChange={(event) => setConsentForm((current) => ({ ...current, signed_by_name: event.target.value }))} /></label>
-                    <label><span>Relationship</span><input value={consentForm.signed_by_relationship} disabled={!canEditPatients || savingRelated} onChange={(event) => setConsentForm((current) => ({ ...current, signed_by_relationship: event.target.value }))} /></label>
-                    <label><span>Source</span><select value={consentForm.source} disabled={!canEditPatients || savingRelated} onChange={(event) => setConsentForm((current) => ({ ...current, source: event.target.value }))}>{consentSources.map((source) => <option value={source} key={source}>{formatLabel(source)}</option>)}</select></label>
-                    <label className="wide-field"><span>Consent text</span><textarea value={consentForm.consent_text} disabled={!canEditPatients || savingRelated} onChange={(event) => setConsentForm((current) => ({ ...current, consent_text: event.target.value }))} /></label>
+                    <label><span>Consent type</span><select value={consentForm.consent_type} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, consent_type: event.target.value }))}>{consentTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
+                    <label><span>Status</span><select value={consentForm.consent_status} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, consent_status: event.target.value }))}>{consentStatuses.map((status) => <option value={status} key={status}>{formatLabel(status)}</option>)}</select></label>
+                    <label><span>Version</span><input value={consentForm.consent_version} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, consent_version: event.target.value }))} /></label>
+                    <label><span>Signed by</span><input value={consentForm.signed_by_name} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, signed_by_name: event.target.value }))} /></label>
+                    <label><span>Relationship</span><input value={consentForm.signed_by_relationship} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, signed_by_relationship: event.target.value }))} /></label>
+                    <label><span>Source</span><select value={consentForm.source} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, source: event.target.value }))}>{consentSources.map((source) => <option value={source} key={source}>{formatLabel(source)}</option>)}</select></label>
+                    <label className="wide-field"><span>Consent text</span><textarea value={consentForm.consent_text} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, consent_text: event.target.value }))} /></label>
                   </div>
                 </Card>
+              )}
+
+              {selectedSection === 'accounts' && canViewFinance && (
+                <FinancePage embeddedPatientAccountId={selectedPatientId} />
+              )}
+
+              {selectedSection === 'notes' && canViewClinical && (
+                <section className="patients-file-section">
+                  <div className="patients-file-section-heading"><div><span>Session documentation</span><h3>Notes</h3></div></div>
+                  <div className="segmented patients-notes-tabs" role="tablist" aria-label="Patient note types">
+                    {patientNotesSections.map((section) => (
+                      <button
+                        type="button"
+                        className={selectedNotesSection === section.id ? 'active' : ''}
+                        role="tab"
+                        aria-selected={selectedNotesSection === section.id}
+                        onClick={() => setSelectedNotesSection(section.id)}
+                        key={section.id}
+                      >
+                        {section.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="patients-file-record-list">
+                    {selectedNotesSection === 'process_notes' && (
+                      <>
+                        {selectedPatientProcessNotes.map((note) => (
+                          <article key={note.id}>
+                            <div>
+                              <strong>{note.note_title || 'Process Note'}</strong>
+                              <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
+                            </div>
+                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/sessions?session=${note.session_id}`}>Open Session</Link>}
+                          </article>
+                        ))}
+                        {selectedPatientProcessNoteSkips.map((event) => (
+                          <article key={event.id}>
+                            <div>
+                              <strong>Process Note skipped</strong>
+                              <span>{formatDateTime(event.occurred_at)}</span>
+                            </div>
+                          </article>
+                        ))}
+                        {!selectedPatientProcessNotes.length && !selectedPatientProcessNoteSkips.length && (
+                          <EmptyState title="No Process Notes" description="Process Notes saved or skipped from Sessions will appear here." />
+                        )}
+                      </>
+                    )}
+                    {selectedNotesSection === 'session_feedback' && (
+                      <>
+                        {selectedPatientSessionFeedback.map((note) => (
+                          <article key={note.id}>
+                            <div>
+                              <strong>{note.note_title || 'Session Feedback'}</strong>
+                              <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
+                            </div>
+                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/sessions?session=${note.session_id}`}>Open Session</Link>}
+                          </article>
+                        ))}
+                        {!selectedPatientSessionFeedback.length && (
+                          <EmptyState title="No Session Feedback" description="Session Feedback saved from completed Sessions will appear here." />
+                        )}
+                      </>
+                    )}
+                    {selectedNotesSection === 'reports' && (
+                      <>
+                        {selectedPatientReports.map((note) => (
+                          <article key={note.id}>
+                            <div>
+                              <strong>{note.note_title || 'Clinical report'}</strong>
+                              <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
+                            </div>
+                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/sessions?session=${note.session_id}`}>Open Source Session</Link>}
+                          </article>
+                        ))}
+                        {!selectedPatientReports.length && <EmptyState title="No reports" description="Finalised patient reports will appear here when available." />}
+                      </>
+                    )}
+                  </div>
+                </section>
               )}
 
               {selectedSection === 'history' && (
@@ -1632,22 +1934,28 @@ export function PatientsPage() {
                     <EmptyState title="No history yet" description="Meaningful patient, consent, alert and administrative events will appear here." />
                   ) : (
                     <div className="patients-history-list">
-                      {selectedPatientHistory.map((event) => (
-                        <article key={event.id}>
-                          <div>
-                            <strong>{event.event_title}</strong>
-                            <span>{new Date(event.occurred_at).toLocaleString()}</span>
-                          </div>
-                          {event.event_body && <p>{event.event_body}</p>}
-                        </article>
-                      ))}
+                      {selectedPatientHistory.map((event) => {
+                        const isPaidEvent = event.event_type === 'payment_recorded' || event.event_type === 'invoice_paid'
+                        return (
+                          <article className={isPaidEvent ? 'is-paid' : undefined} key={event.id}>
+                            <div>
+                              <div className="patients-history-title">
+                                <strong>{event.event_title}</strong>
+                                {isPaidEvent && <span>Paid</span>}
+                              </div>
+                              <span>{new Date(event.occurred_at).toLocaleString()}</span>
+                            </div>
+                            {event.event_body && <p>{event.event_body}</p>}
+                          </article>
+                        )
+                      })}
                     </div>
                   )}
                 </Card>
               )}
             </>
           ) : (
-            <EmptyState title="Create or select a patient" description="Patient details and related foundation records appear here." />
+            <EmptyState title="Select a patient" description="New patients are created from the New Booking workflow." />
           )}
 
         </div>

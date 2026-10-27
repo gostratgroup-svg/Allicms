@@ -292,7 +292,7 @@ function PatientCombobox({
               onClick={() => choosePatient(patient)}
             >
               <strong>{formatPatientName(patient)}</strong>
-              <span>{patient.patient_number || 'No patient number'} · {formatLabel(patient.patient_status)}</span>
+              <span>{patient.patient_number || 'No patient number'}</span>
               {(patient.email || patient.phone) && <small>{patient.email || patient.phone}</small>}
             </button>
           ))}
@@ -1333,7 +1333,7 @@ export function BookingsPage() {
         last_name: lastName,
         email: patientEmail || null,
         phone: patientPhone || null,
-        patient_status: 'prospective',
+        patient_status: 'active',
         patient_type: 'unspecified',
         created_by_profile_id: profile?.id ?? null,
         updated_by_profile_id: profile?.id ?? null,
@@ -1647,7 +1647,7 @@ export function BookingsPage() {
     const end = getBookingEnd(formState.booking_date, formState.start_time, duration)
 
     if (!patient) return 'Patient is required.'
-    if (patient.patient_status === 'archived') return 'Archived patients cannot receive new bookings.'
+    if (['inactive', 'archived', 'merged'].includes(patient.patient_status)) return 'Inactive patients cannot receive new bookings.'
     if (!therapist) return 'Therapist is required.'
     if (!therapist.is_active) return 'Inactive therapists cannot receive new bookings.'
     if (!location) return 'Location is required.'

@@ -282,6 +282,8 @@ function RoutedPageFrame({ route, children }: { route: AppRoute; children: React
   return (
     <div className="routed-page-shell">
       {route.placeholderPattern !== 'bookings' &&
+        route.placeholderPattern !== 'patients' &&
+        route.placeholderPattern !== 'finance' &&
         route.placeholderPattern !== 'practice' &&
         route.placeholderPattern !== 'practiceProfile' &&
         route.placeholderPattern !== 'practiceLocations' &&

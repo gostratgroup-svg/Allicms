@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
-import { PageHeader } from '../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { FinanceIcon } from '../components/icons'
 import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
+import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { buildFinancialPdfFile } from '../lib/financePdf'
 import { createSignedDocumentUrl, uploadDocumentFile } from '../lib/storageDocuments'
 import { supabase } from '../lib/supabase'
@@ -25,6 +27,7 @@ type InvoiceWorkflowEventRow = Database['public']['Tables']['invoice_workflow_ev
 type InvoiceWorkflowEventInsert = Database['public']['Tables']['invoice_workflow_events']['Insert']
 type PatientRow = Database['public']['Tables']['patients']['Row']
 type ResponsiblePartyRow = Database['public']['Tables']['responsible_parties']['Row']
+type PatientMedicalInformationRow = Database['public']['Tables']['patient_medical_information']['Row']
 type SessionRow = Database['public']['Tables']['sessions']['Row']
 type SessionProcedureRow = Database['public']['Tables']['session_procedures']['Row']
 type SessionWorkflowEventRow = Database['public']['Tables']['session_workflow_events']['Row']
@@ -41,6 +44,19 @@ type PatientHistoryEventRow = Database['public']['Tables']['patient_history_even
 type DocumentFileRow = Database['public']['Tables']['document_files']['Row']
 
 type FinanceSection = 'invoices' | 'payments' | 'accounts' | 'receipts'
+type InvoiceDateFilter = 'all' | 'last_week' | 'last_month' | 'custom'
+type InvoicePaymentFilter = 'all' | 'outstanding' | 'paid' | 'late'
+type InvoicePaymentNotice = Exclude<InvoicePaymentFilter, 'all'>
+type PatientAccountView = 'invoices' | 'flags' | 'history' | 'patient_details'
+
+type PatientAccountHistoryItem = {
+  id: string
+  occurredAt: string
+  title: string
+  detail: string
+  invoiceId?: string
+  isPaid?: boolean
+}
 
 type DraftQueueItem = {
   session: SessionRow
@@ -124,19 +140,13 @@ type PaymentForm = {
 const editableStatuses = ['draft', 'review_required', 'ready_to_confirm']
 const confirmableStatuses = ['draft', 'ready_to_confirm']
 const immutableStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'cancelled', 'voided', 'written_off']
-const statusOptions = ['all', 'draft', 'review_required', 'ready_to_confirm', 'confirmed', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'cancelled', 'voided']
+const officialInvoiceStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'written_off']
 const paymentStatusOptions = ['all', 'recorded', 'unallocated', 'partially_allocated', 'allocated', 'reversed']
 const paymentMethodOptions = ['cash', 'eft', 'card', 'online', 'medical_aid', 'account_credit', 'other']
-const issueableStatuses = ['confirmed']
+const shareableInvoiceStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue']
 const payableInvoiceStatuses = ['awaiting_payment', 'partially_paid', 'overdue']
 const paymentReferenceRequiredMethods = ['eft', 'card', 'online', 'medical_aid']
-const dateRangeOptions = [
-  { value: 'all', label: 'All dates' },
-  { value: '30', label: 'Past 30 days' },
-  { value: '90', label: 'Past 90 days' },
-  { value: '180', label: 'Past 6 months' },
-]
-
+const showInvoiceTechnicalDetails = false
 function formatLabel(value: string | null | undefined) {
   if (!value) return 'Not set'
   return value.replaceAll('_', ' ')
@@ -159,6 +169,155 @@ function formatMoney(value: number | null | undefined, currency = 'ZAR') {
 function formatPatientName(patient: PatientRow | null | undefined) {
   if (!patient) return 'Unknown patient'
   return `${patient.first_name} ${patient.last_name}`.trim()
+}
+
+function getWhatsAppUrl(phone: string) {
+  return `https://wa.me/${phone.replace(/\D/g, '')}`
+}
+
+type PatientFilterComboboxProps = {
+  patients: PatientRow[]
+  selectedPatientId: string
+  ariaLabel: string
+  onSelect: (patientId: string) => void
+}
+
+function PatientFilterCombobox({ patients, selectedPatientId, ariaLabel, onSelect }: PatientFilterComboboxProps) {
+  const listId = useId()
+  const selectedPatient = patients.find((patient) => patient.id === selectedPatientId)
+  const [search, setSearch] = useState(() => selectedPatient ? formatPatientName(selectedPatient) : '')
+  const [open, setOpen] = useState(false)
+  const [activeOptionIndex, setActiveOptionIndex] = useState(0)
+  const filteredPatients = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    const sortedPatients = patients.slice().sort((a, b) => formatPatientName(a).localeCompare(formatPatientName(b)))
+    if (!query) return sortedPatients
+    return sortedPatients.filter((patient) => [
+      patient.first_name,
+      patient.last_name,
+      patient.preferred_name,
+      patient.patient_number,
+      patient.email,
+      patient.phone,
+    ].some((value) => value?.toLowerCase().includes(query)))
+  }, [patients, search])
+  const optionCount = filteredPatients.length + 1
+
+  useEffect(() => {
+    setSearch(selectedPatient ? formatPatientName(selectedPatient) : '')
+  }, [selectedPatient])
+
+  const choosePatient = (patient: PatientRow) => {
+    onSelect(patient.id)
+    setSearch(formatPatientName(patient))
+    setOpen(false)
+    setActiveOptionIndex(0)
+  }
+
+  const chooseAllPatients = () => {
+    onSelect('all')
+    setSearch('')
+    setOpen(false)
+    setActiveOptionIndex(0)
+  }
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setOpen(true)
+      setActiveOptionIndex((current) => (current + 1) % optionCount)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setOpen(true)
+      setActiveOptionIndex((current) => (current - 1 + optionCount) % optionCount)
+    } else if (event.key === 'Enter' && open) {
+      event.preventDefault()
+      if (activeOptionIndex === 0) chooseAllPatients()
+      else {
+        const patient = filteredPatients[activeOptionIndex - 1]
+        if (patient) choosePatient(patient)
+      }
+    } else if (event.key === 'Escape') {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <label
+      className="finance-patient-filter"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+    >
+      <span>Patient</span>
+      <div className="booking-patient-combobox">
+        <div className="booking-patient-combobox-input">
+          <input
+            type="search"
+            role="combobox"
+            aria-label={ariaLabel}
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={open ? `${listId}-option-${activeOptionIndex}` : undefined}
+            value={search}
+            placeholder="All patients"
+            onFocus={() => { setOpen(true); setActiveOptionIndex(0) }}
+            onClick={() => setOpen(true)}
+            onKeyDown={handleKeyDown}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setOpen(true)
+              setActiveOptionIndex(0)
+              if (selectedPatientId !== 'all') onSelect('all')
+            }}
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear patient filter"
+              title="Clear patient filter"
+              onClick={chooseAllPatients}
+            >x</button>
+          )}
+        </div>
+        {open && (
+          <div id={listId} className="booking-patient-options" role="listbox" aria-label="Patients">
+            <button
+              id={`${listId}-option-0`}
+              className={activeOptionIndex === 0 ? 'active' : ''}
+              type="button"
+              role="option"
+              aria-selected={selectedPatientId === 'all'}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseEnter={() => setActiveOptionIndex(0)}
+              onClick={chooseAllPatients}
+            >
+              <strong>All patients</strong>
+            </button>
+            {filteredPatients.map((patient, index) => (
+              <button
+                id={`${listId}-option-${index + 1}`}
+                className={activeOptionIndex === index + 1 ? 'active' : ''}
+                type="button"
+                role="option"
+                aria-selected={selectedPatientId === patient.id}
+                key={patient.id}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActiveOptionIndex(index + 1)}
+                onClick={() => choosePatient(patient)}
+              >
+                <strong>{formatPatientName(patient)}</strong>
+                <span>{patient.patient_number || 'No patient number'}</span>
+                {(patient.email || patient.phone) && <small>{patient.email || patient.phone}</small>}
+              </button>
+            ))}
+            {filteredPatients.length === 0 && <p>No matching patients found.</p>}
+          </div>
+        )}
+      </div>
+    </label>
+  )
 }
 
 function getStatusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {
@@ -247,6 +406,11 @@ function getMetadataId(metadata: Json, key: string) {
   return getMetadataText(metadata, key)
 }
 
+function getMetadataPositiveNumber(metadata: Json, key: string, fallback: number) {
+  const value = getMetadataValue(metadata, key)
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : fallback
+}
+
 function getLatestDocument(documents: DocumentFileRow[], predicate: (document: DocumentFileRow) => boolean) {
   return documents
     .filter((document) => document.document_status === 'available' && predicate(document))
@@ -291,7 +455,7 @@ function getSafePdfFilename(value: string) {
 }
 
 function getEmptyPaymentForm(invoice?: InvoiceRow | null, patient?: PatientRow | null, responsibleParty?: ResponsiblePartyRow | null): PaymentForm {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = getLocalIsoDate()
   const balanceDue = Number(invoice?.balance_due ?? 0)
   return {
     financial_account_id: '',
@@ -329,9 +493,31 @@ function getAllocationJson(allocations: AllocationDraft[]) {
 }
 
 function isValidIsoDate(value: string) {
-  if (!value) return false
-  const date = new Date(`${value}T00:00:00`)
-  return !Number.isNaN(date.getTime()) && value === date.toISOString().slice(0, 10)
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day
+}
+
+function getLocalIsoDate(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function getInvoicePaymentNotice(invoice: InvoiceRow): InvoicePaymentNotice | null {
+  const balanceDue = Number(invoice.balance_due ?? 0)
+  const isIssued = Boolean(invoice.issued_at) || ['issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue'].includes(invoice.invoice_status)
+  if (!isIssued) return null
+  if (invoice.payment_status === 'paid' || invoice.invoice_status === 'paid' || balanceDue <= 0) return 'paid'
+  if (invoice.invoice_status === 'overdue' || (invoice.due_date && invoice.due_date < getLocalIsoDate())) return 'late'
+  return 'outstanding'
 }
 
 function getActiveAllocationKey(paymentId: string, invoiceId: string) {
@@ -351,6 +537,104 @@ function getLinePreviewTotal(draft: LineDraft) {
   const taxable = quantity * unitPrice - discount + adjustment
   const tax = taxable * (taxRate / 100)
   return Math.max(0, Math.round((taxable + tax) * 100) / 100)
+}
+
+function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
+  const { invoice, lines, partySnapshot: party, issuerSnapshot: issuer } = detail
+  const branding = issuer?.branding ?? {}
+  const practiceName = issuer?.practice_trading_name
+    || issuer?.practice_legal_name
+    || getMetadataText(branding, 'patient_facing_display_name')
+    || 'Practice'
+  const logoUrl = getMetadataText(branding, 'logo_url')
+  const primary = getMetadataText(branding, 'primary_colour') || '#2b217f'
+  const locationSnapshot = getMetadataValue(issuer?.snapshot ?? {}, 'main_location')
+  const locationAddress = formatJsonAddress(getMetadataValue(locationSnapshot, 'address'))
+    || formatJsonAddress(issuer?.practice_address ?? {})
+    || formatJsonAddress(issuer?.location_address ?? {})
+  const recipientAddress = formatJsonAddress(party?.billing_address ?? {})
+  const invoiceNumber = invoice.invoice_number ?? invoice.draft_reference
+
+  return (
+    <article className="practice-brand-template practice-brand-invoice-template is-expanded finance-official-invoice" aria-label={`Invoice ${invoiceNumber}`}>
+      <div className="practice-brand-template-topline" style={{ background: primary }} />
+      <section className="practice-brand-invoice-masthead">
+        <header>
+          <div className="practice-brand-preview-identity">
+            {logoUrl ? <img src={logoUrl} alt="" /> : <span>{practiceName.slice(0, 1).toUpperCase()}</span>}
+            <strong>{practiceName}</strong>
+          </div>
+          <div className="practice-brand-invoice-heading">
+            <strong>INVOICE</strong>
+            <span>{invoiceNumber}</span>
+            <small>{formatDate(invoice.invoice_date)}</small>
+          </div>
+        </header>
+        <div className="practice-brand-invoice-parties">
+          <div>
+            <span>Practice details</span>
+            <strong>{practiceName}</strong>
+            {issuer?.location_name && <small>{issuer.location_name}</small>}
+            {locationAddress && <small>{locationAddress}</small>}
+            {issuer?.practice_email && <small>{issuer.practice_email}</small>}
+            {issuer?.practice_phone && <small>{issuer.practice_phone}</small>}
+          </div>
+          <div>
+            <span>To</span>
+            <strong>{party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured'}</strong>
+            {recipientAddress && <small>{recipientAddress}</small>}
+            {party?.billing_email && <small>{party.billing_email}</small>}
+            {party?.patient_full_name && party.responsible_party_name && <small>Patient: {party.patient_full_name}</small>}
+          </div>
+        </div>
+        <div className="practice-brand-invoice-total" style={{ background: primary }}>
+          <span>Total</span>
+          <strong>{formatMoney(invoice.total_amount, invoice.currency_code)}</strong>
+        </div>
+      </section>
+      <div className="practice-brand-invoice-table">
+        <div className="practice-brand-invoice-table-head" style={{ color: primary }}>
+          <span>Item description</span><span>Unit price</span><span>Qty</span><span>Total</span>
+        </div>
+        {lines.map((line) => (
+          <div className="practice-brand-invoice-table-row" key={line.id}>
+            <span>
+              <strong>{line.procedure_name}</strong>
+              <small>{[formatDate(line.service_date), line.procedure_code, line.icd10_code].filter(Boolean).join(' · ')}</small>
+            </span>
+            <span>{formatMoney(line.unit_price, line.currency_code)}</span>
+            <span>{line.quantity}</span>
+            <strong>{formatMoney(line.line_total, line.currency_code)}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="practice-brand-invoice-summary">
+        <div>
+          <span>Payment details</span>
+          <strong>{issuer?.bank_name ?? 'Banking details not configured'}</strong>
+          {issuer?.bank_account_holder && <small>Account holder: {issuer.bank_account_holder}</small>}
+          {issuer?.bank_account_number && <small>Account number: {issuer.bank_account_number}</small>}
+          {issuer?.bank_branch_code && <small>Branch code: {issuer.bank_branch_code}</small>}
+          <small>Reference: {invoiceNumber}</small>
+        </div>
+        <dl>
+          <div><dt>Subtotal</dt><dd>{formatMoney(invoice.subtotal_amount, invoice.currency_code)}</dd></div>
+          <div><dt>Tax</dt><dd>{formatMoney(invoice.tax_total, invoice.currency_code)}</dd></div>
+          <div><dt>Paid</dt><dd>{formatMoney(invoice.amount_paid, invoice.currency_code)}</dd></div>
+          <div><dt>Balance due</dt><dd>{formatMoney(invoice.balance_due, invoice.currency_code)}</dd></div>
+        </dl>
+      </div>
+      <footer>
+        <div className="practice-brand-invoice-terms">
+          <strong>Terms &amp; notes</strong>
+          <span>{issuer?.invoice_footer ?? issuer?.payment_instructions ?? `Payment is due ${formatDate(invoice.due_date)}.`}</span>
+        </div>
+        <div className="practice-brand-invoice-supported" aria-label="This practice is supported by AlliDesk.">
+          <span>This practice is supported by</span><img src="/assets/Allidesk_Blue_Logo%20copy.png" alt="AlliDesk" /><span aria-hidden="true">.</span>
+        </div>
+      </footer>
+    </article>
+  )
 }
 
 function hasMeaningfulInvoiceChanges(detail: InvoiceDetail, form: InvoiceDraftForm) {
@@ -490,12 +774,18 @@ function getEmptyInvoiceForm(detail: InvoiceDetail | null): InvoiceDraftForm {
   }
 }
 
-export function FinancePage() {
+type FinancePageProps = {
+  embeddedPatientAccountId?: string
+}
+
+export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const { activeTenant, profile } = useAuth()
   const authorization = useAuthorization()
   const canViewFinance = authorization.hasPermission('tenant.finance.view', 'tenant.practice.configure')
   const canManageFinance = authorization.hasPermission('tenant.finance.manage')
+  const canReadCareDetails = authorization.hasRole('admin', 'receptionist', 'therapist')
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -505,6 +795,7 @@ export function FinancePage() {
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
   const [patients, setPatients] = useState<PatientRow[]>([])
   const [responsibleParties, setResponsibleParties] = useState<ResponsiblePartyRow[]>([])
+  const [patientMedicalInformation, setPatientMedicalInformation] = useState<PatientMedicalInformationRow[]>([])
   const [sessions, setSessions] = useState<SessionRow[]>([])
   const [sessionProcedures, setSessionProcedures] = useState<SessionProcedureRow[]>([])
   const [sessionEvents, setSessionEvents] = useState<SessionWorkflowEventRow[]>([])
@@ -519,23 +810,28 @@ export function FinancePage() {
   const [paymentStatusHistory, setPaymentStatusHistory] = useState<PaymentStatusHistoryRow[]>([])
   const [paymentWorkflowEvents, setPaymentWorkflowEvents] = useState<PaymentWorkflowEventRow[]>([])
   const [patientHistoryEvents, setPatientHistoryEvents] = useState<PatientHistoryEventRow[]>([])
-  const [activeSection, setActiveSection] = useState<FinanceSection>('invoices')
+  const [billingFlagMetadata, setBillingFlagMetadata] = useState<Json | null>(null)
+  const requestedFinanceSection = searchParams.get('section')
+  const [activeSection, setActiveSection] = useState<FinanceSection>(embeddedPatientAccountId || requestedFinanceSection === 'accounts' ? 'accounts' : 'invoices')
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(searchParams.get('invoice') ?? '')
   const [selectedInvoiceDetail, setSelectedInvoiceDetail] = useState<InvoiceDetail | null>(null)
   const [selectedPaymentId, setSelectedPaymentId] = useState(searchParams.get('payment') ?? '')
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [dateRange, setDateRange] = useState('90')
+  const [invoicePatientFilter, setInvoicePatientFilter] = useState('all')
+  const [accountPatientFilter, setAccountPatientFilter] = useState(embeddedPatientAccountId ?? searchParams.get('patient') ?? 'all')
+  const [patientAccountView, setPatientAccountView] = useState<PatientAccountView>('invoices')
+  const [invoiceDateFilter, setInvoiceDateFilter] = useState<InvoiceDateFilter>('all')
+  const [invoicePaymentFilter, setInvoicePaymentFilter] = useState<InvoicePaymentFilter>('all')
+  const [customInvoiceStart, setCustomInvoiceStart] = useState('')
+  const [customInvoiceEnd, setCustomInvoiceEnd] = useState('')
   const [paymentSearch, setPaymentSearch] = useState('')
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('all')
-  const [therapistFilter, setTherapistFilter] = useState('all')
-  const [locationFilter, setLocationFilter] = useState('all')
-  const [reconciliationOnly, setReconciliationOnly] = useState(false)
   const [invoiceForm, setInvoiceForm] = useState<InvoiceDraftForm>(() => getEmptyInvoiceForm(null))
   const [lineDrafts, setLineDrafts] = useState<LineDraft[]>([])
   const [paymentForm, setPaymentForm] = useState<PaymentForm>(() => getEmptyPaymentForm(null))
   const [allocationDrafts, setAllocationDrafts] = useState<AllocationDraft[]>([])
   const [showPaymentForm, setShowPaymentForm] = useState(false)
+  const [invoicePaymentOpen, setInvoicePaymentOpen] = useState(false)
+  const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null)
   const [reversalReason, setReversalReason] = useState('')
   const [confirmReviewOpen, setConfirmReviewOpen] = useState(false)
   const [documentActionId, setDocumentActionId] = useState('')
@@ -599,34 +895,198 @@ export function FinancePage() {
   }, [locations, patientById, responsibleParties, sessionEvents, sessionProcedures, sessions, therapistById])
 
   const filteredInvoices = useMemo(() => {
-    const searchTerm = search.trim().toLowerCase()
-    const dateCutoff = dateRange === 'all' ? null : new Date(Date.now() - Number(dateRange) * 24 * 60 * 60 * 1000)
+    const now = new Date()
+    const dateCutoff = invoiceDateFilter === 'last_week'
+      ? new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+      : invoiceDateFilter === 'last_month'
+        ? new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+        : null
+    const customStart = customInvoiceStart ? new Date(`${customInvoiceStart}T00:00:00`) : null
+    const customEnd = customInvoiceEnd ? new Date(`${customInvoiceEnd}T23:59:59.999`) : null
+
     return invoices.filter((invoice) => {
-      const patient = patientById.get(invoice.patient_id)
-      const responsibleParty = invoice.responsible_party_id ? responsiblePartyById.get(invoice.responsible_party_id) : null
-      const display = getInvoiceDisplay(invoice)
-      if (statusFilter !== 'all' && invoice.invoice_status !== statusFilter) return false
-      if (therapistFilter !== 'all' && invoice.therapist_profile_id !== therapistFilter) return false
-      if (locationFilter !== 'all' && invoice.practice_location_id !== locationFilter) return false
-      if (reconciliationOnly && !invoice.reconciliation_required) return false
-      if (dateCutoff && new Date(invoice.created_at) < dateCutoff) return false
-      if (!searchTerm) return true
-      return [
-        display,
-        invoice.invoice_status,
-        formatPatientName(patient),
-        responsibleParty?.full_name,
-        invoice.draft_reference,
-        invoice.invoice_number,
-      ].filter(Boolean).join(' ').toLowerCase().includes(searchTerm)
+      if (!officialInvoiceStatuses.includes(invoice.invoice_status)) return false
+      if (invoicePatientFilter !== 'all' && invoice.patient_id !== invoicePatientFilter) return false
+      if (invoicePaymentFilter !== 'all' && getInvoicePaymentNotice(invoice) !== invoicePaymentFilter) return false
+      const invoiceTime = new Date(invoice.confirmed_at ?? `${invoice.invoice_date}T00:00:00`)
+      if (dateCutoff && invoiceTime < dateCutoff) return false
+      if (invoiceDateFilter === 'custom' && customStart && invoiceTime < customStart) return false
+      if (invoiceDateFilter === 'custom' && customEnd && invoiceTime > customEnd) return false
+      return true
     })
-  }, [dateRange, invoices, locationFilter, patientById, reconciliationOnly, responsiblePartyById, search, statusFilter, therapistFilter])
+  }, [customInvoiceEnd, customInvoiceStart, invoiceDateFilter, invoicePatientFilter, invoicePaymentFilter, invoices])
 
   const payableInvoices = useMemo(() => invoices.filter((invoice) => (
     payableInvoiceStatuses.includes(invoice.invoice_status)
     && Number(invoice.balance_due ?? 0) > 0
     && !invoice.deleted_at
   )), [invoices])
+
+  const filteredFinancialAccounts = useMemo(() => financialAccounts.filter((account) => {
+    if (accountPatientFilter === 'all') return true
+    if (account.patient_id === accountPatientFilter) return true
+    return Boolean(
+      account.responsible_party_id
+      && responsiblePartyById.get(account.responsible_party_id)?.patient_id === accountPatientFilter,
+    )
+  }), [accountPatientFilter, financialAccounts, responsiblePartyById])
+
+  const accountPatients = useMemo(() => patients
+    .slice()
+    .sort((a, b) => formatPatientName(a).localeCompare(formatPatientName(b))), [patients])
+
+  const accountResponsiblePartyByPatientId = useMemo(() => {
+    const partiesByPatient = new Map<string, ResponsiblePartyRow>()
+    responsibleParties
+      .slice()
+      .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || Number(b.is_billing_contact) - Number(a.is_billing_contact))
+      .forEach((party) => {
+        if (!partiesByPatient.has(party.patient_id)) partiesByPatient.set(party.patient_id, party)
+      })
+    return partiesByPatient
+  }, [responsibleParties])
+
+  const filteredAccountCredits = useMemo(() => {
+    const accountIds = new Set(filteredFinancialAccounts.map((account) => account.id))
+    return accountCredits.filter((credit) => (
+      credit.financial_account_id
+      && accountIds.has(credit.financial_account_id)
+    ))
+  }, [accountCredits, filteredFinancialAccounts])
+
+  const selectedAccountPatient = accountPatientFilter === 'all' ? null : patientById.get(accountPatientFilter) ?? null
+  const selectedAccountResponsibleParty = selectedAccountPatient
+    ? accountResponsiblePartyByPatientId.get(selectedAccountPatient.id) ?? null
+    : null
+  const selectedAccountResponsibleParties = useMemo(() => selectedAccountPatient
+    ? responsibleParties
+      .filter((party) => party.patient_id === selectedAccountPatient.id)
+      .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || Number(b.is_billing_contact) - Number(a.is_billing_contact))
+    : [], [responsibleParties, selectedAccountPatient])
+  const selectedAccountMedicalInformation = selectedAccountPatient
+    ? patientMedicalInformation.find((information) => information.patient_id === selectedAccountPatient.id) ?? null
+    : null
+  const selectedPatientFinancialAccount = selectedAccountPatient
+    ? filteredFinancialAccounts.find((account) => account.patient_id === selectedAccountPatient.id)
+      ?? filteredFinancialAccounts[0]
+      ?? null
+    : null
+  const selectedPatientInvoices = useMemo(() => selectedAccountPatient
+    ? invoices
+      .filter((invoice) => invoice.patient_id === selectedAccountPatient.id)
+      .sort((a, b) => (b.confirmed_at ?? b.created_at).localeCompare(a.confirmed_at ?? a.created_at))
+    : [], [invoices, selectedAccountPatient])
+  const selectedPatientReceivableInvoices = useMemo(() => selectedPatientInvoices.filter((invoice) => (
+    Boolean(invoice.issued_at)
+    && ['issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue'].includes(invoice.invoice_status)
+  )), [selectedPatientInvoices])
+  const selectedPatientUnpaidInvoices = useMemo(() => selectedPatientReceivableInvoices.filter((invoice) => (
+    Number(invoice.balance_due ?? 0) > 0
+    && !['paid', 'voided', 'cancelled', 'written_off'].includes(invoice.invoice_status)
+  )), [selectedPatientReceivableInvoices])
+  const selectedPatientOutstanding = selectedPatientReceivableInvoices.reduce((total, invoice) => total + Number(invoice.balance_due ?? 0), 0)
+  const selectedPatientOverdue = selectedPatientReceivableInvoices.reduce((total, invoice) => (
+    getInvoicePaymentNotice(invoice) === 'late' ? total + Number(invoice.balance_due ?? 0) : total
+  ), 0)
+  const selectedPatientCredits = filteredAccountCredits
+    .filter((credit) => ['available', 'partially_used'].includes(credit.credit_status))
+    .reduce((total, credit) => total + Number(credit.remaining_amount ?? 0), 0)
+  const financeFlagByPatientId = useMemo(() => getMonthlyFinanceFlagsByPatient({
+    invoices,
+    billingMetadata: billingFlagMetadata,
+    timeZone: activeTenant?.time_zone,
+  }), [activeTenant?.time_zone, billingFlagMetadata, invoices])
+  const selectedPatientFinanceFlag = selectedAccountPatient
+    ? financeFlagByPatientId.get(selectedAccountPatient.id) ?? null
+    : null
+  const monthlyFlagsEnabled = getMetadataText(billingFlagMetadata, 'billing_cycle') === 'per_statement'
+    && getMetadataText(billingFlagMetadata, 'statement_schedule') === 'monthly'
+  const monthlyStatementDay = Math.min(28, getMetadataPositiveNumber(billingFlagMetadata, 'monthly_statement_day', 27))
+  const financeFlagRules = [
+    { severity: 'orange', label: 'Orange', cycles: getMetadataPositiveNumber(billingFlagMetadata, 'orange_flag_cycles', 1) },
+    { severity: 'red', label: 'Red', cycles: getMetadataPositiveNumber(billingFlagMetadata, 'red_flag_cycles', 2) },
+    { severity: 'black', label: 'Black', cycles: getMetadataPositiveNumber(billingFlagMetadata, 'black_flag_cycles', 3) },
+  ] as const
+  const selectedPatientPayments = useMemo(() => selectedAccountPatient
+    ? payments.filter((payment) => payment.patient_id === selectedAccountPatient.id && payment.payment_status !== 'reversed')
+    : [], [payments, selectedAccountPatient])
+  const selectedPatientLatestStatement = useMemo(() => selectedPatientFinancialAccount
+    ? getLatestDocument(documentFiles, (document) => (
+      document.document_category === 'statement_pdf'
+      && getMetadataId(document.metadata, 'financial_account_id') === selectedPatientFinancialAccount.id
+    ))
+    : null, [documentFiles, selectedPatientFinancialAccount])
+  const selectedPatientAccountHistory = useMemo<PatientAccountHistoryItem[]>(() => {
+    if (!selectedAccountPatient) return []
+    const items: PatientAccountHistoryItem[] = []
+
+    sessions
+      .filter((session) => session.patient_id === selectedAccountPatient.id)
+      .forEach((session) => {
+        const occurredAt = session.completed_at ?? session.actual_end_at ?? session.created_at
+        items.push({
+          id: `session-${session.id}`,
+          occurredAt,
+          title: session.session_status === 'completed' ? 'Session completed' : 'Session recorded',
+          detail: formatDateTime(occurredAt),
+        })
+      })
+
+    selectedPatientInvoices.forEach((invoice) => {
+      const invoiceName = getInvoiceDisplay(invoice)
+      if (invoice.confirmed_at) items.push({
+        id: `invoice-confirmed-${invoice.id}`,
+        occurredAt: invoice.confirmed_at,
+        title: 'Invoice confirmed',
+        detail: `${invoiceName} · ${formatMoney(invoice.total_amount, invoice.currency_code)}`,
+        invoiceId: invoice.id,
+      })
+      if (invoice.issued_at) items.push({
+        id: `invoice-issued-${invoice.id}`,
+        occurredAt: invoice.issued_at,
+        title: invoice.patient_link_visible ? 'Invoice shared' : 'Invoice issued',
+        detail: invoice.patient_link_visible ? `${invoiceName} · Available in Patient Link` : invoiceName,
+        invoiceId: invoice.id,
+      })
+      if (invoice.payment_status === 'paid' && invoice.last_payment_at) items.push({
+        id: `invoice-paid-${invoice.id}`,
+        occurredAt: invoice.last_payment_at,
+        title: 'Invoice paid',
+        detail: `${invoiceName} · ${formatMoney(invoice.total_amount, invoice.currency_code)}`,
+        invoiceId: invoice.id,
+        isPaid: true,
+      })
+    })
+
+    selectedPatientPayments.forEach((payment) => {
+      items.push({
+        id: `payment-${payment.id}`,
+        occurredAt: payment.created_at,
+        title: 'Payment recorded',
+        detail: `${formatMoney(payment.amount, payment.currency_code)} · ${formatDate(payment.payment_date)}`,
+        invoiceId: payment.primary_invoice_id ?? undefined,
+        isPaid: true,
+      })
+    })
+
+    if (selectedPatientFinancialAccount) {
+      documentFiles
+        .filter((document) => (
+          document.document_category === 'statement_pdf'
+          && getMetadataId(document.metadata, 'financial_account_id') === selectedPatientFinancialAccount.id
+        ))
+        .forEach((document) => {
+          items.push({
+            id: `statement-${document.id}`,
+            occurredAt: document.created_at,
+            title: 'Statement generated',
+            detail: document.original_filename || 'Patient account statement',
+          })
+        })
+    }
+
+    return items.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+  }, [documentFiles, selectedAccountPatient, selectedPatientFinancialAccount, selectedPatientInvoices, selectedPatientPayments, sessions])
 
   const filteredPayments = useMemo(() => {
     const searchTerm = paymentSearch.trim().toLowerCase()
@@ -648,7 +1108,7 @@ export function FinancePage() {
     })
   }, [patientById, paymentSearch, paymentStatusFilter, payments, responsiblePartyById])
 
-  const selectedInvoice = useMemo(() => invoices.find((invoice) => invoice.id === selectedInvoiceId) ?? null, [invoices, selectedInvoiceId])
+  const selectedInvoice = useMemo(() => filteredInvoices.find((invoice) => invoice.id === selectedInvoiceId) ?? null, [filteredInvoices, selectedInvoiceId])
   const selectedSession = selectedInvoice?.session_id ? sessionById.get(selectedInvoice.session_id) ?? null : null
   const selectedPatient = selectedInvoice ? patientById.get(selectedInvoice.patient_id) ?? null : null
   const selectedResponsibleParty = selectedInvoice?.responsible_party_id ? responsiblePartyById.get(selectedInvoice.responsible_party_id) ?? null : null
@@ -656,6 +1116,18 @@ export function FinancePage() {
   const selectedLocation = selectedInvoice?.practice_location_id ? locationById.get(selectedInvoice.practice_location_id) ?? null : null
   const selectedIsEditable = isDraftEditable(selectedInvoice, canManageFinance)
   const selectedInvoiceAllocations = selectedInvoice ? allocationsByInvoiceId.get(selectedInvoice.id) ?? [] : []
+  const selectedInvoicePaymentRows = useMemo(() => selectedInvoiceAllocations
+    .flatMap((allocation) => {
+      if (allocation.deleted_at || allocation.allocation_status === 'reversed') return []
+      const payment = paymentById.get(allocation.payment_id)
+      if (!payment || payment.deleted_at || payment.payment_status === 'reversed') return []
+      const proof = getLatestDocument(documentFiles, (document) => (
+        document.document_category === 'proof_of_payment'
+        && document.payment_id === payment.id
+      ))
+      return [{ allocation, payment, proof }]
+    })
+    .sort((a, b) => b.payment.payment_date.localeCompare(a.payment.payment_date)), [documentFiles, paymentById, selectedInvoiceAllocations])
   const selectedInvoiceOverdueDays = selectedInvoice ? getOverdueDays(selectedInvoice) : 0
   const selectedPayment = useMemo(() => payments.find((payment) => payment.id === selectedPaymentId) ?? null, [payments, selectedPaymentId])
   const selectedPaymentPatient = selectedPayment?.patient_id ? patientById.get(selectedPayment.patient_id) ?? null : null
@@ -697,6 +1169,11 @@ export function FinancePage() {
     () => validateReadyToConfirm(selectedInvoiceDetail, invoiceForm, lineDrafts),
     [invoiceForm, lineDrafts, selectedInvoiceDetail],
   )
+  const invoicePaymentAmount = toMoneyNumber(paymentForm.amount)
+  const invoicePaymentOutstanding = Number(selectedInvoice?.balance_due ?? 0)
+  const invoicePaymentAllocation = Math.min(invoicePaymentAmount, invoicePaymentOutstanding)
+  const invoicePaymentRemaining = Math.max(0, invoicePaymentOutstanding - invoicePaymentAllocation)
+  const invoicePaymentCredit = Math.max(0, invoicePaymentAmount - invoicePaymentAllocation)
 
   const refreshWorkspace = useCallback(async () => {
     if (!activeTenant?.id) {
@@ -719,10 +1196,12 @@ export function FinancePage() {
     setLoadError('')
     try {
       const tenantId = activeTenant.id
+      const restrictedEmptyResult = Promise.resolve({ data: [], error: null })
       const [
         invoiceResult,
         patientResult,
         partyResult,
+        medicalInformationResult,
         sessionResult,
         procedureResult,
         eventResult,
@@ -737,10 +1216,14 @@ export function FinancePage() {
         paymentHistoryResult,
         paymentWorkflowResult,
         patientHistoryResult,
+        billingSettingsResult,
       ] = await Promise.all([
         supabase.from('invoices').select('*').eq('tenant_id', tenantId).is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('patients').select('*').eq('tenant_id', tenantId).is('deleted_at', null),
         supabase.from('responsible_parties').select('*').eq('tenant_id', tenantId).is('deleted_at', null),
+        canReadCareDetails
+          ? supabase.from('patient_medical_information').select('id, tenant_id, patient_id, has_medical_aid, medical_aid_name, medical_aid_number, medical_aid_dependant_code, medical_aid_plan, main_member_name, main_member_id_number, referring_professional, referring_practice, medical_conditions, current_medication, medical_notes, metadata, created_by_profile_id, updated_by_profile_id, deleted_at, created_at, updated_at').eq('tenant_id', tenantId).is('deleted_at', null)
+          : restrictedEmptyResult,
         supabase.from('sessions').select('*').eq('tenant_id', tenantId).is('deleted_at', null).order('completed_at', { ascending: false }),
         supabase.from('session_procedures').select('*').eq('tenant_id', tenantId).is('deleted_at', null),
         supabase.from('session_workflow_events').select('*').eq('tenant_id', tenantId).eq('event_type', 'draft_invoice_requested').is('deleted_at', null).order('created_at', { ascending: false }),
@@ -751,15 +1234,17 @@ export function FinancePage() {
         supabase.from('payment_allocations').select('*').eq('tenant_id', tenantId).is('deleted_at', null).order('allocated_at', { ascending: false }),
         supabase.from('account_credits').select('*').eq('tenant_id', tenantId).is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('receipts').select('*').eq('tenant_id', tenantId).is('deleted_at', null).order('issued_at', { ascending: false }),
-        supabase.from('document_files').select('*').eq('tenant_id', tenantId).in('document_category', ['invoice_pdf', 'receipt_pdf', 'statement_pdf']).is('deleted_at', null).order('created_at', { ascending: false }),
+        supabase.from('document_files').select('*').eq('tenant_id', tenantId).in('document_category', ['invoice_pdf', 'receipt_pdf', 'statement_pdf', 'proof_of_payment']).is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('payment_status_history').select('*').eq('tenant_id', tenantId).is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('payment_workflow_events').select('*').eq('tenant_id', tenantId).is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('patient_history_events').select('*').eq('tenant_id', tenantId).is('deleted_at', null).in('source_table', ['invoices', 'payments', 'payment_allocations', 'receipts']).order('occurred_at', { ascending: false }),
+        supabase.from('billing_settings').select('metadata').eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle(),
       ])
 
       if (invoiceResult.error) throw invoiceResult.error
       if (patientResult.error) throw patientResult.error
       if (partyResult.error) throw partyResult.error
+      if (medicalInformationResult.error) throw medicalInformationResult.error
       if (sessionResult.error) throw sessionResult.error
       if (procedureResult.error) throw procedureResult.error
       if (eventResult.error) throw eventResult.error
@@ -774,10 +1259,12 @@ export function FinancePage() {
       if (paymentHistoryResult.error) throw paymentHistoryResult.error
       if (paymentWorkflowResult.error) throw paymentWorkflowResult.error
       if (patientHistoryResult.error) throw patientHistoryResult.error
+      if (billingSettingsResult.error) throw billingSettingsResult.error
 
       setInvoices(invoiceResult.data ?? [])
       setPatients(patientResult.data ?? [])
       setResponsibleParties(partyResult.data ?? [])
+      setPatientMedicalInformation((medicalInformationResult.data ?? []) as PatientMedicalInformationRow[])
       setSessions(sessionResult.data ?? [])
       setSessionProcedures(procedureResult.data ?? [])
       setSessionEvents(eventResult.data ?? [])
@@ -792,12 +1279,13 @@ export function FinancePage() {
       setPaymentStatusHistory(paymentHistoryResult.data ?? [])
       setPaymentWorkflowEvents(paymentWorkflowResult.data ?? [])
       setPatientHistoryEvents(patientHistoryResult.data ?? [])
+      setBillingFlagMetadata(billingSettingsResult.data?.metadata ?? null)
     } catch (error) {
       setLoadError(getFriendlyFinanceError(error, 'Finance records could not be loaded.'))
     } finally {
       setLoading(false)
     }
-  }, [activeTenant?.id, canViewFinance])
+  }, [activeTenant?.id, canReadCareDetails, canViewFinance])
 
   const loadInvoiceDetail = useCallback(async (invoiceId: string) => {
     if (!activeTenant?.id || !supabase || !invoiceId) {
@@ -852,6 +1340,14 @@ export function FinancePage() {
   useEffect(() => {
     refreshWorkspace()
   }, [refreshWorkspace])
+
+  useEffect(() => {
+    if (!embeddedPatientAccountId) return
+    setAccountPatientFilter(embeddedPatientAccountId)
+    setInvoicePatientFilter(embeddedPatientAccountId)
+    setActiveSection('accounts')
+    setPatientAccountView('invoices')
+  }, [embeddedPatientAccountId])
 
   useEffect(() => {
     if (!selectedInvoiceId && invoices[0]) setSelectedInvoiceId(invoices[0].id)
@@ -1131,8 +1627,16 @@ export function FinancePage() {
           generated_from: 'finance_workspace',
         },
       })
+      const downloadUrl = URL.createObjectURL(file)
+      const downloadLink = document.createElement('a')
+      downloadLink.href = downloadUrl
+      downloadLink.download = file.name
+      document.body.appendChild(downloadLink)
+      downloadLink.click()
+      downloadLink.remove()
+      URL.revokeObjectURL(downloadUrl)
       await refreshFinanceState(freshInvoice.id)
-      setSuccessMessage(`Invoice PDF generated for ${invoiceName}.`)
+      setSuccessMessage(`Invoice PDF generated and downloaded for ${invoiceName}.`)
     } catch (error) {
       setActionError(getFriendlyFinanceError(error, 'Invoice PDF could not be generated.'))
     } finally {
@@ -1626,10 +2130,10 @@ export function FinancePage() {
     }
   }
 
-  const issueSelectedInvoice = async () => {
+  const shareSelectedInvoice = async () => {
     if (!supabase || !selectedInvoice || !canManageFinance || saving) return
-    if (!issueableStatuses.includes(selectedInvoice.invoice_status)) {
-      setActionError('Only confirmed invoices can be issued.')
+    if (!shareableInvoiceStatuses.includes(selectedInvoice.invoice_status)) {
+      setActionError('Confirm the invoice before sharing it.')
       return
     }
     if (selectedInvoice.reconciliation_required) {
@@ -1655,9 +2159,11 @@ export function FinancePage() {
         throw new Error('The invoice was not returned in an issued payment state. Please refresh and review before continuing.')
       }
       await refreshFinanceState(row.invoice_id)
-      setSuccessMessage(row.issued_invoice ? 'Invoice issued and awaiting payment.' : 'Invoice was already issued.')
+      setSuccessMessage(row.issued_invoice
+        ? 'Invoice shared to Patient Link and added to the patient history.'
+        : 'Invoice is already shared in Patient Link and the patient history.')
     } catch (error) {
-      setActionError(getFriendlyFinanceError(error, 'Invoice could not be issued.'))
+      setActionError(getFriendlyFinanceError(error, 'Invoice could not be shared.'))
     } finally {
       setSaving(false)
     }
@@ -1674,8 +2180,31 @@ export function FinancePage() {
       ...getEmptyPaymentForm(invoice, patient, party),
       financial_account_id: account?.id ?? '',
     })
-    setShowPaymentForm(true)
-    setActiveSection('payments')
+    setPaymentProofFile(null)
+    setShowPaymentForm(false)
+    setInvoicePaymentOpen(true)
+    setActionError('')
+    setSuccessMessage('')
+  }
+
+  const closeInvoicePayment = () => {
+    if (saving) return
+    setInvoicePaymentOpen(false)
+    setPaymentProofFile(null)
+    setPaymentForm(getEmptyPaymentForm(null))
+  }
+
+  const updateInvoicePaymentAmount = (value: string) => {
+    const amount = toMoneyNumber(value)
+    const balanceDue = Number(selectedInvoice?.balance_due ?? 0)
+    const allocatedAmount = Math.min(amount, balanceDue)
+    setPaymentForm((current) => ({
+      ...current,
+      amount: value,
+      allocations: current.primary_invoice_id
+        ? [{ invoice_id: current.primary_invoice_id, amount: allocatedAmount > 0 ? String(allocatedAmount) : '' }]
+        : [],
+    }))
   }
 
   const addPaymentAllocationDraft = () => {
@@ -1719,6 +2248,10 @@ export function FinancePage() {
       setActionError('Payment date must be a valid date.')
       return
     }
+    if (paymentForm.payment_date > getLocalIsoDate()) {
+      setActionError('Payment date cannot be in the future.')
+      return
+    }
     if (!paymentMethodOptions.includes(paymentForm.payment_method)) {
       setActionError('Choose a valid payment method.')
       return
@@ -1729,6 +2262,14 @@ export function FinancePage() {
     }
     if (currencyCode.length !== 3) {
       setActionError('Payment currency must be a valid three-letter code.')
+      return
+    }
+    if (paymentProofFile && !['application/pdf', 'image/jpeg', 'image/png'].includes(paymentProofFile.type)) {
+      setActionError('Proof of payment must be a PDF, JPG or PNG file.')
+      return
+    }
+    if (paymentProofFile && paymentProofFile.size > 15 * 1024 * 1024) {
+      setActionError('Proof of payment must be 15 MB or smaller.')
       return
     }
     const contextError = validateAccountContext(paymentForm.financial_account_id, paymentForm.patient_id, paymentForm.responsible_party_id)
@@ -1776,11 +2317,46 @@ export function FinancePage() {
       const verifiedPayment = await loadFreshPayment(row.payment_id)
       if (verifiedPayment.payment_status !== row.payment_status) throw new Error('Payment was recorded, but the reloaded payment status did not match the RPC result. Please refresh and review before continuing.')
       if (Number(verifiedPayment.amount) !== amount) throw new Error('Payment was recorded, but the reloaded amount did not match the submitted amount. Please review the payment before continuing.')
+      let proofUploadError = ''
+      if (paymentProofFile) {
+        try {
+          await uploadDocumentFile(supabase, {
+            tenantId: activeTenant.id,
+            bucketId: 'clinical-attachments',
+            documentCategory: 'proof_of_payment',
+            file: paymentProofFile,
+            patientId: verifiedPayment.patient_id,
+            paymentId: verifiedPayment.id,
+            sharingScope: 'internal',
+            metadata: {
+              document_type: 'proof_of_payment',
+              payment_id: verifiedPayment.id,
+              invoice_id: paymentForm.primary_invoice_id || null,
+              uploaded_from: 'invoice_payment',
+            },
+          })
+        } catch (error) {
+          proofUploadError = getFriendlyFinanceError(error, 'the proof of payment could not be uploaded')
+        }
+      }
       await refreshFinanceState(paymentForm.primary_invoice_id || selectedInvoiceId)
+      const refreshedInvoice = paymentForm.primary_invoice_id
+        ? await loadFreshInvoice(paymentForm.primary_invoice_id)
+        : null
       setSelectedPaymentId(row.payment_id)
       setShowPaymentForm(false)
+      setInvoicePaymentOpen(false)
+      setPaymentProofFile(null)
       setPaymentForm(getEmptyPaymentForm(null))
-      setSuccessMessage(`Payment recorded. Status: ${formatLabel(row.payment_status)}.`)
+      const remainingBalance = Number(refreshedInvoice?.balance_due ?? 0)
+      const paymentResult = remainingBalance > 0
+        ? ` Short payment recorded; ${formatMoney(remainingBalance, refreshedInvoice?.currency_code ?? currencyCode)} remains outstanding.`
+        : ' The invoice is paid in full.'
+      if (proofUploadError) {
+        setActionError(`Payment was recorded successfully, but ${proofUploadError}.`)
+      } else {
+        setSuccessMessage(`Payment recorded.${paymentResult}${paymentProofFile ? ' Proof of payment uploaded.' : ''}`)
+      }
     } catch (error) {
       setActionError(getFriendlyFinanceError(error, 'Payment could not be recorded.'))
     } finally {
@@ -1893,116 +2469,71 @@ export function FinancePage() {
 
   return (
     <div className="finance-workspace">
-      <PageHeader
-        title="Finance"
-        description="Create draft invoices from completed sessions, review billing snapshots and confirm official invoice records."
-        breadcrumbs={[{ label: 'Finance' }]}
-        actions={<Button variant="secondary" onClick={refreshWorkspace} disabled={saving}>Refresh</Button>}
-      />
-
       {(actionError || successMessage) && (
         <div className={`finance-message ${actionError ? 'error' : 'success'}`}>
           {actionError || successMessage}
         </div>
       )}
 
-      <div className="finance-tabs" role="tablist" aria-label="Finance workspace sections">
-        {(['invoices', 'payments', 'accounts', 'receipts'] satisfies FinanceSection[]).map((section) => (
-          <button
-            key={section}
-            type="button"
-            className={activeSection === section ? 'active' : ''}
-            onClick={() => setActiveSection(section)}
-          >
-            {formatLabel(section)}
-          </button>
-        ))}
-      </div>
+      {!embeddedPatientAccountId && <div className="finance-toolbar-row">
+        <div className="segmented finance-tabs" role="tablist" aria-label="Finance workspace sections">
+          {(['invoices', 'accounts'] satisfies FinanceSection[]).map((section) => (
+            <button
+              key={section}
+              type="button"
+              className={activeSection === section ? 'active' : ''}
+              role="tab"
+              aria-selected={activeSection === section}
+              onClick={() => setActiveSection(section)}
+            >
+              {section === 'accounts' ? 'Patient Accounts' : formatLabel(section)}
+            </button>
+          ))}
+        </div>
+        <Button variant="secondary" onClick={refreshWorkspace} disabled={saving}>Refresh</Button>
+      </div>}
 
       {activeSection === 'invoices' && (
       <div className="finance-grid">
         <div className="finance-left-column">
-          <Card className="finance-panel">
-            <div className="finance-panel-header">
-              <div>
-                <p>Billing queue</p>
-                <h3>Completed sessions awaiting draft invoice</h3>
-              </div>
-              <StatusBadge tone={draftQueue.length ? 'warning' : 'success'}>{draftQueue.length}</StatusBadge>
+          <section className="finance-invoice-browser" aria-labelledby="finance-invoices-heading">
+            <div className="finance-invoice-browser-header">
+              <h3 id="finance-invoices-heading">Invoices</h3>
+              <span className="finance-invoice-count" aria-label={`${filteredInvoices.length} invoices`}>{filteredInvoices.length}</span>
             </div>
-            <div className="draft-invoice-queue">
-              {draftQueue.length ? draftQueue.map((item) => {
-                const existingInvoice = invoiceBySessionId.get(item.session.id)
-                const contextWarnings = getDraftContextWarnings(item)
-                return (
-                  <article key={item.session.id} className="draft-queue-item">
-                    <button type="button" onClick={() => existingInvoice ? setSelectedInvoiceId(existingInvoice.id) : createDraftFromSession(item.session.id)} disabled={saving || !canManageFinance}>
-                      <strong>{formatPatientName(item.patient)}</strong>
-                      <span>{formatDateTime(item.session.actual_start_at ?? item.session.scheduled_start_at)} · {item.therapist?.display_name ?? 'No therapist'}</span>
-                      <small>{item.location?.location_name ?? item.session.room_label ?? 'No location'} · {item.procedures.length} procedure(s) · {formatMoney(item.total)}</small>
-                      {contextWarnings.length > 0 && <em>{contextWarnings.join(' · ')}</em>}
-                    </button>
-                    <div>
-                      <StatusBadge tone={item.session.draft_invoice_request_status === 'failed' ? 'danger' : contextWarnings.length ? 'warning' : 'info'}>{formatLabel(item.session.draft_invoice_request_status)}</StatusBadge>
-                      {existingInvoice ? (
-                        <Button variant="secondary" onClick={() => setSelectedInvoiceId(existingInvoice.id)}>Open invoice</Button>
-                      ) : (
-                        <Button onClick={() => createDraftFromSession(item.session.id)} disabled={saving || !canManageFinance}>Create draft</Button>
-                      )}
-                    </div>
-                  </article>
-                )
-              }) : (
-                <EmptyState title="No draft invoices waiting" description="Completed sessions with draft invoice requests will appear here." />
-              )}
-            </div>
-          </Card>
-
-          <Card className="finance-panel">
-            <div className="finance-panel-header">
-              <div>
-                <p>Invoices</p>
-                <h3>Invoice records</h3>
-              </div>
-              <StatusBadge tone="neutral">{filteredInvoices.length}</StatusBadge>
-            </div>
-            <div className="finance-filters">
-              <SearchBar label="Search invoices" value={search} placeholder="Patient, responsible party or invoice number" onChange={setSearch} />
+            <div className="finance-filters finance-invoice-filters">
+              <PatientFilterCombobox
+                patients={patients}
+                selectedPatientId={invoicePatientFilter}
+                ariaLabel="Filter invoices by patient"
+                onSelect={setInvoicePatientFilter}
+              />
               <label>
-                <span>Status</span>
-                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-                  {statusOptions.map((status) => <option key={status} value={status}>{formatLabel(status)}</option>)}
+                <span>Date</span>
+                <select value={invoiceDateFilter} onChange={(event) => setInvoiceDateFilter(event.target.value as InvoiceDateFilter)}>
+                  <option value="all">All dates</option>
+                  <option value="last_week">Last week</option>
+                  <option value="last_month">Last month</option>
+                  <option value="custom">Custom date range</option>
                 </select>
               </label>
               <label>
-                <span>Date range</span>
-                <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
-                  {dateRangeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                <span>Payment</span>
+                <select value={invoicePaymentFilter} onChange={(event) => setInvoicePaymentFilter(event.target.value as InvoicePaymentFilter)}>
+                  <option value="all">All payment states</option>
+                  <option value="outstanding">Outstanding</option>
+                  <option value="paid">Paid</option>
+                  <option value="late">Late</option>
                 </select>
               </label>
-              <label>
-                <span>Therapist</span>
-                <select value={therapistFilter} onChange={(event) => setTherapistFilter(event.target.value)}>
-                  <option value="all">All therapists</option>
-                  {therapists.map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.display_name}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Location</span>
-                <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}>
-                  <option value="all">All locations</option>
-                  {locations.map((location) => <option key={location.id} value={location.id}>{location.location_name}</option>)}
-                </select>
-              </label>
-              <label className="finance-checkbox">
-                <input type="checkbox" checked={reconciliationOnly} onChange={(event) => setReconciliationOnly(event.target.checked)} />
-                <span>Reconciliation only</span>
-              </label>
+              {invoiceDateFilter === 'custom' && <label><span>From</span><input type="date" value={customInvoiceStart} onChange={(event) => setCustomInvoiceStart(event.target.value)} /></label>}
+              {invoiceDateFilter === 'custom' && <label><span>To</span><input type="date" value={customInvoiceEnd} onChange={(event) => setCustomInvoiceEnd(event.target.value)} /></label>}
             </div>
-            <div className="invoice-record-list">
+            <div className="invoice-record-list official-invoice-list">
               {filteredInvoices.length ? filteredInvoices.map((invoice) => {
                 const patient = patientById.get(invoice.patient_id)
-                const responsibleParty = invoice.responsible_party_id ? responsiblePartyById.get(invoice.responsible_party_id) : null
+                const therapist = invoice.therapist_profile_id ? therapistById.get(invoice.therapist_profile_id) : null
+                const paymentNotice = getInvoicePaymentNotice(invoice)
                 return (
                   <button
                     key={invoice.id}
@@ -2011,29 +2542,34 @@ export function FinancePage() {
                     onClick={() => setSelectedInvoiceId(invoice.id)}
                   >
                     <div>
-                      <strong>{getInvoiceDisplay(invoice)}</strong>
-                      <span>{formatPatientName(patient)}{responsibleParty ? ` · ${responsibleParty.full_name}` : ''}</span>
-                      <small>{formatDate(invoice.service_date ?? invoice.invoice_date)} · Created {formatDate(invoice.created_at)}</small>
+                      <div className="official-invoice-card-heading">
+                        <strong>{formatPatientName(patient)}</strong>
+                        {invoice.source_type === 'session' && invoice.session_id && (
+                          <span className="official-invoice-type">Session invoice</span>
+                        )}
+                        {paymentNotice && (
+                          <span className={`official-invoice-payment-notice is-${paymentNotice}`}>
+                            {paymentNotice === 'paid' ? 'Paid' : paymentNotice === 'late' ? 'Late' : 'Outstanding'}
+                          </span>
+                        )}
+                      </div>
+                      <span>{formatDateTime(invoice.confirmed_at ?? invoice.created_at)}</span>
+                      <small>{therapist?.display_name ?? 'Therapist not recorded'}</small>
                     </div>
-                    <div>
-                      <StatusBadge tone={getStatusTone(invoice.invoice_status)}>{formatLabel(invoice.invoice_status)}</StatusBadge>
-                      {invoice.reconciliation_required && <StatusBadge tone="warning">Reconcile</StatusBadge>}
-                      <b>{formatMoney(invoice.total_amount, invoice.currency_code)}</b>
-                      <small>Balance {formatMoney(invoice.balance_due, invoice.currency_code)}</small>
-                    </div>
+                    <b>{formatMoney(invoice.total_amount, invoice.currency_code)}</b>
                   </button>
                 )
               }) : (
-                <EmptyState title="No invoices found" description="Create a draft invoice from the billing queue or adjust the invoice filters." />
+                <EmptyState title="No official invoices found" description="Adjust the patient or date filter to view confirmed invoices." />
               )}
             </div>
-          </Card>
+          </section>
         </div>
 
         <div className="finance-detail-column">
           {!selectedInvoice ? (
             <Card className="finance-panel">
-              <EmptyState title="Select an invoice" description="Choose an invoice to review recipient, issuer, lines, totals and history." />
+              <EmptyState title="Select an invoice" description="Choose an invoice to view the official document." />
             </Card>
           ) : detailLoading || !selectedInvoiceDetail ? (
             <Card className="finance-panel">
@@ -2041,6 +2577,34 @@ export function FinancePage() {
             </Card>
           ) : (
             <>
+              <div className="finance-actions-row finance-official-invoice-actions">
+                <Button variant="secondary" onClick={shareSelectedInvoice} disabled={saving || !canManageFinance || !shareableInvoiceStatuses.includes(selectedInvoice.invoice_status)}>Share Invoice</Button>
+                <Button variant="secondary" onClick={() => openPaymentFormForInvoice(selectedInvoice)} disabled={saving || !canManageFinance || !payableInvoiceStatuses.includes(selectedInvoice.invoice_status) || Number(selectedInvoice.balance_due ?? 0) <= 0}>Add Payment</Button>
+                <Button variant="secondary" onClick={generateInvoicePdf} disabled={saving || Boolean(documentActionId) || !canManageFinance || !['issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue'].includes(selectedInvoice.invoice_status)}>
+                  {documentActionId === `invoice:${selectedInvoice.id}` ? 'Generating...' : 'Generate PDF'}
+                </Button>
+              </div>
+              {selectedInvoicePaymentRows.length > 0 && (
+                <div className="invoice-payment-summary" aria-label="Invoice payments">
+                  {selectedInvoicePaymentRows.map(({ allocation, payment, proof }) => (
+                    <div className="invoice-payment-summary-row" key={allocation.id}>
+                      <span className="invoice-payment-summary-status">Paid</span>
+                      <span>{formatDate(payment.payment_date)}</span>
+                      <strong>{formatMoney(allocation.allocated_amount, allocation.currency_code)}</strong>
+                      {proof ? (
+                        <button type="button" onClick={() => openGeneratedDocument(proof)} title={proof.original_filename}>
+                          {proof.original_filename}
+                        </button>
+                      ) : (
+                        <span className="invoice-payment-summary-empty">No document uploaded</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <OfficialInvoicePreview detail={selectedInvoiceDetail} />
+              {showInvoiceTechnicalDetails && (
+                <>
               <Card className="finance-panel invoice-detail-panel">
                 <div className="invoice-detail-header">
                   <div>
@@ -2090,14 +2654,6 @@ export function FinancePage() {
                 <div className="finance-trace-note">
                   <strong>Traceability boundary</strong>
                   <span>Session procedures remain the delivered-care source. Invoice line edits change this invoice snapshot only and never rewrite the source session.</span>
-                </div>
-                <div className="finance-actions-row">
-                  <Button variant="secondary" onClick={issueSelectedInvoice} disabled={saving || !canManageFinance || !issueableStatuses.includes(selectedInvoice.invoice_status)}>Issue invoice</Button>
-                  <Button variant="secondary" onClick={() => openPaymentFormForInvoice(selectedInvoice)} disabled={saving || !canManageFinance || !payableInvoiceStatuses.includes(selectedInvoice.invoice_status) || Number(selectedInvoice.balance_due ?? 0) <= 0}>Record payment</Button>
-                  <Button variant="secondary" onClick={generateInvoicePdf} disabled={saving || Boolean(documentActionId) || !canManageFinance || !['issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue'].includes(selectedInvoice.invoice_status)}>
-                    {documentActionId === `invoice:${selectedInvoice.id}` ? 'Generating...' : 'Generate invoice PDF'}
-                  </Button>
-                  <Button variant="ghost" onClick={() => openGeneratedDocument(selectedInvoicePdf)} disabled={!selectedInvoicePdf}>View PDF</Button>
                 </div>
               </Card>
 
@@ -2294,6 +2850,8 @@ export function FinancePage() {
                   </section>
                 </div>
               )}
+                </>
+              )}
             </>
           )}
         </div>
@@ -2301,8 +2859,8 @@ export function FinancePage() {
       )}
 
       {activeSection === 'payments' && (
-        <div className="finance-grid">
-          <div className="finance-left-column">
+        <div className={`finance-grid ${embeddedPatientAccountId ? 'is-embedded-account' : ''}`}>
+          {!embeddedPatientAccountId && <div className="finance-left-column">
             <Card className="finance-panel">
               <div className="finance-panel-header">
                 <div>
@@ -2313,6 +2871,8 @@ export function FinancePage() {
                   <StatusBadge tone="neutral">{filteredPayments.length}</StatusBadge>
                   <Button onClick={() => {
                     setPaymentForm(getEmptyPaymentForm(selectedInvoice, selectedPatient, selectedResponsibleParty))
+                    setPaymentProofFile(null)
+                    setInvoicePaymentOpen(false)
                     setShowPaymentForm(true)
                   }} disabled={saving || !canManageFinance}>Record payment</Button>
                 </div>
@@ -2366,7 +2926,7 @@ export function FinancePage() {
                 </div>
                 <div className="invoice-edit-grid">
                   <label><span>Payer</span><input value={paymentForm.payer_name} onChange={(event) => setPaymentForm((current) => ({ ...current, payer_name: event.target.value }))} /></label>
-                  <label><span>Payment date</span><input type="date" value={paymentForm.payment_date} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_date: event.target.value }))} /></label>
+                  <label><span>Payment date</span><input type="date" max={getLocalIsoDate()} value={paymentForm.payment_date} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_date: event.target.value }))} /></label>
                   <label><span>Amount</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))} /></label>
                   <label><span>Currency</span><input maxLength={3} value={paymentForm.currency_code} onChange={(event) => setPaymentForm((current) => ({ ...current, currency_code: event.target.value.toUpperCase() }))} /></label>
                   <label><span>Method</span><select value={paymentForm.payment_method} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_method: event.target.value }))}>{paymentMethodOptions.map((method) => <option key={method} value={method}>{formatLabel(method)}</option>)}</select></label>
@@ -2400,7 +2960,7 @@ export function FinancePage() {
                 </div>
               </Card>
             )}
-          </div>
+          </div>}
 
           <div className="finance-detail-column">
             {!selectedPayment ? (
@@ -2525,70 +3085,270 @@ export function FinancePage() {
       )}
 
       {activeSection === 'accounts' && (
-        <div className="finance-grid">
-          <div className="finance-left-column">
-            <Card className="finance-panel">
-              <div className="finance-panel-header">
-                <div>
-                  <p>Financial accounts</p>
-                  <h3>Outstanding balances and credits</h3>
-                </div>
-                <StatusBadge tone="neutral">{financialAccounts.length}</StatusBadge>
+        <div className={`finance-grid ${embeddedPatientAccountId ? 'is-embedded-account' : ''}`}>
+          {!embeddedPatientAccountId && <div className="finance-left-column">
+            <section className="finance-invoice-browser finance-account-browser" aria-labelledby="finance-patient-accounts-heading">
+              <div className="finance-invoice-browser-header">
+                <h3 id="finance-patient-accounts-heading">Patient Accounts</h3>
+                <span className="finance-invoice-count" aria-label={`${accountPatients.length} patients`}>{accountPatients.length}</span>
               </div>
-              <div className="account-summary-list">
-                {financialAccounts.length ? financialAccounts.map((account) => {
-                  const accountInvoices = invoices.filter((invoice) => (
-                    (account.patient_id && invoice.patient_id === account.patient_id)
-                    || (account.responsible_party_id && invoice.responsible_party_id === account.responsible_party_id)
-                  ))
-                  const credits = accountCredits.filter((credit) => credit.financial_account_id === account.id && ['available', 'partially_used'].includes(credit.credit_status))
-                  const latestStatementPdf = getLatestDocument(documentFiles, (document) => (
-                    document.document_category === 'statement_pdf'
-                    && getMetadataId(document.metadata, 'financial_account_id') === account.id
-                  ))
-                  return (
-                    <article key={account.id} className="account-summary-card">
-                      <div>
-                        <strong>{account.account_name}</strong>
-                        <span>{formatLabel(account.account_type)} · {formatLabel(account.account_status)}</span>
-                        <small>{account.patient_id ? formatPatientName(patientById.get(account.patient_id)) : 'No patient'}{account.responsible_party_id ? ` · ${responsiblePartyById.get(account.responsible_party_id)?.full_name ?? 'Responsible party'}` : ''}</small>
-                      </div>
-                      <div className="account-summary-values">
-                        <div><span>Outstanding</span><strong>{formatMoney(accountInvoices.reduce((total, invoice) => total + Number(invoice.balance_due ?? 0), 0), account.currency_code)}</strong></div>
-                        <div><span>Credits</span><strong>{formatMoney(credits.reduce((total, credit) => total + Number(credit.remaining_amount ?? 0), 0), account.currency_code)}</strong></div>
-                        <div><span>Covered patients</span><strong>{new Set(accountInvoices.map((invoice) => invoice.patient_id)).size || (account.patient_id ? 1 : 0)}</strong></div>
-                      </div>
-                      <div className="finance-actions-row compact">
-                        <Button variant="secondary" onClick={() => generateStatementPdf(account)} disabled={saving || Boolean(documentActionId) || !canManageFinance}>
-                          {documentActionId === `statement:${account.id}` ? 'Generating...' : 'Generate statement PDF'}
-                        </Button>
-                        <Button variant="ghost" onClick={() => openGeneratedDocument(latestStatementPdf)} disabled={!latestStatementPdf}>View PDF</Button>
-                      </div>
-                    </article>
-                  )
-                }) : <EmptyState title="No financial accounts yet" description="Accounts will be created by finance workflows and future patient billing setup." />}
+              <div className="finance-filters finance-account-filters">
+                <PatientFilterCombobox
+                  patients={patients}
+                  selectedPatientId={accountPatientFilter}
+                  ariaLabel="Find a patient account"
+                  onSelect={setAccountPatientFilter}
+                />
               </div>
-            </Card>
-          </div>
+              <div className="account-patient-list" aria-label="Patient accounts">
+                {accountPatients.length ? accountPatients.map((patient) => (
+                  <button
+                    type="button"
+                    className={accountPatientFilter === patient.id ? 'active' : ''}
+                    key={patient.id}
+                    onClick={() => setAccountPatientFilter(patient.id)}
+                  >
+                    <strong>{formatPatientName(patient)}</strong>
+                    {accountResponsiblePartyByPatientId.get(patient.id)?.full_name && (
+                      <span>{accountResponsiblePartyByPatientId.get(patient.id)?.full_name}</span>
+                    )}
+                  </button>
+                )) : <EmptyState title="No patient account found" description="Choose another patient or clear the patient search." />}
+              </div>
+            </section>
+          </div>}
           <div className="finance-detail-column">
-            <Card className="finance-panel">
-              <div className="finance-panel-header">
-                <div>
-                  <p>Account credits</p>
-                  <h3>Unallocated balances</h3>
+            {!selectedAccountPatient ? (
+              <Card className="finance-panel">
+                <EmptyState title="Select a patient" description="Choose a patient to review invoices, payments and account history." />
+              </Card>
+            ) : (
+              <section className="patient-account-workspace" aria-labelledby="selected-patient-account-heading">
+                <div className="patient-account-heading">
+                  <div>
+                    <p>Patient account</p>
+                    <h2 id="selected-patient-account-heading">{formatPatientName(selectedAccountPatient)}</h2>
+                    {selectedAccountResponsibleParty && <span>{selectedAccountResponsibleParty.full_name}</span>}
+                  </div>
+                  <div className="finance-actions-row compact">
+                    <Button
+                      variant="secondary"
+                      onClick={() => selectedPatientFinancialAccount && generateStatementPdf(selectedPatientFinancialAccount)}
+                      disabled={!selectedPatientFinancialAccount || saving || Boolean(documentActionId) || !canManageFinance}
+                    >
+                      {selectedPatientFinancialAccount && documentActionId === `statement:${selectedPatientFinancialAccount.id}` ? 'Generating...' : 'Generate Statement'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => openGeneratedDocument(selectedPatientLatestStatement)} disabled={!selectedPatientLatestStatement}>View Statement</Button>
+                  </div>
                 </div>
-                <StatusBadge tone="warning">{accountCredits.filter((credit) => Number(credit.remaining_amount ?? 0) > 0 && ['available', 'partially_used'].includes(credit.credit_status)).length}</StatusBadge>
-              </div>
-              <div className="finance-event-list">
-                {accountCredits.length ? accountCredits.map((credit) => (
-                  <article key={credit.id}>
-                    <strong>{credit.financial_account_id ? financialAccountById.get(credit.financial_account_id)?.account_name ?? 'Account credit' : 'Unlinked credit'}</strong>
-                    <span>{formatMoney(credit.remaining_amount, credit.currency_code)} remaining from {formatMoney(credit.original_amount, credit.currency_code)}</span>
-                    <small>{formatLabel(credit.credit_status)} · {credit.credit_reason} · {formatDateTime(credit.created_at)}</small>
-                  </article>
-                )) : <EmptyState title="No credits" description="Unallocated payment balances will appear here as account credits." />}
-              </div>
-            </Card>
+
+                <div className="patient-account-summary" aria-label="Patient account summary">
+                  <div><span>Outstanding</span><strong>{formatMoney(selectedPatientOutstanding)}</strong></div>
+                  <div className={selectedPatientOverdue > 0 ? 'is-alert' : ''}><span>Overdue</span><strong>{formatMoney(selectedPatientOverdue)}</strong></div>
+                  <div><span>Available credit</span><strong>{formatMoney(selectedPatientCredits)}</strong></div>
+                </div>
+
+                <div className="segmented patient-account-tabs" role="tablist" aria-label="Patient account views">
+                  {(['invoices', 'flags', 'history', 'patient_details'] satisfies PatientAccountView[]).map((view) => (
+                    <button
+                      type="button"
+                      className={patientAccountView === view ? 'active' : ''}
+                      role="tab"
+                      aria-selected={patientAccountView === view}
+                      key={view}
+                      onClick={() => setPatientAccountView(view)}
+                    >
+                      {formatLabel(view)}
+                    </button>
+                  ))}
+                </div>
+
+                {patientAccountView === 'invoices' && (
+                  <div className="patient-account-invoices">
+                    {selectedPatientInvoices.length ? selectedPatientInvoices.map((invoice) => {
+                      const paymentNotice = getInvoicePaymentNotice(invoice)
+                      const canAddPayment = payableInvoiceStatuses.includes(invoice.invoice_status) && Number(invoice.balance_due ?? 0) > 0
+                      return (
+                        <article key={invoice.id}>
+                          <button
+                            type="button"
+                            className="patient-account-invoice-main"
+                            onClick={() => {
+                              if (embeddedPatientAccountId) navigate(`/finance?invoice=${invoice.id}`)
+                              else {
+                                setSelectedInvoiceId(invoice.id)
+                                setActiveSection('invoices')
+                              }
+                            }}
+                          >
+                            <div>
+                              <strong>{getInvoiceDisplay(invoice)}</strong>
+                              <span>{formatDate(invoice.invoice_date)} · {formatLabel(invoice.invoice_status)}</span>
+                            </div>
+                            <div>
+                              <strong>{formatMoney(invoice.total_amount, invoice.currency_code)}</strong>
+                              {Number(invoice.balance_due ?? 0) > 0 && <span>{formatMoney(invoice.balance_due, invoice.currency_code)} due</span>}
+                            </div>
+                          </button>
+                          <div className="patient-account-invoice-actions">
+                            {paymentNotice && <span className={`official-invoice-payment-notice is-${paymentNotice}`}>{formatLabel(paymentNotice)}</span>}
+                            <Button variant="ghost" onClick={() => openPaymentFormForInvoice(invoice)} disabled={!canAddPayment || saving || !canManageFinance}>Add Payment</Button>
+                          </div>
+                        </article>
+                      )
+                    }) : <EmptyState title="No invoices" description="This patient has no invoice history yet." />}
+                  </div>
+                )}
+
+                {patientAccountView === 'history' && (
+                  <div className="patient-account-history">
+                    {selectedPatientAccountHistory.length ? selectedPatientAccountHistory.map((item) => (
+                      <article className={item.isPaid ? 'is-paid' : undefined} key={item.id}>
+                        <span aria-hidden="true" />
+                        <div>
+                          <div className="patient-account-history-title">
+                            <strong>{item.title}</strong>
+                            {item.isPaid && <span>Paid</span>}
+                          </div>
+                          <small>{item.detail}</small>
+                          <time dateTime={item.occurredAt}>{formatDateTime(item.occurredAt)}</time>
+                        </div>
+                        {item.invoiceId && (
+                          <Button variant="ghost" onClick={() => { setSelectedInvoiceId(item.invoiceId ?? ''); setActiveSection('invoices') }}>View Invoice</Button>
+                        )}
+                      </article>
+                    )) : <EmptyState title="No account history" description="Session, invoice and payment events will appear here." />}
+                  </div>
+                )}
+
+                {patientAccountView === 'flags' && (
+                  <div className="patient-account-flags">
+                    <section className={`patient-account-flag-status${selectedPatientFinanceFlag ? ` finance-flag-${selectedPatientFinanceFlag}` : ''}`}>
+                      <span className="patient-account-flag-icon" aria-hidden="true"><FinanceIcon size={19} /></span>
+                      <div>
+                        <strong>{selectedPatientFinanceFlag ? `${formatLabel(selectedPatientFinanceFlag)} payment flag` : 'No active payment flag'}</strong>
+                        <p>
+                          {selectedPatientFinanceFlag
+                            ? `${formatMoney(selectedPatientOutstanding)} remains unpaid across ${selectedPatientUnpaidInvoices.length} ${selectedPatientUnpaidInvoices.length === 1 ? 'invoice' : 'invoices'}.`
+                            : selectedPatientUnpaidInvoices.length
+                              ? 'Outstanding invoices have not reached the configured payment flag threshold.'
+                              : 'This patient has no issued invoice balance requiring follow-up.'}
+                        </p>
+                      </div>
+                    </section>
+
+                    <section className="patient-account-flag-rules">
+                      <div className="patient-account-section-heading">
+                        <div><span>Flag rules</span><h3>{monthlyFlagsEnabled ? `Monthly cycle · day ${monthlyStatementDay}` : 'Monthly flags not active'}</h3></div>
+                      </div>
+                      {monthlyFlagsEnabled ? (
+                        <div className="patient-account-flag-rule-list">
+                          {financeFlagRules.map((rule) => (
+                            <div key={rule.severity}>
+                              <span className={`patient-account-rule-icon finance-flag-${rule.severity}`} aria-hidden="true"><FinanceIcon size={15} /></span>
+                              <strong>{rule.label}</strong>
+                              <span>after {rule.cycles} {rule.cycles === 1 ? 'month' : 'months'} without payment</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="patient-account-flag-empty">Payment flags appear when monthly statement billing is enabled in Billing Configuration.</p>
+                      )}
+                    </section>
+
+                    <section className="patient-account-flag-invoices">
+                      <div className="patient-account-section-heading">
+                        <div><span>Unpaid invoices</span><h3>{selectedPatientUnpaidInvoices.length}</h3></div>
+                      </div>
+                      {selectedPatientUnpaidInvoices.length ? selectedPatientUnpaidInvoices.map((invoice) => (
+                        <article key={invoice.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (embeddedPatientAccountId) navigate(`/finance?invoice=${invoice.id}`)
+                              else {
+                                setSelectedInvoiceId(invoice.id)
+                                setActiveSection('invoices')
+                              }
+                            }}
+                          >
+                            <div><strong>{getInvoiceDisplay(invoice)}</strong><span>{formatDate(invoice.issued_at ?? invoice.invoice_date)}</span></div>
+                            <div><strong>{formatMoney(invoice.balance_due, invoice.currency_code)}</strong><span>Outstanding</span></div>
+                          </button>
+                        </article>
+                      )) : <EmptyState title="No unpaid invoices" description="Issued invoices requiring payment follow-up will appear here." />}
+                    </section>
+                  </div>
+                )}
+
+                {patientAccountView === 'patient_details' && (
+                  <div className="patient-account-details">
+                    <section>
+                      <div className="patient-account-section-heading">
+                        <div><span>Patient</span><h3>{formatPatientName(selectedAccountPatient)}</h3></div>
+                        <Link className="ui-button ui-button-secondary" to={`/patients?patient=${selectedAccountPatient.id}`}>Open Patient File</Link>
+                      </div>
+                      <dl className="patient-account-detail-grid">
+                        <div><dt>Patient number</dt><dd>{selectedAccountPatient.patient_number || 'Not captured'}</dd></div>
+                        <div><dt>Date of birth</dt><dd>{selectedAccountPatient.date_of_birth ? formatDate(selectedAccountPatient.date_of_birth) : 'Not captured'}</dd></div>
+                        <div><dt>Email</dt><dd>{selectedAccountPatient.email || 'Not captured'}</dd></div>
+                        <div><dt>Cellphone</dt><dd>{selectedAccountPatient.phone || 'Not captured'}</dd></div>
+                      </dl>
+                      {(selectedAccountPatient.phone || selectedAccountPatient.email) && (
+                        <div className="patient-contact-actions" aria-label="Patient contact actions">
+                          {selectedAccountPatient.phone && <a href={`tel:${selectedAccountPatient.phone}`}>Call</a>}
+                          {selectedAccountPatient.phone && <a href={getWhatsAppUrl(selectedAccountPatient.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
+                          {selectedAccountPatient.email && <a href={`mailto:${selectedAccountPatient.email}`}>Email</a>}
+                        </div>
+                      )}
+                    </section>
+
+                    <section>
+                      <div className="patient-account-section-heading"><div><span>Parents and responsible parties</span><h3>Contact details</h3></div></div>
+                      {selectedAccountResponsibleParties.length ? (
+                        <div className="patient-account-contact-list">
+                          {selectedAccountResponsibleParties.map((party) => (
+                            <article key={party.id}>
+                              <div>
+                                <strong>{party.full_name}</strong>
+                                <span>{party.relationship_to_patient || formatLabel(party.party_type)}</span>
+                                <small>{[party.is_primary ? 'Primary contact' : '', party.is_billing_contact ? 'Billing contact' : ''].filter(Boolean).join(' · ')}</small>
+                              </div>
+                              <div className="patient-account-contact-values">
+                                <span>{party.phone || 'No cellphone captured'}</span>
+                                <span>{party.email || 'No email captured'}</span>
+                              </div>
+                              {(party.phone || party.email) && (
+                                <div className="patient-contact-actions">
+                                  {party.phone && <a href={`tel:${party.phone}`}>Call</a>}
+                                  {party.phone && <a href={getWhatsAppUrl(party.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
+                                  {party.email && <a href={`mailto:${party.email}`}>Email</a>}
+                                </div>
+                              )}
+                            </article>
+                          ))}
+                        </div>
+                      ) : <EmptyState title="No parent or responsible party" description="Add contact details from the Patient File." />}
+                    </section>
+
+                    {canReadCareDetails && (
+                      <section>
+                        <div className="patient-account-section-heading"><div><span>Medical aid</span><h3>Funding details</h3></div></div>
+                        {selectedAccountMedicalInformation?.has_medical_aid ? (
+                          <dl className="patient-account-detail-grid">
+                            <div><dt>Medical aid</dt><dd>{selectedAccountMedicalInformation.medical_aid_name || 'Not captured'}</dd></div>
+                            <div><dt>Plan</dt><dd>{selectedAccountMedicalInformation.medical_aid_plan || 'Not captured'}</dd></div>
+                            <div><dt>Membership number</dt><dd>{selectedAccountMedicalInformation.medical_aid_number || 'Not captured'}</dd></div>
+                            <div><dt>Dependent code</dt><dd>{selectedAccountMedicalInformation.medical_aid_dependant_code || 'Not captured'}</dd></div>
+                            <div><dt>Main member</dt><dd>{selectedAccountMedicalInformation.main_member_name || 'Not captured'}</dd></div>
+                          </dl>
+                        ) : <p className="patient-account-muted">No medical-aid information is recorded for this patient.</p>}
+                      </section>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         </div>
       )}
@@ -2657,6 +3417,50 @@ export function FinancePage() {
               )}
             </Card>
           </div>
+        </div>
+      )}
+
+      {invoicePaymentOpen && selectedInvoice && (
+        <div className="practice-side-panel-backdrop finance-payment-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) closeInvoicePayment() }}>
+          <section className="practice-side-panel finance-payment-panel" role="dialog" aria-modal="true" aria-labelledby="invoice-payment-heading">
+            <header className="modal-header">
+              <div>
+                <p>Invoice payment</p>
+                <h2 id="invoice-payment-heading">Add Payment</h2>
+              </div>
+              <button type="button" className="modal-close" aria-label="Close payment panel" onClick={closeInvoicePayment} disabled={saving}>×</button>
+            </header>
+            <div className="finance-payment-panel-body">
+              <div className="finance-payment-invoice-summary">
+                <div><span>Invoice</span><strong>{getInvoiceDisplay(selectedInvoice)}</strong></div>
+                <div><span>Patient</span><strong>{formatPatientName(selectedPatient)}</strong></div>
+                <div><span>Outstanding</span><strong>{formatMoney(selectedInvoice.balance_due, selectedInvoice.currency_code)}</strong></div>
+              </div>
+
+              <div className="finance-payment-form">
+                <label><span>Amount received</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(event) => updateInvoicePaymentAmount(event.target.value)} /></label>
+                <label><span>Payment date</span><input type="date" max={getLocalIsoDate()} value={paymentForm.payment_date} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_date: event.target.value }))} /></label>
+                <label><span>Payment method</span><select value={paymentForm.payment_method} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_method: event.target.value }))}>{paymentMethodOptions.map((method) => <option key={method} value={method}>{formatLabel(method)}</option>)}</select></label>
+                <label><span>Payer</span><input value={paymentForm.payer_name} onChange={(event) => setPaymentForm((current) => ({ ...current, payer_name: event.target.value }))} /></label>
+                <label className="wide-field"><span>Payment reference</span><input value={paymentForm.payment_reference} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_reference: event.target.value }))} /></label>
+                <label className="wide-field"><span>Notes</span><textarea value={paymentForm.notes} onChange={(event) => setPaymentForm((current) => ({ ...current, notes: event.target.value }))} /></label>
+                <label className="wide-field finance-proof-upload"><span>Proof of payment (optional)</span><input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setPaymentProofFile(event.target.files?.[0] ?? null)} /><small>PDF, JPG or PNG · maximum 15 MB</small></label>
+              </div>
+
+              <div className={`finance-payment-outcome ${invoicePaymentRemaining > 0 ? 'is-short' : 'is-settled'}`}>
+                {invoicePaymentRemaining > 0 ? (
+                  <><strong>Short payment</strong><span>{formatMoney(invoicePaymentRemaining, selectedInvoice.currency_code)} will remain outstanding on this invoice.</span></>
+                ) : (
+                  <><strong>Invoice paid in full</strong><span>{invoicePaymentCredit > 0 ? `${formatMoney(invoicePaymentCredit, selectedInvoice.currency_code)} will remain as account credit.` : 'No balance will remain after this payment.'}</span></>
+                )}
+              </div>
+
+              <div className="finance-actions-row finance-payment-panel-actions">
+                <Button variant="secondary" onClick={closeInvoicePayment} disabled={saving}>Cancel</Button>
+                <Button onClick={savePayment} disabled={saving || !canManageFinance}>{saving ? 'Logging...' : 'Log Payment'}</Button>
+              </div>
+            </div>
+          </section>
         </div>
       )}
     </div>
