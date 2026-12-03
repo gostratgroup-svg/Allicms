@@ -7057,12 +7057,18 @@ export type Database = {
           completed_at: string | null
           created_at: string
           deleted_at: string | null
+          delivery_status: string | null
           error_summary: string | null
           failed_at: string | null
           id: string
           idempotency_key: string
+          last_error: string | null
           locked_at: string | null
           locked_by: string | null
+          max_attempts: number
+          next_retry_at: string | null
+          provider_message_id: string | null
+          recipient_email: string | null
           recipient_patient_id: string | null
           recipient_responsible_party_id: string | null
           recipient_type: string
@@ -7075,6 +7081,7 @@ export type Database = {
           related_session_id: string | null
           scheduled_send_at: string | null
           status: string
+          subject: string | null
           template_id: string | null
           template_key: string | null
           template_version: string | null
@@ -7090,12 +7097,18 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           deleted_at?: string | null
+          delivery_status?: string | null
           error_summary?: string | null
           failed_at?: string | null
           id?: string
           idempotency_key: string
+          last_error?: string | null
           locked_at?: string | null
           locked_by?: string | null
+          max_attempts?: number
+          next_retry_at?: string | null
+          provider_message_id?: string | null
+          recipient_email?: string | null
           recipient_patient_id?: string | null
           recipient_responsible_party_id?: string | null
           recipient_type: string
@@ -7108,6 +7121,7 @@ export type Database = {
           related_session_id?: string | null
           scheduled_send_at?: string | null
           status?: string
+          subject?: string | null
           template_id?: string | null
           template_key?: string | null
           template_version?: string | null
@@ -7123,12 +7137,18 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           deleted_at?: string | null
+          delivery_status?: string | null
           error_summary?: string | null
           failed_at?: string | null
           id?: string
           idempotency_key?: string
+          last_error?: string | null
           locked_at?: string | null
           locked_by?: string | null
+          max_attempts?: number
+          next_retry_at?: string | null
+          provider_message_id?: string | null
+          recipient_email?: string | null
           recipient_patient_id?: string | null
           recipient_responsible_party_id?: string | null
           recipient_type?: string
@@ -7141,6 +7161,7 @@ export type Database = {
           related_session_id?: string | null
           scheduled_send_at?: string | null
           status?: string
+          subject?: string | null
           template_id?: string | null
           template_key?: string | null
           template_version?: string | null
@@ -11129,6 +11150,75 @@ export type Database = {
           },
           {
             foreignKeyName: "practice_branding_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      practice_email_settings: {
+        Row: {
+          appointment_booked_enabled: boolean
+          appointment_reminder_enabled: boolean
+          created_at: string
+          deleted_at: string | null
+          id: string
+          invoice_available_enabled: boolean
+          late_payment_first_offset_days: number
+          late_payment_repeat_interval_days: number
+          metadata: Json
+          payment_due_enabled: boolean
+          practice_profile_id: string | null
+          reminder_offset_hours: number
+          statement_available_enabled: boolean
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          appointment_booked_enabled?: boolean
+          appointment_reminder_enabled?: boolean
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          invoice_available_enabled?: boolean
+          late_payment_first_offset_days?: number
+          late_payment_repeat_interval_days?: number
+          metadata?: Json
+          payment_due_enabled?: boolean
+          practice_profile_id?: string | null
+          reminder_offset_hours?: number
+          statement_available_enabled?: boolean
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_booked_enabled?: boolean
+          appointment_reminder_enabled?: boolean
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          invoice_available_enabled?: boolean
+          late_payment_first_offset_days?: number
+          late_payment_repeat_interval_days?: number
+          metadata?: Json
+          payment_due_enabled?: boolean
+          practice_profile_id?: string | null
+          reminder_offset_hours?: number
+          statement_available_enabled?: boolean
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "practice_email_settings_practice_profile_id_fkey"
+            columns: ["practice_profile_id"]
+            isOneToOne: false
+            referencedRelation: "practice_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_email_settings_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"

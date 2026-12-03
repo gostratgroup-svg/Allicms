@@ -1,0 +1,284 @@
+export const NOTIFICATION_FROM_EMAIL = 'notifications@allidesk.co.za'
+export const PATIENT_LINK_ORIGIN = 'https://allidesk.co.za/p/'
+
+export const EMAIL_KINDS = [
+  'booking_confirmed',
+  'booking_rescheduled',
+  'booking_cancelled',
+  'appointment_reminder',
+  'invoice_available',
+  'statement_available',
+  'payment_due',
+] as const
+
+export type EmailKind = (typeof EMAIL_KINDS)[number]
+
+export const VISIBLE_MERGE_KEYS = [
+  'patient_preferred_name',
+  'practice_name',
+  'appointment_date',
+  'appointment_time',
+  'therapist_name',
+  'location_name',
+  'appointment_mode',
+  'patient_link_url',
+  'intake_prompt',
+  'notice',
+  'invoice_number',
+  'amount_due',
+  'due_date',
+  'statement_label',
+] as const
+
+export type VisibleMergeKey = (typeof VISIBLE_MERGE_KEYS)[number]
+
+export const INTAKE_PROMPT = 'Please complete your intake and onboarding details before the appointment.'
+
+export type EmailTemplateDefault = {
+  templateKey: string
+  subject: string
+  body: string
+  automationTriggerKey: string
+}
+
+export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
+  appointment_booked: {
+    templateKey: 'appointment_booked',
+    subject: 'Your appointment is booked',
+    automationTriggerKey: 'booking_confirmed',
+    body: [
+      'Hello {{patient_preferred_name}},',
+      '',
+      'Your appointment with {{practice_name}} is booked.',
+      '',
+      'When: {{appointment_date}} at {{appointment_time}}',
+      'Therapist: {{therapist_name}}',
+      'Where: {{location_name}} ({{appointment_mode}})',
+      '',
+      '{{notice}}',
+      '',
+      '{{intake_prompt}}',
+      '',
+      'You can view the appointment here:',
+      '{{patient_link_url}}',
+    ].join('\n'),
+  },
+  appointment_reminder: {
+    templateKey: 'appointment_reminder',
+    subject: 'Reminder: your appointment is coming up',
+    automationTriggerKey: 'appointment_reminder',
+    body: [
+      'Hello {{patient_preferred_name}},',
+      '',
+      'This is a reminder of your appointment with {{practice_name}}.',
+      '',
+      'When: {{appointment_date}} at {{appointment_time}}',
+      'Therapist: {{therapist_name}}',
+      'Where: {{location_name}} ({{appointment_mode}})',
+      '',
+      'You can view the appointment here:',
+      '{{patient_link_url}}',
+    ].join('\n'),
+  },
+  appointment_cancelled: {
+    templateKey: 'appointment_cancelled',
+    subject: 'Your appointment has been cancelled',
+    automationTriggerKey: 'booking_cancelled',
+    body: [
+      'Hello {{patient_preferred_name}},',
+      '',
+      'Your appointment with {{practice_name}} on {{appointment_date}} at {{appointment_time}} has been cancelled.',
+      '',
+      'If you still need a time, reply to this email and the practice will help you book another one.',
+    ].join('\n'),
+  },
+  invoice_available: {
+    templateKey: 'invoice_available',
+    subject: 'Your invoice from {{practice_name}}',
+    automationTriggerKey: 'invoice_issued',
+    body: [
+      'Hello {{patient_preferred_name}},',
+      '',
+      'An invoice from {{practice_name}} is ready.',
+      '',
+      'Invoice: {{invoice_number}}',
+      'Amount due: {{amount_due}}',
+      'Due date: {{due_date}}',
+      '',
+      'Open your Patient Link to view it:',
+      '{{patient_link_url}}',
+    ].join('\n'),
+  },
+  statement_available: {
+    templateKey: 'statement_available',
+    subject: 'Your statement from {{practice_name}}',
+    automationTriggerKey: 'statement_available',
+    body: [
+      'Hello {{patient_preferred_name}},',
+      '',
+      'A statement from {{practice_name}} is ready.',
+      '',
+      '{{statement_label}}',
+      '',
+      'Open your Patient Link to view it:',
+      '{{patient_link_url}}',
+    ].join('\n'),
+  },
+  payment_due: {
+    templateKey: 'payment_due',
+    subject: 'Payment reminder from {{practice_name}}',
+    automationTriggerKey: 'payment_due',
+    body: [
+      'Hello {{patient_preferred_name}},',
+      '',
+      'A payment to {{practice_name}} is still outstanding.',
+      '',
+      'Invoice: {{invoice_number}}',
+      'Amount due: {{amount_due}}',
+      'Due date: {{due_date}}',
+      '',
+      'Open your Patient Link to view it:',
+      '{{patient_link_url}}',
+    ].join('\n'),
+  },
+}
+
+export function templateKeyForKind(kind: EmailKind) {
+  if (kind === 'booking_confirmed' || kind === 'booking_rescheduled') return 'appointment_booked'
+  if (kind === 'booking_cancelled') return 'appointment_cancelled'
+  if (kind === 'appointment_reminder') return 'appointment_reminder'
+  if (kind === 'invoice_available') return 'invoice_available'
+  if (kind === 'statement_available') return 'statement_available'
+  return 'payment_due'
+}
+
+export function subjectForKind(kind: EmailKind, templateSubject: string | null | undefined) {
+  if (kind === 'booking_rescheduled') return 'Your appointment has been rescheduled'
+  if (kind === 'booking_cancelled') return 'Your appointment has been cancelled'
+  if (kind === 'appointment_reminder') return templateSubject?.trim() || EMAIL_TEMPLATE_DEFAULTS.appointment_reminder.subject
+  return templateSubject?.trim() || EMAIL_TEMPLATE_DEFAULTS[templateKeyForKind(kind)].subject
+}
+
+export function noticeForKind(kind: EmailKind) {
+  if (kind === 'booking_rescheduled') return 'This appointment was moved to a new time.'
+  return ''
+}
+
+export function headingForKind(kind: EmailKind) {
+  if (kind === 'booking_rescheduled') return 'Appointment rescheduled'
+  if (kind === 'booking_cancelled') return 'Appointment cancelled'
+  if (kind === 'appointment_reminder') return 'Appointment reminder'
+  if (kind === 'invoice_available') return 'Invoice ready'
+  if (kind === 'statement_available') return 'Statement ready'
+  if (kind === 'payment_due') return 'Payment reminder'
+  return 'Appointment booked'
+}
+
+const modeLabels: Record<string, string> = {
+  in_person: 'In person',
+  telehealth: 'Telehealth',
+  home_visit: 'Home visit',
+  school_visit: 'School visit',
+  other: 'Other',
+}
+
+export function formatAppointmentMode(mode: string | null | undefined) {
+  if (!mode) return 'In person'
+  return modeLabels[mode] ?? 'Appointment'
+}
+
+export function patientLinkUrl(publicIdentifier: string | null | undefined) {
+  const identifier = publicIdentifier?.trim() ?? ''
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(identifier)) return ''
+  if (/token|otp|secret/i.test(identifier)) return ''
+  return `${PATIENT_LINK_ORIGIN}${identifier}`
+}
+
+export function formatAppointmentWhen(startAtIso: string, timeZone: string) {
+  const start = new Date(startAtIso)
+  if (Number.isNaN(start.getTime())) {
+    return { date: '', time: '' }
+  }
+
+  const zone = timeZone.trim() || 'Africa/Johannesburg'
+  const date = new Intl.DateTimeFormat('en-ZA', {
+    timeZone: zone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(start)
+  const time = new Intl.DateTimeFormat('en-ZA', {
+    timeZone: zone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(start)
+
+  return { date, time }
+}
+
+export function formatDueDate(value: string | null | undefined, timeZone: string) {
+  if (!value) return 'Not set'
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00.000Z` : value
+  const parsed = new Date(dateOnly)
+  if (Number.isNaN(parsed.getTime())) return 'Not set'
+  return new Intl.DateTimeFormat('en-ZA', {
+    timeZone: timeZone || 'Africa/Johannesburg',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(parsed)
+}
+
+export function formatAmount(amount: number | string | null | undefined, currency = 'ZAR') {
+  const numeric = typeof amount === 'number' ? amount : Number(amount ?? 0)
+  if (!Number.isFinite(numeric)) return ''
+  try {
+    return new Intl.NumberFormat('en-ZA', { style: 'currency', currency }).format(numeric)
+  } catch {
+    return `R ${numeric.toFixed(2)}`
+  }
+}
+
+export function reminderSendAt(startAtIso: string, offsetHours: number, now = new Date()) {
+  const start = new Date(startAtIso)
+  if (Number.isNaN(start.getTime()) || !Number.isFinite(offsetHours) || offsetHours <= 0) return null
+  const at = new Date(start.getTime() - offsetHours * 60 * 60 * 1000)
+  if (at.getTime() <= now.getTime()) return null
+  return at
+}
+
+export function appointmentEpoch(startAtIso: string | null | undefined) {
+  if (!startAtIso) return null
+  const time = new Date(startAtIso).getTime()
+  if (Number.isNaN(time)) return null
+  return Math.floor(time / 1000)
+}
+
+export function bookingNotificationKey(kind: 'booking_confirmed' | 'booking_rescheduled' | 'booking_cancelled', bookingId: string, startAtIso: string) {
+  const epoch = appointmentEpoch(startAtIso)
+  if (epoch === null) return null
+  return `email-v1:${kind}:${bookingId}:${epoch}`
+}
+
+export function reminderJobKey(bookingId: string, startAtIso: string) {
+  const epoch = appointmentEpoch(startAtIso)
+  if (epoch === null) return null
+  return `email-v1:appointment_reminder:${bookingId}:${epoch}`
+}
+
+export function paymentDueJobKey(invoiceId: string, sequence: number) {
+  return `email-v1:payment_due:${invoiceId}:${sequence}`
+}
+
+export function nextPaymentDueJobKey(invoiceId: string, currentKey: string) {
+  const match = currentKey.match(/^email-v1:payment_due:[0-9a-f-]{36}:(\d+)$/i)
+  const sequence = match ? Number(match[1]) + 1 : 2
+  return paymentDueJobKey(invoiceId, sequence)
+}
+
+export function eventStartEpoch(idempotencyKey: string) {
+  const match = idempotencyKey.match(/^email-v1:(?:booking_(?:confirmed|rescheduled|cancelled)|appointment_reminder):[0-9a-f-]{36}:(\d+)$/i)
+  return match ? Number(match[1]) : null
+}
