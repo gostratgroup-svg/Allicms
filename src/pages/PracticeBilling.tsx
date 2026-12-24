@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
+import { EditableField } from '../components/EditableField'
+import { EditSaveControls } from '../components/EditSaveControls'
+import { FinanceIcon } from '../components/icons'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, StatusBadge } from '../components/ui'
+import { Button, Card } from '../components/ui'
+import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database, Json } from '../lib/database.types'
 
@@ -10,6 +14,9 @@ type BillingSettingsRow = Database['public']['Tables']['billing_settings']['Row'
 type BillingSettingsInsert = Database['public']['Tables']['billing_settings']['Insert']
 type BillingSettingsUpdate = Database['public']['Tables']['billing_settings']['Update']
 type BankAccountRow = Database['public']['Tables']['bank_accounts']['Row']
+type BillingCycle = 'per_invoice' | 'per_statement'
+type StatementSchedule = 'monthly' | 'custom'
+const financeFlagCycleOptions = Array.from({ length: 12 }, (_, index) => String(index + 1))
 
 type BillingSettingsFormState = {
   invoice_prefix: string
@@ -21,6 +28,12 @@ type BillingSettingsFormState = {
   allow_therapist_billing: boolean
   allow_therapist_bank_accounts: boolean
   allow_therapist_practice_number_overrides: boolean
+  billing_cycle: BillingCycle
+  statement_schedule: StatementSchedule
+  monthly_statement_day: string
+  orange_flag_cycles: string
+  red_flag_cycles: string
+  black_flag_cycles: string
 }
 
 const emptyBillingSettingsForm: BillingSettingsFormState = {
@@ -33,6 +46,12 @@ const emptyBillingSettingsForm: BillingSettingsFormState = {
   allow_therapist_billing: false,
   allow_therapist_bank_accounts: false,
   allow_therapist_practice_number_overrides: false,
+  billing_cycle: 'per_invoice',
+  statement_schedule: 'monthly',
+  monthly_statement_day: '27',
+  orange_flag_cycles: '1',
+  red_flag_cycles: '2',
+  black_flag_cycles: '3',
 }
 
 function isJsonObject(value: Json): value is { [key: string]: Json | undefined } {
@@ -54,7 +73,20 @@ function formFromBillingSettings(settings: BillingSettingsRow | null): BillingSe
     allow_therapist_billing: settings.allow_therapist_billing,
     allow_therapist_bank_accounts: settings.allow_therapist_bank_accounts,
     allow_therapist_practice_number_overrides: metadata.allow_therapist_practice_number_overrides === true,
+    billing_cycle: metadata.billing_cycle === 'per_statement' ? 'per_statement' : 'per_invoice',
+    statement_schedule: metadata.statement_schedule === 'custom' ? 'custom' : 'monthly',
+    monthly_statement_day: String(typeof metadata.monthly_statement_day === 'number' ? metadata.monthly_statement_day : 27),
+    orange_flag_cycles: String(typeof metadata.orange_flag_cycles === 'number' ? metadata.orange_flag_cycles : 1),
+    red_flag_cycles: String(typeof metadata.red_flag_cycles === 'number' ? metadata.red_flag_cycles : 2),
+    black_flag_cycles: String(typeof metadata.black_flag_cycles === 'number' ? metadata.black_flag_cycles : 3),
   }
+}
+
+function formatBillingCycle(formState: BillingSettingsFormState) {
+  if (formState.billing_cycle === 'per_invoice') return 'Per invoice'
+  return formState.statement_schedule === 'monthly'
+    ? `Per statement · Monthly on day ${formState.monthly_statement_day}`
+    : 'Per statement · Custom'
 }
 
 function toPositiveInteger(value: string) {
@@ -66,12 +98,21 @@ function validateBillingSettings(formState: BillingSettingsFormState) {
   const nextInvoiceNumber = toPositiveInteger(formState.next_invoice_number)
   const nextStatementNumber = toPositiveInteger(formState.next_statement_number)
   const paymentTermsDays = toPositiveInteger(formState.payment_terms_days)
+  const orangeFlagCycles = toPositiveInteger(formState.orange_flag_cycles)
+  const redFlagCycles = toPositiveInteger(formState.red_flag_cycles)
+  const blackFlagCycles = toPositiveInteger(formState.black_flag_cycles)
+  const monthlyStatementDay = toPositiveInteger(formState.monthly_statement_day)
 
   if (!formState.invoice_prefix.trim()) return 'Invoice prefix cannot be empty.'
   if (!formState.statement_prefix.trim()) return 'Statement prefix cannot be empty.'
   if (!Number.isInteger(nextInvoiceNumber) || nextInvoiceNumber <= 0) return 'Next invoice number must be a positive integer.'
   if (!Number.isInteger(nextStatementNumber) || nextStatementNumber <= 0) return 'Next statement number must be a positive integer.'
   if (!Number.isInteger(paymentTermsDays) || paymentTermsDays <= 0) return 'Payment terms days must be a positive integer.'
+  if (formState.billing_cycle === 'per_statement' && formState.statement_schedule === 'monthly') {
+    if (!Number.isInteger(monthlyStatementDay) || monthlyStatementDay < 1 || monthlyStatementDay > 28) return 'Monthly billing day must be between 1 and 28.'
+    if (![orangeFlagCycles, redFlagCycles, blackFlagCycles].every((cycles) => Number.isInteger(cycles) && cycles > 0)) return 'Finance flag cycles must be positive integers.'
+    if (!(orangeFlagCycles < redFlagCycles && redFlagCycles < blackFlagCycles)) return 'Finance flag cycles must increase from orange to red to black.'
+  }
 
   return ''
 }
@@ -91,6 +132,12 @@ function toBillingSettingsPayload(formState: BillingSettingsFormState, existingS
     metadata: {
       ...existingMetadata,
       allow_therapist_practice_number_overrides: formState.allow_therapist_practice_number_overrides,
+      billing_cycle: formState.billing_cycle,
+      statement_schedule: formState.statement_schedule,
+      monthly_statement_day: formState.statement_schedule === 'monthly' ? toPositiveInteger(formState.monthly_statement_day) : null,
+      orange_flag_cycles: toPositiveInteger(formState.orange_flag_cycles),
+      red_flag_cycles: toPositiveInteger(formState.red_flag_cycles),
+      black_flag_cycles: toPositiveInteger(formState.black_flag_cycles),
     },
   }
 }
@@ -109,12 +156,12 @@ export function PracticeBillingPage() {
   const [formState, setFormState] = useState<BillingSettingsFormState>(emptyBillingSettingsForm)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [saveError, setSaveError] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
 
   const hasExistingSettings = Boolean(billingSettings?.id)
-  const isReadOnly = !canEditBilling || saving
+  const showEditableFields = !hasExistingSettings || isEditing
+  const isReadOnly = !canEditBilling || saving || (hasExistingSettings && !isEditing)
 
   const defaultBankAccountLabel = useMemo(() => {
     const selectedBankAccount = bankAccounts.find((account) => account.id === formState.default_bank_account_id)
@@ -141,8 +188,6 @@ export function PracticeBillingPage() {
     async function loadBillingConfiguration() {
       setLoading(true)
       setLoadError('')
-      setSaveError('')
-      setSuccessMessage('')
 
       const [settingsResult, bankAccountsResult] = await Promise.all([
         supabaseClient
@@ -215,6 +260,7 @@ export function PracticeBillingPage() {
       setBillingSettings(nextSettings)
       setBankAccounts((bankAccountsResult.data ?? []) as BankAccountRow[])
       setFormState(formFromBillingSettings(nextSettings))
+      setIsEditing(!nextSettings)
       setLoading(false)
     }
 
@@ -227,8 +273,6 @@ export function PracticeBillingPage() {
 
   const updateField = <Field extends keyof BillingSettingsFormState>(field: Field, value: BillingSettingsFormState[Field]) => {
     setFormState((currentFormState) => ({ ...currentFormState, [field]: value }))
-    setSaveError('')
-    setSuccessMessage('')
   }
 
   const saveBillingSettings = async () => {
@@ -236,13 +280,11 @@ export function PracticeBillingPage() {
 
     const validationError = validateBillingSettings(formState)
     if (validationError) {
-      setSaveError(validationError)
+      showErrorNotice(validationError)
       return
     }
 
     setSaving(true)
-    setSaveError('')
-    setSuccessMessage('')
 
     const payload = toBillingSettingsPayload(formState, billingSettings)
 
@@ -261,7 +303,7 @@ export function PracticeBillingPage() {
           .single()
 
     if (result.error) {
-      setSaveError(result.error.message)
+      showErrorNotice(result.error.message)
       setSaving(false)
       return
     }
@@ -269,7 +311,8 @@ export function PracticeBillingPage() {
     const savedSettings = result.data as BillingSettingsRow
     setBillingSettings(savedSettings)
     setFormState(formFromBillingSettings(savedSettings))
-    setSuccessMessage(hasExistingSettings ? 'Billing configuration updated.' : 'Billing configuration created.')
+    showSuccessNotice(hasExistingSettings ? 'Billing configuration updated.' : 'Billing configuration created.')
+    setIsEditing(false)
     setSaving(false)
   }
 
@@ -289,23 +332,6 @@ export function PracticeBillingPage() {
 
   return (
     <div className="practice-billing-page">
-      <Card className="practice-profile-summary">
-        <div>
-          <span>Billing defaults</span>
-          <h3>{activeTenant?.practice_name ?? 'Billing configuration'}</h3>
-          <p>
-            Configure the tenant billing defaults that future invoice and statement workflows will use.
-            This step does not create invoices, statements or live numbering yet.
-          </p>
-        </div>
-        <div className="practice-profile-summary-actions">
-          <StatusBadge tone={hasExistingSettings ? 'success' : 'info'}>
-            {hasExistingSettings ? 'Configured' : 'Not created'}
-          </StatusBadge>
-          {!canEditBilling && <StatusBadge tone="warning">Read only</StatusBadge>}
-        </div>
-      </Card>
-
       {!hasExistingSettings && (
         <Card className="practice-profile-notice">
           <strong>Billing configuration not created yet.</strong>
@@ -316,10 +342,20 @@ export function PracticeBillingPage() {
       <Card className="practice-profile-form-card">
         <div className="practice-profile-form-header">
           <div>
-            <span>{hasExistingSettings ? 'Edit billing defaults' : 'Create billing defaults'}</span>
+            <span>{hasExistingSettings ? (isEditing ? 'Edit billing defaults' : 'Saved billing defaults') : 'Create billing defaults'}</span>
             <h3>Invoice and statement setup</h3>
           </div>
-          {canEditBilling && (
+          {canEditBilling && hasExistingSettings && (
+            <EditSaveControls
+              isEditing={isEditing}
+              isSaving={saving}
+              onEdit={() => setIsEditing(true)}
+              onSave={saveBillingSettings}
+              editLabel="Edit billing configuration"
+              saveLabel="Save billing configuration"
+            />
+          )}
+          {canEditBilling && !hasExistingSettings && (
             <Button disabled={saving} onClick={saveBillingSettings}>
               {saving ? 'Saving' : 'Save Billing'}
             </Button>
@@ -327,38 +363,88 @@ export function PracticeBillingPage() {
         </div>
 
         <div className="settings-form-grid practice-billing-form">
-          <label>
-            <span>Invoice prefix</span>
+          <EditableField label="Invoice prefix" isEditing={showEditableFields} value={formState.invoice_prefix}>
             <input value={formState.invoice_prefix} disabled={isReadOnly} onChange={(event) => updateField('invoice_prefix', event.target.value)} />
-          </label>
-          <label>
-            <span>Next invoice number</span>
+          </EditableField>
+          <EditableField label="Next invoice number" isEditing={showEditableFields} value={formState.next_invoice_number}>
             <input type="number" min="1" value={formState.next_invoice_number} disabled={isReadOnly} onChange={(event) => updateField('next_invoice_number', event.target.value)} />
-          </label>
-          <label>
-            <span>Statement prefix</span>
+          </EditableField>
+          <EditableField label="Statement prefix" isEditing={showEditableFields} value={formState.statement_prefix}>
             <input value={formState.statement_prefix} disabled={isReadOnly} onChange={(event) => updateField('statement_prefix', event.target.value)} />
-          </label>
-          <label>
-            <span>Next statement number</span>
+          </EditableField>
+          <EditableField label="Next statement number" isEditing={showEditableFields} value={formState.next_statement_number}>
             <input type="number" min="1" value={formState.next_statement_number} disabled={isReadOnly} onChange={(event) => updateField('next_statement_number', event.target.value)} />
-          </label>
-          <label>
-            <span>Payment terms days</span>
+          </EditableField>
+          <EditableField label="Payment terms days" isEditing={showEditableFields} value={formState.payment_terms_days}>
             <input type="number" min="1" value={formState.payment_terms_days} disabled={isReadOnly} onChange={(event) => updateField('payment_terms_days', event.target.value)} />
-          </label>
-          <label>
-            <span>Default bank account</span>
+          </EditableField>
+          <EditableField label="Default bank account" isEditing={showEditableFields} value={defaultBankAccountLabel}>
             <select value={formState.default_bank_account_id} disabled={isReadOnly || bankAccounts.length === 0} onChange={(event) => updateField('default_bank_account_id', event.target.value)}>
               <option value="">{bankAccounts.length ? 'No default account' : 'No active accounts available'}</option>
               {bankAccounts.map((account) => (
                 <option value={account.id} key={account.id}>{formatBankAccount(account)}</option>
               ))}
             </select>
-          </label>
+          </EditableField>
+          <EditableField label="Billing cycle" isEditing={showEditableFields} value={formatBillingCycle(formState)}>
+            <select value={formState.billing_cycle} disabled={isReadOnly} onChange={(event) => updateField('billing_cycle', event.target.value as BillingCycle)}>
+              <option value="per_invoice">Per invoice</option>
+              <option value="per_statement">Per statement</option>
+            </select>
+          </EditableField>
+          {showEditableFields && formState.billing_cycle === 'per_statement' && (
+            <EditableField label="Statement schedule" isEditing value={formatBillingCycle(formState)}>
+              <select value={formState.statement_schedule} disabled={isReadOnly} onChange={(event) => updateField('statement_schedule', event.target.value as StatementSchedule)}>
+                <option value="monthly">Monthly · configured billing day</option>
+                <option value="custom">Custom · create manually</option>
+              </select>
+            </EditableField>
+          )}
+          {showEditableFields && formState.billing_cycle === 'per_statement' && formState.statement_schedule === 'monthly' && (
+            <EditableField label="Monthly billing day" isEditing value={`Day ${formState.monthly_statement_day}`}>
+              <input
+                type="number"
+                min="1"
+                max="28"
+                value={formState.monthly_statement_day}
+                disabled={isReadOnly}
+                onChange={(event) => updateField('monthly_statement_day', event.target.value)}
+              />
+            </EditableField>
+          )}
+          {formState.billing_cycle === 'per_statement' && formState.statement_schedule === 'monthly' && (
+            <div className="billing-flag-rules" role="group" aria-label="Monthly finance flag rules">
+              {([
+                ['orange', 'Orange', 'orange_flag_cycles'],
+                ['red', 'Red', 'red_flag_cycles'],
+                ['black', 'Black', 'black_flag_cycles'],
+              ] as const).map(([tone, label, field]) => (
+                <div className="billing-flag-rule" key={tone}>
+                  <strong>{label} Flag</strong>
+                  <span className={`billing-flag-icon finance-flag-${tone}`} aria-hidden="true"><FinanceIcon size={16} /></span>
+                  <span>after</span>
+                  {showEditableFields ? (
+                    <select aria-label={`${label} flag monthly cycle`} value={formState[field]} disabled={isReadOnly} onChange={(event) => updateField(field, event.target.value)}>
+                      {financeFlagCycleOptions.map((cycle) => <option value={cycle} key={cycle}>{cycle}</option>)}
+                    </select>
+                  ) : (
+                    <strong className="billing-flag-cycle-value">{formState[field]}</strong>
+                  )}
+                  <span>{formState[field] === '1' ? 'Month' : 'Months'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {!showEditableFields && (
+            <>
+              <EditableField label="Therapist billing overrides" isEditing={false} value={formState.allow_therapist_billing ? 'Allowed' : 'Not allowed'}>{null}</EditableField>
+              <EditableField label="Therapist bank account overrides" isEditing={false} value={formState.allow_therapist_bank_accounts ? 'Allowed' : 'Not allowed'}>{null}</EditableField>
+              <EditableField label="Therapist practice number overrides" isEditing={false} value={formState.allow_therapist_practice_number_overrides ? 'Allowed' : 'Not allowed'}>{null}</EditableField>
+            </>
+          )}
         </div>
 
-        <div className="practice-billing-toggle-grid">
+        {showEditableFields && <div className="practice-billing-toggle-grid">
           <label className="practice-number-toggle">
             <input type="checkbox" checked={formState.allow_therapist_billing} disabled={isReadOnly} onChange={(event) => updateField('allow_therapist_billing', event.target.checked)} />
             <span>Allow therapist billing overrides</span>
@@ -371,18 +457,13 @@ export function PracticeBillingPage() {
             <input type="checkbox" checked={formState.allow_therapist_practice_number_overrides} disabled={isReadOnly} onChange={(event) => updateField('allow_therapist_practice_number_overrides', event.target.checked)} />
             <span>Allow therapist practice number overrides</span>
           </label>
-        </div>
+        </div>}
 
         <Card className="practice-billing-bank-preview">
           <span>Selected bank account</span>
           <strong>{defaultBankAccountLabel}</strong>
         </Card>
 
-        {(saveError || successMessage) && (
-          <div className={`practice-profile-message ${saveError ? 'error' : 'success'}`}>
-            {saveError || successMessage}
-          </div>
-        )}
       </Card>
     </div>
   )
