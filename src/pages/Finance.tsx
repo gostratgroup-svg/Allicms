@@ -9,6 +9,7 @@ import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { buildFinancialPdfFile } from '../lib/financePdf'
+import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename } from '../lib/invoicePdf'
 import { createSignedDocumentUrl, uploadDocumentFile } from '../lib/storageDocuments'
 import { supabase } from '../lib/supabase'
 
@@ -1499,124 +1500,14 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
         throw new Error('This invoice changed before PDF generation. The latest invoice has been loaded; please review and generate again.')
       }
       const detail = selectedInvoiceDetail
-      const invoiceName = getInvoiceDisplay(freshInvoice)
-      const issuer = detail.issuerSnapshot
-      const party = detail.partySnapshot
-      const snapshottedMainLocation = getMetadataValue(issuer?.snapshot ?? {}, 'main_location')
-      const snapshottedMainAddress = getMetadataValue(snapshottedMainLocation, 'address')
-      const practiceName = issuer?.practice_trading_name
-        || issuer?.practice_legal_name
-        || getMetadataText(issuer?.branding ?? {}, 'patient_facing_display_name')
-        || 'Practice details not captured'
-      const practiceAddress = formatJsonAddress(snapshottedMainAddress)
-        || formatJsonAddress(issuer?.practice_address ?? {})
-        || formatJsonAddress(issuer?.location_address ?? {})
-      const practiceLocationName = getMetadataText(snapshottedMainLocation, 'name') || issuer?.location_name || ''
-      const practiceEmail = getMetadataText(snapshottedMainLocation, 'email') || issuer?.practice_email || ''
-      const practicePhone = getMetadataText(snapshottedMainLocation, 'phone') || issuer?.practice_phone || ''
-      const billingAddress = formatJsonAddress(party?.billing_address ?? {})
-      const file = buildFinancialPdfFile({
-        title: 'Invoice',
-        subtitle: practiceName,
-        documentNumber: invoiceName,
+      const invoiceName = invoiceDisplayName(freshInvoice)
+      const file = buildFinancialPdfFile(buildInvoicePdfDefinition({
+        invoice: freshInvoice,
+        issuer: detail.issuerSnapshot,
+        party: detail.partySnapshot,
+        lines: detail.lines,
         generatedAt: formatDateTime(new Date().toISOString()),
-        sections: [
-          {
-            title: 'To',
-            rows: [
-              ['Responsible party', detail.partySnapshot?.responsible_party_name || detail.partySnapshot?.patient_full_name || 'Not set'],
-              ['Billing email', detail.partySnapshot?.billing_email ?? 'Not set'],
-              ['Billing phone', detail.partySnapshot?.billing_phone ?? 'Not set'],
-              ['Billing address', formatJsonAddress(detail.partySnapshot?.billing_address ?? {}) || 'Not set'],
-              ['Patient', detail.partySnapshot?.patient_full_name ?? 'Not captured'],
-              ['Patient number', detail.partySnapshot?.patient_number ?? 'Not set'],
-              ['DOB', formatDate(detail.partySnapshot?.patient_date_of_birth)],
-              ['ICD-10', detail.partySnapshot?.patient_icd10_code ?? 'Not set'],
-            ],
-          },
-          {
-            title: 'From',
-            rows: [
-              ['Practice', detail.issuerSnapshot?.practice_trading_name || detail.issuerSnapshot?.practice_legal_name || 'Not set'],
-              ['Address', practiceAddress || 'Not captured'],
-              ['Email', detail.issuerSnapshot?.practice_email ?? 'Not set'],
-              ['Phone', detail.issuerSnapshot?.practice_phone ?? 'Not set'],
-              ['Therapist', detail.issuerSnapshot?.therapist_name ?? 'Not captured'],
-              ['Practice number', detail.issuerSnapshot?.therapist_practice_number ?? 'Not set'],
-              ['Banking', [detail.issuerSnapshot?.bank_account_holder, detail.issuerSnapshot?.bank_name, detail.issuerSnapshot?.bank_account_number, detail.issuerSnapshot?.bank_branch_code].filter(Boolean).join(' | ') || 'Not set'],
-            ],
-          },
-          {
-            title: 'Invoice dates',
-            rows: [
-              ['Invoice date', formatDate(freshInvoice.invoice_date)],
-              ['Due date', formatDate(freshInvoice.due_date)],
-              ['Status', formatLabel(freshInvoice.invoice_status)],
-              ['Payment status', formatLabel(freshInvoice.payment_status)],
-            ],
-          },
-        ],
-        table: {
-          headers: ['Item description', 'Unit price', 'Qty', 'Total'],
-          rows: detail.lines.map((line) => ({
-            columns: [
-              [
-                line.procedure_name,
-                line.description,
-                [formatDate(line.service_date), line.procedure_code, line.icd10_code ?? party?.patient_icd10_code]
-                  .filter(Boolean)
-                  .join(' | '),
-              ].filter(Boolean).join(' - '),
-              formatMoney(line.unit_price, line.currency_code),
-              String(line.quantity),
-              formatMoney(line.line_total, line.currency_code),
-            ],
-          })),
-        },
-        totals: [
-          ['Subtotal', formatMoney(freshInvoice.subtotal_amount, freshInvoice.currency_code)],
-          ['Tax', formatMoney(freshInvoice.tax_total, freshInvoice.currency_code)],
-          ['Total', formatMoney(freshInvoice.total_amount, freshInvoice.currency_code)],
-          ['Paid', formatMoney(freshInvoice.amount_paid, freshInvoice.currency_code)],
-          ['Balance', formatMoney(freshInvoice.balance_due, freshInvoice.currency_code)],
-        ],
-        footer: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Thank you for choosing our practice.',
-        invoiceLayout: {
-          practiceName,
-          practiceDetails: [
-            practiceLocationName ? `Main location: ${practiceLocationName}` : '',
-            practiceAddress,
-            practiceEmail,
-            practicePhone,
-            issuer?.practice_website ?? '',
-            [
-              issuer?.practice_registration_number ? `Registration: ${issuer.practice_registration_number}` : '',
-              issuer?.practice_vat_number ? `VAT: ${issuer.practice_vat_number}` : '',
-            ].filter(Boolean).join(' | '),
-          ],
-          recipientName: party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured',
-          recipientDetails: [
-            billingAddress,
-            party?.billing_email ?? '',
-            party?.billing_phone ?? '',
-            party?.patient_full_name ? `Patient: ${party.patient_full_name}` : '',
-            party?.patient_number ? `Patient no: ${party.patient_number}` : '',
-          ],
-          invoiceDate: formatDate(freshInvoice.invoice_date),
-          dueDate: formatDate(freshInvoice.due_date),
-          amountDue: formatMoney(freshInvoice.balance_due, freshInvoice.currency_code),
-          paymentDetails: [
-            issuer?.bank_account_holder ? `Account holder: ${issuer.bank_account_holder}` : '',
-            issuer?.bank_name ? `Bank: ${issuer.bank_name}` : '',
-            issuer?.bank_account_number ? `Account number: ${issuer.bank_account_number}` : '',
-            issuer?.bank_branch_code ? `Branch code: ${issuer.bank_branch_code}` : '',
-            issuer?.bank_account_type ? `Account type: ${formatLabel(issuer.bank_account_type)}` : '',
-            `Reference: ${invoiceName}`,
-          ],
-          terms: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Payment is due by the date shown above.',
-          accentColour: getMetadataText(issuer?.branding ?? {}, 'primary_colour') || '#2B9A9A',
-        },
-      }, getSafePdfFilename(`invoice-${invoiceName}`))
+      }), safePdfFilename(`invoice-${invoiceName}`))
       await uploadGeneratedPdf(file, 'invoice_pdf', {
         patientId: freshInvoice.patient_id,
         invoiceId: freshInvoice.id,

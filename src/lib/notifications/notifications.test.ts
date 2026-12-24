@@ -143,3 +143,42 @@ test('from address uses the practice name and the shared notifications mailbox',
   assert.equal(fromHeader('River Practice'), 'River Practice <notifications@allidesk.co.za>')
   assert.equal(fromHeader('Bad <name>'), 'Bad name <notifications@allidesk.co.za>')
 })
+
+test('verification emails show the code and expiry without clinical details', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'patient_link_verification',
+    practiceName: 'Example Practice',
+    merge: {
+      practice_name: 'Example Practice',
+      verification_code: '654321',
+      code_expires_at: '24 December 2026, 10:15',
+      id_number: '8001015009087',
+      clinical_note: 'private note',
+      patient_link_url: 'https://allidesk.co.za/p/publicid1',
+    },
+  })
+
+  assert.match(rendered.subject, /verification code/i)
+  assert.match(rendered.html, /#23176F/i)
+  assert.match(rendered.html, /#FF8247/i)
+  assert.match(rendered.html, /654321/)
+  assert.match(rendered.text, /654321/)
+  assert.match(rendered.text, /24 December 2026, 10:15/)
+  assert.equal(rendered.html.includes('8001015009087'), false)
+  assert.equal(rendered.text.includes('private note'), false)
+  assert.equal(rendered.html.includes('Open Patient Link'), false)
+})
+
+test('invoice emails mention the attached PDF', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'invoice_available',
+    practiceName: 'Example Practice',
+    merge: {
+      patient_preferred_name: 'Alex',
+      invoice_number: 'INV-1001',
+      amount_due: 'R 850.00',
+      due_date: '8 July 2026',
+    },
+  })
+  assert.match(rendered.text, /invoice PDF is attached/)
+})
