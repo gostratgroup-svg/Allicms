@@ -1244,6 +1244,34 @@ export function BookingsPage() {
     setSearchParams(nextParams, { replace: true })
   }, [loading, searchParams, setSearchParams])
 
+  useEffect(() => {
+    if (loading || searchParams.get('new') === '1') return
+    const requestedBookingId = searchParams.get('booking')
+    if (!requestedBookingId) return
+
+    const requestedBooking = bookings.find((booking) => booking.id === requestedBookingId)
+    if (!requestedBooking) return
+
+    const requestedDate = searchParams.get('date')
+    if (requestedDate) {
+      setSelectedDate(requestedDate)
+    } else if (requestedBooking.start_at) {
+      setSelectedDate(formatDateInTimeZone(new Date(requestedBooking.start_at), activeTenant?.time_zone))
+    }
+
+    setSelectedBookingId(requestedBooking.id)
+    setIsEditorOpen(true)
+    setSessionPanelBookingId(null)
+    setSaveError('')
+    setSuccessMessage('')
+    setIsEditorDirty(false)
+
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('booking')
+    nextParams.delete('date')
+    setSearchParams(nextParams, { replace: true })
+  }, [activeTenant?.time_zone, bookings, loading, searchParams, setSearchParams])
+
   const selectBooking = (booking: BookingRow) => {
     if (isEditorOpen && isEditorDirty && !window.confirm('Discard unsaved booking changes?')) return
     setSelectedBookingId(booking.id)
