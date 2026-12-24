@@ -7,7 +7,7 @@ type PdfSection = {
   rows: Array<[string, string]>
 }
 
-type PdfDefinition = {
+export type PdfDefinition = {
   title: string
   subtitle?: string
   documentNumber?: string
@@ -203,7 +203,7 @@ function buildInvoicePages(definition: PdfDefinition) {
   return pages
 }
 
-function createPdfFile(pages: string[], filename: string) {
+function createPdfBytes(pages: string[]) {
   const numberedPages = pages.map((page, index) => (
     page + drawText(`Page ${index + 1} of ${pages.length}`, 272, 24, 7)
   ))
@@ -234,13 +234,20 @@ function createPdfFile(pages: string[], filename: string) {
   })
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`
 
-  return new File([new Blob([pdf], { type: 'application/pdf' })], filename, { type: 'application/pdf' })
+  return new TextEncoder().encode(pdf)
 }
 
-export function buildFinancialPdfFile(definition: PdfDefinition, filename: string) {
-  const invoicePages = buildInvoicePages(definition)
-  if (invoicePages.length) return createPdfFile(invoicePages, filename)
+function createPdfFile(pages: string[], filename: string) {
+  return new File([createPdfBytes(pages)], filename, { type: 'application/pdf' })
+}
 
+export function buildFinancialPdfBytes(definition: PdfDefinition) {
+  const invoicePages = buildInvoicePages(definition)
+  if (invoicePages.length) return createPdfBytes(invoicePages)
+  return createPdfBytes(buildStandardPages(definition))
+}
+
+function buildStandardPages(definition: PdfDefinition) {
   const pages: string[] = []
   let content = ''
   let y = pageHeight - margin
@@ -338,5 +345,11 @@ export function buildFinancialPdfFile(definition: PdfDefinition, filename: strin
   }
 
   pages.push(content)
-  return createPdfFile(pages, filename)
+  return pages
+}
+
+export function buildFinancialPdfFile(definition: PdfDefinition, filename: string) {
+  const invoicePages = buildInvoicePages(definition)
+  if (invoicePages.length) return createPdfFile(invoicePages, filename)
+  return createPdfFile(buildStandardPages(definition), filename)
 }

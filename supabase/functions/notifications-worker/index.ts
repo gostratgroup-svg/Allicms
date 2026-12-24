@@ -1,4 +1,6 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.110.0'
+import { buildFinancialPdfBytes } from '../../../src/lib/financePdf.ts'
+import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename, type InvoicePdfIssuer, type InvoicePdfLine, type InvoicePdfParty } from '../../../src/lib/invoicePdf.ts'
 import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
 import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
 import {
@@ -113,6 +115,9 @@ Deno.serve(async (request) => {
   }
 
   try {
+    const maintenance = await supabase.rpc('maintain_overdue_invoice_collections')
+    if (maintenance.error) throw new Error(maintenance.error.message)
+
     const events = await claimRows<OutboxEvent>(supabase, 'claim_notification_outbox_events', workerId)
     summary.events_claimed = events.length
     for (const event of events) {
@@ -612,6 +617,10 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
   const to = request.recipient_email?.trim() ?? ''
   if (!to) throw new Error('missing_recipient_email')
 
+  const attachment = (kind === 'invoice_available' || kind === 'payment_due') && request.related_invoice_id
+    ? await ensureInvoicePdfAttachment(supabase, request.tenant_id, request.related_invoice_id)
+    : null
+
   let providerMessageId: string | null = null
   if (dryRun) {
     console.log(JSON.stringify({
@@ -623,6 +632,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
       reply_to: merge.reply_to || null,
       subject: request.subject || rendered.subject,
       text: rendered.text,
+      attachment: attachment ? { filename: attachment.filename, bytes: attachment.bytes.byteLength } : null,
     }))
   } else {
     providerMessageId = await sendWithResend({
@@ -632,6 +642,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
       subject: request.subject || rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      attachment,
     })
   }
 
@@ -651,7 +662,95 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
   return dryRun ? 'dry_run' as const : 'sent' as const
 }
 
-async function sendWithResend(message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string }) {
+type InvoicePdfAttachment = {
+  filename: string
+  bytes: Uint8Array
+}
+
+async function ensureInvoicePdfAttachment(supabase: SupabaseClient, tenantId: string, invoiceId: string): Promise<InvoicePdfAttachment> {
+  const prepared = await supabase.rpc('prepare_generated_invoice_pdf', { target_invoice_id: invoiceId })
+  if (prepared.error) throw new Error(prepared.error.message)
+  const document = prepared.data as {
+    already_exists?: boolean
+    document_file_id?: string
+    bucket_id?: string
+    object_path?: string
+    original_filename?: string
+    safe_filename?: string
+  } | null
+  if (!document?.document_file_id || !document.bucket_id || !document.object_path) {
+    throw new Error('retryable:invoice_pdf_prepare_failed')
+  }
+
+  if (document.already_exists) {
+    const downloaded = await supabase.storage.from(document.bucket_id).download(document.object_path)
+    if (!downloaded.error && downloaded.data) {
+      return {
+        filename: document.original_filename || document.safe_filename || 'invoice.pdf',
+        bytes: new Uint8Array(await downloaded.data.arrayBuffer()),
+      }
+    }
+  }
+
+  const invoice = await one<{
+    id: string
+    invoice_number: string | null
+    draft_reference: string | null
+    invoice_date: string
+    due_date: string | null
+    invoice_status: string
+    payment_status: string
+    currency_code: string
+    subtotal_amount: number | string
+    tax_total: number | string
+    total_amount: number | string
+    amount_paid: number | string
+    balance_due: number | string
+  }>(supabase, 'invoices', invoiceId, tenantId, 'id, invoice_number, draft_reference, invoice_date, due_date, invoice_status, payment_status, currency_code, subtotal_amount, tax_total, total_amount, amount_paid, balance_due')
+  if (!invoice) throw new Error('invoice_pdf_invoice_missing')
+
+  const [issuerResult, partyResult, linesResult] = await Promise.all([
+    supabase.from('invoice_issuer_snapshots').select('*').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).limit(1).maybeSingle(),
+    supabase.from('invoice_party_snapshots').select('*').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).limit(1).maybeSingle(),
+    supabase.from('invoice_lines').select('procedure_name, procedure_code, description, service_date, quantity, unit_price, line_total, currency_code, icd10_code, line_order').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).order('line_order'),
+  ])
+  const firstError = [issuerResult.error, partyResult.error, linesResult.error].find(Boolean)
+  if (firstError) throw new Error(firstError.message)
+
+  const definition = buildInvoicePdfDefinition({
+    invoice,
+    issuer: (issuerResult.data as InvoicePdfIssuer | null) ?? null,
+    party: (partyResult.data as InvoicePdfParty | null) ?? null,
+    lines: ((linesResult.data ?? []) as InvoicePdfLine[]),
+  })
+  const bytes = buildFinancialPdfBytes(definition)
+  const filename = document.original_filename || safePdfFilename(`invoice-${invoiceDisplayName(invoice)}`)
+
+  if (!document.already_exists) {
+    const upload = await supabase.storage.from(document.bucket_id).upload(document.object_path, bytes, {
+      contentType: 'application/pdf',
+      upsert: false,
+    })
+    if (upload.error) throw new Error(`retryable:${upload.error.message}`)
+    const completed = await supabase.rpc('complete_generated_invoice_pdf', {
+      target_document_file_id: document.document_file_id,
+      file_size_bytes_input: bytes.byteLength,
+    })
+    if (completed.error) throw new Error(completed.error.message)
+  }
+
+  return { filename, bytes }
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = ''
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte)
+  })
+  return btoa(binary)
+}
+
+async function sendWithResend(message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; attachment?: InvoicePdfAttachment | null }) {
   const apiKey = Deno.env.get('RESEND_API_KEY') ?? ''
   let response: Response
   try {
@@ -668,6 +767,9 @@ async function sendWithResend(message: { from: string; to: string; replyTo: stri
         subject: message.subject,
         html: message.html,
         text: message.text,
+        attachments: message.attachment
+          ? [{ filename: message.attachment.filename, content: bytesToBase64(message.attachment.bytes) }]
+          : undefined,
       }),
     })
   } catch {

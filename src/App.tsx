@@ -5863,6 +5863,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-0', title: 'Patient Link codes and invoice emails', version: '0.8.0', summary: 'Patient Link can email a verification code, and issued invoices can be emailed with the PDF attached.', releaseDate: '2026-12-24', visibleToRoles: 'Admin, Finance, Receptionist' },
     { id: 'update-1', title: 'Patient intake link', version: '0.7.0', summary: 'Added first-access intake form with POPIA consent and digital signature.', releaseDate: '2026-07-03', visibleToRoles: 'Admin, Therapist, Receptionist' },
     { id: 'update-2', title: 'Finance workflow', version: '0.6.0', summary: 'Added invoice status stages, payment proof capture and patient statements.', releaseDate: '2026-07-02', visibleToRoles: 'Admin, Finance' },
     { id: 'update-3', title: 'Settings areas', version: '0.5.0', summary: 'Grouped tenant configuration into clear admin settings sections.', releaseDate: '2026-06-30', visibleToRoles: 'Admin' },
