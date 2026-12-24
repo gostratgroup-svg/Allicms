@@ -1,0 +1,793 @@
+.invoice-overview-grid,
+.totals-grid,
+.invoice-confirm-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.invoice-overview-grid div,
+.totals-grid div,
+.invoice-confirm-summary div {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fff;
+  padding: 10px;
+}
+
+.invoice-overview-grid span,
+.totals-grid span,
+.invoice-confirm-summary span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.invoice-overview-grid strong,
+.totals-grid strong,
+.invoice-confirm-summary strong {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 1180px) {
+.finance-filters,
+  .invoice-edit-grid,
+  .invoice-overview-grid,
+  .totals-grid,
+  .invoice-confirm-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+.draft-queue-item,
+  .invoice-record-list button,
+  .finance-filters,
+  .invoice-edit-grid,
+  .invoice-overview-grid,
+  .totals-grid,
+  .invoice-confirm-summary,
+  .invoice-line-fields,
+  .allocation-draft-row,
+  .account-summary-values {
+    grid-template-columns: 1fr;
+  }
+}
+
+.patients-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.patients-overview-grid > div {
+  display: grid;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  padding: 10px;
+}
+
+.patients-overview-grid strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.patients-overview-grid span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.patient-overview-workspace {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.patient-overview-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.patient-overview-labels > div,
+.patient-overview-labels > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.patient-overview-labels > button {
+  cursor: pointer;
+}
+
+.patient-overview-labels strong {
+  font-size: 12px;
+}
+
+.patient-overview-labels span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.patient-overview-labels > button.finance-flag-orange {
+  border-color: var(--finance-flag-orange);
+  color: var(--finance-flag-orange);
+}
+
+.patient-overview-labels > button.finance-flag-red {
+  border-color: #b42318;
+  color: #b42318;
+}
+
+.patient-overview-labels > button.finance-flag-black {
+  border-color: #17151f;
+  color: #17151f;
+}
+
+.patient-overview-labels > button.finance-flag-orange span,
+.patient-overview-labels > button.finance-flag-red span,
+.patient-overview-labels > button.finance-flag-black span {
+  color: currentColor;
+}
+
+.patient-overview-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.patient-overview-card,
+.patient-overview-note-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.patient-overview-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.patient-overview-card-heading > div {
+  min-width: 0;
+}
+
+.patient-overview-card-heading span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.patient-overview-card-heading h3 {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 0.98rem;
+}
+
+.patient-overview-detail-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.patient-overview-detail-list > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.patient-overview-detail-list dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.patient-overview-detail-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.patient-overview-note-card textarea {
+  width: 100%;
+  min-height: 104px;
+  resize: vertical;
+}
+
+.patient-overview-note-card p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.patient-overview-note-card > small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.session-list,
+.alert-list,
+.overview-todo-list,
+.activity-list,
+.tool-list,
+.allocation-list,
+.permission-list {
+  display: grid;
+  gap: 7px;
+}
+
+.overview-command-panel {
+  padding-bottom: 16px;
+}
+
+.overview-day-calendar {
+  --slot-height: 24px;
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  grid-template-rows: 42px repeat(33, var(--slot-height));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, #fbfbfe 0 62px, transparent 62px),
+    white;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.overview-day-corner,
+.overview-day-head,
+.overview-calendar-time,
+.overview-calendar-slot,
+.overview-calendar-session {
+  position: relative;
+}
+
+.overview-day-corner {
+  grid-column: 1;
+  grid-row: 1;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: #fbfbfe;
+}
+
+.overview-day-head {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: #fbfbfe;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.overview-calendar-time {
+  grid-column: 1;
+  align-self: start;
+  padding: 5px 8px 0 0;
+  border-right: 1px solid var(--line);
+  color: #7b7b84;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.overview-calendar-time::after {
+  position: absolute;
+  top: 0;
+  left: 62px;
+  width: 100vw;
+  border-top: 1px solid rgba(222, 223, 240, 0.92);
+  content: "";
+}
+
+.overview-calendar-slot {
+  grid-column: 2;
+  min-height: var(--slot-height);
+  border-top: 1px solid rgba(222, 223, 240, 0.45);
+  background: transparent;
+}
+
+.overview-calendar-session {
+  z-index: 2;
+  grid-column: 2;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 4px 8px;
+  padding: 7px 10px 7px 18px;
+  border: 0;
+  overflow: hidden;
+  border-radius: 7px;
+  color: inherit;
+  text-align: left;
+  box-shadow: 0 1px 0 rgba(21, 18, 51, 0.05);
+  cursor: pointer;
+}
+
+.overview-calendar-session:hover {
+  box-shadow: inset 0 0 0 2px currentColor, 0 2px 8px rgba(21, 18, 51, 0.12);
+}
+
+.overview-calendar-session::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: 3px;
+  border-radius: 999px;
+  background: currentColor;
+  content: "";
+}
+
+.overview-calendar-session strong,
+.overview-calendar-session span,
+.overview-calendar-session small {
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-calendar-session strong {
+  font-size: 12px;
+  line-height: 1.12;
+}
+
+.overview-calendar-session span {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.overview-calendar-session small {
+  color: rgba(15, 15, 18, 0.68);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.overview-calendar-empty {
+  grid-column: 2;
+  grid-row: 8 / span 4;
+  align-self: center;
+  justify-self: center;
+  padding: 10px 12px;
+  border: 1px dashed rgba(34, 22, 114, 0.18);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  background: #fbfbfe;
+}
+
+.overview-task-panel {
+  align-content: start;
+}
+
+.overview-task-panel .panel-heading > strong {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(252, 132, 76, 0.12);
+  color: var(--coral);
+  font-size: 0.98rem;
+}
+
+.overview-task-list {
+  display: grid;
+  gap: 7px;
+}
+
+.overview-task-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(252, 132, 76, 0.2);
+  border-radius: 8px;
+  background: rgba(252, 132, 76, 0.07);
+}
+
+.overview-task-list article div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.overview-task-list strong,
+.overview-task-list b {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.overview-task-list span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-task-action {
+  width: 100%;
+  min-height: 32px;
+  margin-top: 9px;
+  border-radius: 8px;
+  background: var(--indigo);
+  color: white;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.overview-todo-list button {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--cloud);
+  text-align: left;
+}
+
+.overview-todo-list button:hover {
+  background: white;
+  box-shadow: inset 0 0 0 1px rgba(153, 153, 237, 0.5);
+}
+
+.overview-todo-list span {
+  display: grid;
+  gap: 2px;
+}
+
+.overview-todo-list strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.overview-todo-list small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.overview-todo-list em {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-style: normal;
+}
+
+.overview-todo-list b {
+  width: fit-content;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--lilac);
+  color: var(--indigo);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+@media (max-width: 760px) {
+.patients-overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+.patient-overview-details-grid,
+  .patient-overview-detail-list {
+    grid-template-columns: 1fr;
+  }
+
+.patient-overview-card-heading {
+    align-items: stretch;
+  }
+
+.overview-command-panel .panel-heading {
+    align-items: flex-start;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+.overview-command-panel .overview-day-controls {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+}
+
+.overview-dashboard {
+  display: grid;
+  gap: 10px;
+}
+
+.overview-welcome-card,
+.overview-panel-heading,
+.overview-welcome-actions,
+.overview-panel-actions,
+.overview-list-meta,
+.overview-account-summary {
+  display: flex;
+  gap: 10px;
+}
+
+.overview-welcome-card {
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px;
+}
+
+.overview-welcome-card span,
+.overview-panel-heading span,
+.overview-kpi-card span,
+.overview-account-summary span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.overview-welcome-card h3,
+.overview-panel-heading h3 {
+  margin: 4px 0 5px;
+  color: #23176F;
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+
+.overview-welcome-card p,
+.overview-muted-copy {
+  max-width: 760px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.overview-welcome-actions,
+.overview-panel-actions,
+.overview-list-meta {
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.overview-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.overview-kpi-grid.is-compact {
+  grid-template-columns: minmax(0, 280px);
+}
+
+.overview-kpi-card {
+  display: grid;
+  gap: 5px;
+  min-height: 104px;
+  padding: 14px;
+}
+
+.overview-kpi-card strong,
+.overview-account-summary strong {
+  color: #23176F;
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+
+.overview-kpi-card small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.overview-kpi-card.is-alert,
+.overview-account-summary .is-alert strong,
+.overview-list-item.is-overdue {
+  border-color: rgba(255, 130, 71, 0.45);
+}
+
+.overview-kpi-card.is-alert strong,
+.overview-account-summary .is-alert strong {
+  color: #c4511d;
+}
+
+.overview-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.9fr);
+  gap: 10px;
+}
+
+.overview-bookings-panel {
+  grid-row: span 2;
+}
+
+.overview-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 14px;
+}
+
+.overview-panel-heading {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.overview-scope-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.overview-scope-toggle button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.overview-scope-toggle button.active {
+  background: #23176F;
+  color: #fff;
+}
+
+.overview-list {
+  display: grid;
+  gap: 8px;
+}
+
+.overview-list-item {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.overview-list-item.is-own {
+  border-color: rgba(35, 23, 111, 0.28);
+  background: rgba(224, 225, 246, 0.45);
+}
+
+.overview-list-item time {
+  color: #23176F;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.overview-list-item div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.overview-list-item strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.overview-list-item span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.overview-inline-link {
+  color: #23176F;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.overview-inline-link:hover {
+  color: #FF8247;
+}
+
+.overview-action-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.overview-action-grid .ui-button {
+  justify-content: center;
+  min-height: 40px;
+  text-decoration: none;
+}
+
+.overview-action-grid .ui-button-primary {
+  background: #23176F;
+}
+
+.overview-account-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.overview-account-summary > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.overview-panel .ui-state-panel {
+  margin: 0;
+}
+
+@media (max-width: 1080px) {
+.overview-kpi-grid,
+  .overview-main-grid,
+  .overview-account-summary {
+    grid-template-columns: 1fr;
+  }
+
+.overview-bookings-panel {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 720px) {
+.overview-welcome-card,
+  .overview-panel-heading,
+  .overview-list-item {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+.overview-list-item {
+    display: grid;
+  }
+}
