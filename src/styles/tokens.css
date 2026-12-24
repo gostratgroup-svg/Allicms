@@ -1,0 +1,88 @@
+:root {
+  /* Brand colors */
+  --indigo: #221672;
+  --lavender: #9999ed;
+  --lilac: #e0e1f6;
+  --cloud: #f2f2f8;
+  --coral: #fc844c;
+  --finance-flag-orange: var(--coral);
+  --ink: #151233;
+  --muted: #6d6a87;
+  --line: #dedff0;
+  --panel: #ffffff;
+
+  /* Semantic surfaces */
+  --color-bg: var(--cloud);
+  --color-primary: var(--indigo);
+  --color-text: var(--ink);
+  --color-muted: var(--muted);
+  --color-soft-blue: var(--lilac);
+  --color-surface: rgba(255, 255, 255, 0.92);
+  --color-surface-solid: #ffffff;
+  --color-surface-muted: #fbfbfe;
+  --color-border: rgba(222, 223, 240, 0.9);
+  --color-border-strong: rgba(153, 153, 237, 0.45);
+  --color-focus: rgba(252, 132, 76, 0.32);
+  --color-success-bg: rgba(200, 247, 221, 0.72);
+  --color-success-text: #13613a;
+  --color-warning-bg: rgba(255, 237, 214, 0.94);
+  --color-warning-text: #96561f;
+  --color-danger-bg: rgba(255, 221, 221, 0.86);
+  --color-danger-text: #a82828;
+  --color-danger: var(--color-danger-text);
+  --color-info-bg: rgba(222, 223, 255, 0.78);
+
+  /* Typography */
+  --font-family-base: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-size-root: 14px;
+  --font-size-label: 12px;
+  --font-size-small: 12px;
+  --font-size-badge: 11px;
+  --font-size-body: 13px;
+  --font-size-card-title: 1.02rem;
+  --font-weight-body: 500;
+  --font-weight-strong: 700;
+  --line-height-body: 1.45;
+
+  /* Spacing and shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 10px;
+  --space-4: 12px;
+  --space-5: 14px;
+  --space-6: 16px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-card: 0 8px 22px rgba(34, 22, 114, 0.05);
+  --shadow-hover: 0 8px 18px rgba(34, 22, 114, 0.14);
+  --shadow-popover: 0 18px 42px rgba(34, 22, 114, 0.16);
+
+  /* Mapped aliases for previously undefined colour variables */
+  --border: var(--line);
+  --brand-purple: var(--indigo);
+  --brand-blue: var(--indigo);
+  --orange: var(--coral);
+  --soft-purple: var(--lilac);
+  --surface: var(--panel);
+  --surface-muted: var(--color-surface-muted);
+  --surface-soft: var(--cloud);
+  --blue: var(--indigo);
+  --text: var(--ink);
+
+  /* Layout */
+  --breakpoint-phone: 720px;
+  --breakpoint-tablet: 1080px;
+  --breakpoint-desktop: 1440px;
+  --bottom-nav-height: 84px;
+
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-root);
+  color: var(--ink);
+  background: var(--color-bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}

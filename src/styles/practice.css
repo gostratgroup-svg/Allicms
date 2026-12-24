@@ -1,0 +1,1454 @@
+.brand-logo {
+  display: block;
+  width: min(128px, 100%);
+  height: auto;
+  transform: translateY(-4px);
+}
+
+.main-nav .practice-nav-section {
+  display: grid;
+  gap: 3px;
+}
+
+.main-nav .practice-nav-toggle {
+  width: 100%;
+  margin: 0;
+}
+
+.practice-nav-chevron {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.16s ease;
+}
+
+.practice-nav-toggle[aria-expanded='true'] .practice-nav-chevron {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+
+.main-nav .practice-subnav {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0 4px 38px;
+}
+
+.main-nav .practice-subnav a,
+.main-nav .practice-subnav a:last-child {
+  min-height: 30px;
+  margin-top: 0;
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.main-nav .practice-subnav a:hover,
+.main-nav .practice-subnav a.active {
+  color: white;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+.practice-registration-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 34px;
+}
+
+.practice-registration-editor-header > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.practice-profile-page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-locations-page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-billing-page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-branding-page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-communication-page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-therapists-page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-billing-configuration-workspace {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-setup-configuration-workspace {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-billing-configuration-tabs,
+.practice-setup-configuration-tabs {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.practice-profile-summary {
+  display: flex;
+  gap: var(--space-5);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--space-6);
+}
+
+.practice-profile-summary span,
+.practice-profile-form-header span,
+.practice-profile-notice span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.practice-profile-summary h3,
+.practice-profile-form-header h3 {
+  margin: 4px 0 5px;
+  color: var(--ink);
+  font-size: var(--font-size-card-title);
+  line-height: 1.12;
+}
+
+.practice-profile-summary p {
+  max-width: 760px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.practice-profile-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: flex-end;
+}
+
+.practice-profile-notice {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-4);
+  border-color: rgba(252, 132, 76, 0.32);
+  background: rgba(255, 238, 225, 0.62);
+}
+
+.practice-profile-notice strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.practice-profile-notice span {
+  text-transform: none;
+}
+
+.practice-profile-form-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.practice-profile-form-header {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.practice-profile-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.practice-locations-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.82fr) minmax(0, 1.3fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.practice-locations-layout.is-list-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.practice-side-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(21, 18, 51, 0.2);
+}
+
+.practice-side-panel {
+  width: min(660px, calc(100vw - 32px));
+  height: 100dvh;
+  overflow: hidden;
+  border-left: 1px solid var(--line);
+  background: white;
+  box-shadow: -18px 0 52px rgba(21, 18, 51, 0.2);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.practice-side-panel .modal-header {
+  position: relative;
+}
+
+.practice-locations-list-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.practice-locations-list-header {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.practice-locations-list-header span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.practice-locations-list-header h3 {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: var(--font-size-card-title);
+  line-height: 1.12;
+}
+
+.practice-location-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.practice-location-cards button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  min-height: 82px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  text-align: left;
+}
+
+.practice-location-cards button:hover,
+.practice-location-cards button.active {
+  border-color: rgba(153, 153, 237, 0.72);
+  background: #fbfbfe;
+  box-shadow: var(--shadow-card);
+}
+
+.practice-location-cards button > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.practice-location-cards strong {
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.practice-location-cards span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.practice-location-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+.practice-location-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.practice-therapist-editor-stack {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-therapist-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.practice-registration-list {
+  display: grid;
+  gap: 8px;
+}
+
+.practice-registration-list > span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+}
+
+.practice-registration-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 58px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  text-align: left;
+}
+
+.practice-registration-list button:hover,
+.practice-registration-list button.active {
+  border-color: rgba(153, 153, 237, 0.72);
+  background: #fbfbfe;
+  box-shadow: var(--shadow-card);
+}
+
+.practice-registration-list strong {
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.practice-registration-list span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.practice-registration-list button > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+.practice-registration-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.practice-registration-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.practice-billing-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.billing-flag-rules {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.billing-flag-rule {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.billing-flag-rule:last-child {
+  border-bottom: 0;
+}
+
+.billing-flag-rule > strong:first-of-type {
+  min-width: 82px;
+  color: var(--ink);
+}
+
+.billing-flag-rule select {
+  width: 68px;
+  min-height: 34px;
+  padding: 4px 26px 4px 10px;
+}
+
+.billing-flag-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+}
+
+.billing-flag-cycle-value {
+  min-width: 16px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.practice-billing-toggle-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.practice-billing-bank-preview {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-4);
+  background: #fbfbfe;
+}
+
+.practice-billing-bank-preview span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.practice-billing-bank-preview strong {
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+
+.practice-branding-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.practice-branding-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.practice-branding-form input[type="color"] {
+  min-height: 42px;
+  padding: 4px;
+}
+
+.practice-brand-template-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.practice-brand-template-heading span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.practice-brand-template-heading h3 {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: var(--font-size-card-title);
+}
+
+.practice-brand-template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.practice-brand-template {
+  position: relative;
+  min-width: 0;
+  min-height: 330px;
+  display: grid;
+  align-content: start;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: white;
+  box-shadow: var(--shadow-card);
+}
+
+.practice-brand-preview-expand {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(153, 153, 237, 0.4);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--indigo);
+  box-shadow: var(--shadow-card);
+}
+
+.practice-brand-preview-expand:hover,
+.practice-brand-preview-expand:focus-visible {
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
+.practice-brand-template-topline {
+  height: 7px;
+}
+
+.practice-brand-template > header {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+
+.practice-brand-preview-identity {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.practice-brand-preview-identity img,
+.practice-brand-preview-identity > span {
+  height: 34px;
+  object-fit: contain;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.practice-brand-preview-identity img {
+  width: min(68px, 38%);
+  flex: 0 1 68px;
+}
+
+.practice-brand-preview-identity > span {
+  width: 34px;
+  flex: 0 0 34px;
+}
+
+.practice-brand-preview-identity strong {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.practice-brand-preview-identity.inverse strong {
+  color: white;
+}
+
+.practice-brand-email-template > header {
+  justify-content: flex-start;
+  padding-right: 56px;
+}
+
+.practice-brand-email-body {
+  display: grid;
+  gap: 10px;
+  padding: 20px 18px;
+}
+
+.practice-brand-email-body h4,
+.practice-brand-report-title h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.practice-brand-email-body p,
+.practice-brand-report-title p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.practice-brand-email-body button {
+  width: fit-content;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 5px;
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.practice-brand-email-template > footer {
+  padding: 14px 18px;
+  border-top: 1px solid var(--color-border);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.practice-brand-report-template > header > span {
+  margin-right: 36px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.practice-brand-report-title {
+  display: grid;
+  gap: 5px;
+  margin: 0 16px;
+  padding: 14px 0 14px 12px;
+  border-left: 3px solid;
+}
+
+.practice-brand-report-copy {
+  display: grid;
+  gap: 8px;
+  padding: 18px 16px;
+}
+
+.practice-brand-report-copy strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.practice-brand-report-copy i {
+  height: 5px;
+  border-radius: 2px;
+  background: #e9e8ef;
+}
+
+.practice-brand-report-copy i:nth-of-type(2n) {
+  width: 78%;
+}
+
+.practice-brand-report-template > footer {
+  height: 7px;
+  margin-top: auto;
+}
+
+.practice-brand-preview-backdrop {
+  z-index: 130;
+}
+
+.practice-brand-preview-modal {
+  width: min(820px, 100%);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.practice-brand-preview-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.practice-brand-preview-modal-header > div {
+  display: grid;
+  gap: 3px;
+}
+
+.practice-brand-preview-modal-header span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.practice-brand-preview-modal-header h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-card-title);
+}
+
+.practice-brand-preview-modal-header .ui-icon-action {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.practice-brand-preview-modal-body {
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(16px, 4vw, 38px);
+  background: #f5f5f9;
+}
+
+.practice-brand-preview-modal-body .practice-brand-template {
+  width: min(680px, 100%);
+  min-height: 720px;
+  margin: 0 auto;
+  box-shadow: 0 18px 50px rgba(21, 18, 51, 0.16);
+}
+
+.practice-brand-template.is-expanded > header {
+  min-height: 92px;
+  padding: 24px 30px;
+}
+
+.practice-brand-template.is-expanded .practice-brand-preview-identity img,
+.practice-brand-template.is-expanded .practice-brand-preview-identity > span {
+  height: 48px;
+}
+
+.practice-brand-template.is-expanded .practice-brand-preview-identity img {
+  width: min(104px, 42%);
+  flex-basis: 104px;
+}
+
+.practice-brand-template.is-expanded .practice-brand-preview-identity > span {
+  width: 48px;
+  flex-basis: 48px;
+}
+
+.practice-brand-template.is-expanded .practice-brand-preview-identity strong {
+  font-size: 0.95rem;
+}
+
+.practice-brand-expanded-address {
+  display: grid;
+  gap: 3px;
+  padding: 0 30px 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.practice-brand-expanded-note {
+  margin: 24px 30px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: #fbfbfe;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.practice-brand-template.is-expanded .practice-brand-email-body,
+.practice-brand-template.is-expanded .practice-brand-report-copy {
+  gap: 16px;
+  padding: 34px 38px;
+}
+
+.practice-brand-template.is-expanded .practice-brand-email-body h4,
+.practice-brand-template.is-expanded .practice-brand-report-title h4 {
+  font-size: 1.25rem;
+}
+
+.practice-brand-template.is-expanded .practice-brand-email-body p,
+.practice-brand-template.is-expanded .practice-brand-report-title p {
+  font-size: 12px;
+}
+
+.practice-brand-template.is-expanded .practice-brand-report-title {
+  margin: 8px 30px 0;
+  padding: 22px 0 22px 18px;
+}
+
+.practice-logo-guidance {
+  display: grid;
+  gap: 4px;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.practice-logo-guidance span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.practice-logo-guidance span b {
+  color: var(--color-success-text);
+  font-size: 12px;
+}
+
+.practice-logo-guidance > strong {
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.practice-logo-guidance > strong.is-ideal {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.practice-logo-guidance > strong.needs-attention {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.practice-communication-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.practice-communication-form textarea {
+  min-height: 150px;
+}
+
+.practice-template-preview {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-4);
+  background: #fbfbfe;
+}
+
+.practice-template-preview span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.practice-template-preview strong {
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+
+.practice-template-preview p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.billing-edit-icon {
+  min-height: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--indigo);
+  display: inline-grid;
+  place-items: center;
+  appearance: none;
+  box-shadow: none;
+}
+
+.panel-heading .billing-edit-icon,
+.panel-heading .billing-edit-icon:hover {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--indigo);
+  font-weight: inherit;
+  box-shadow: none;
+}
+
+.billing-edit-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.billing-edit-icon:hover {
+  color: #24318f;
+}
+
+.panel-heading .billing-edit-icon.save-mode,
+.panel-heading .billing-edit-icon.save-mode:hover {
+  color: #116b3d;
+}
+
+.practice-logo-upload {
+  align-self: stretch;
+  min-height: 50px;
+}
+
+.billing-config-list {
+  display: grid;
+  gap: 8px;
+}
+
+.billing-config-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 110px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.billing-config-row div {
+  display: grid;
+  gap: 3px;
+}
+
+.billing-config-row span {
+  color: var(--muted);
+}
+
+.billing-config-row code {
+  justify-self: start;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--lilac);
+  color: var(--indigo);
+  font-weight: 500;
+}
+
+.billing-config-row b {
+  justify-self: end;
+  color: var(--indigo);
+}
+
+.practice-number-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  min-height: 34px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.practice-number-toggle:hover {
+  border-color: rgba(252, 132, 76, 0.58);
+  background: #fffdfb;
+}
+
+.practice-number-toggle span {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Context-rich validation remains inline; general save feedback uses TopbarNotice. */
+
+.practice-profile-message {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.practice-profile-message.success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.practice-profile-message.error {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.practice-banking-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.billing-option-item {
+  display: grid;
+  gap: 6px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: white;
+}
+
+.billing-option-item.active,
+.billing-option-item:hover {
+  border-color: rgba(153, 153, 237, 0.55);
+  background: var(--lilac);
+  color: var(--indigo);
+}
+
+.billing-option-main span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+
+.billing-option-main strong {
+  color: var(--ink);
+}
+
+.billing-option-item.active .billing-option-main strong,
+.billing-option-item:hover .billing-option-main strong {
+  color: var(--ink);
+}
+
+.billing-option-item.expanded .billing-option-arrow span {
+  transform: rotate(-45deg) translate(-1px, 1px);
+}
+
+.billing-option-main small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.billing-partner-list {
+  display: grid;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.billing-partner-list strong {
+  font-size: 12px;
+}
+
+.billing-partner-list span,
+.billing-partner-list small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.billing-practice-editor {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.billing-admin-list,
+.whats-new-list {
+  overflow-x: auto;
+}
+
+.billing-document-tests {
+  display: grid;
+  gap: 8px;
+}
+
+.billing-document-tests article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.billing-document-tests article > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.billing-document-tests span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.billing-document-tests strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.billing-document-tests small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.billing-document-tests button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--indigo);
+  color: white;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.billing-admin-list article {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.75fr) minmax(130px, 0.9fr) 86px minmax(150px, 1.2fr) minmax(140px, 1fr) minmax(120px, 0.8fr) 100px auto;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.billing-admin-list.icd-code-list article {
+  grid-template-columns: minmax(0, 1fr) auto;
+  max-width: 420px;
+}
+
+.billing-admin-list.icd-code-list strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.billing-admin-list.icd-code-list input {
+  min-width: 0;
+}
+
+.billing-admin-list.procedure-price-list article {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.billing-admin-list.procedure-price-list article.editing {
+  grid-template-columns: minmax(110px, 0.7fr) minmax(200px, 1.4fr) minmax(86px, 0.4fr) minmax(100px, 0.45fr) auto;
+}
+
+.practice-location-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.practice-location-list article.editing {
+  grid-template-columns: minmax(120px, 0.8fr) minmax(180px, 1.4fr) minmax(120px, 0.8fr) auto;
+}
+
+.practice-location-list input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+
+.practice-location-summary {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.practice-location-summary strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.practice-location-summary span,
+.practice-location-summary small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.practice-location-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.practice-location-actions button,
+.billing-admin-list .practice-location-actions button {
+  min-height: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--indigo);
+  display: inline-grid;
+  place-items: center;
+  box-shadow: none;
+}
+
+.practice-location-actions button svg,
+.billing-admin-list .practice-location-actions button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.practice-location-actions button:hover,
+.billing-admin-list .practice-location-actions button:hover {
+  background: transparent;
+  color: #24318f;
+}
+
+.practice-location-actions button.save-mode,
+.practice-location-actions button.save-mode:hover,
+.billing-admin-list .practice-location-actions button.save-mode,
+.billing-admin-list .practice-location-actions button.save-mode:hover {
+  color: #116b3d;
+}
+
+.practice-location-actions button.danger,
+.billing-admin-list .practice-location-actions button.danger {
+  color: #9d3b11;
+}
+
+.billing-admin-list .line-icon-button {
+  min-height: 0 !important;
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--indigo) !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  box-shadow: none !important;
+}
+
+.billing-admin-list .line-icon-button svg {
+  display: block;
+  width: 15px !important;
+  height: 15px !important;
+  color: inherit;
+}
+
+.billing-admin-list .line-icon-button:hover {
+  background: transparent !important;
+  color: #24318f !important;
+}
+
+.billing-admin-list .line-icon-button.save-mode,
+.billing-admin-list .line-icon-button.save-mode:hover {
+  color: #116b3d !important;
+}
+
+.billing-admin-list .line-icon-button.danger,
+.billing-admin-list .line-icon-button.danger:hover {
+  color: #9d3b11 !important;
+}
+
+.billing-choice-table {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.billing-choice-head {
+  display: grid;
+  grid-template-columns: 28px 72px minmax(0, 1fr) 86px;
+  gap: 8px;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--line);
+  background: #fbfbfe;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.billing-choice {
+  display: grid;
+  grid-template-columns: 28px 72px minmax(0, 1fr) 86px;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 9px;
+  border-bottom: 1px solid rgba(222, 223, 240, 0.72);
+  background: white;
+}
+
+.billing-choice:last-child {
+  border-bottom: 0;
+}
+
+.billing-choice:hover {
+  background: rgba(224, 225, 246, 0.42);
+}
+
+.billing-choice input {
+  width: 16px;
+}
+
+.billing-choice code {
+  justify-self: start;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--lilac);
+  color: var(--indigo);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.billing-choice b,
+.billing-total strong {
+  color: var(--indigo);
+}
+
+.billing-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--lilac);
+  color: var(--indigo);
+  font-weight: 500;
+}
+
+@media (max-width: 1080px) {
+.sidebar .main-nav .practice-nav-section {
+    position: relative;
+    display: block;
+    flex: 0 0 94px;
+  }
+
+.sidebar .main-nav .practice-nav-toggle {
+    width: 100%;
+    min-height: 56px;
+  }
+
+.sidebar .practice-nav-toggle .practice-nav-chevron {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 6px;
+    height: 6px;
+  }
+
+.sidebar .main-nav .practice-subnav {
+    position: fixed;
+    right: 12px;
+    bottom: 88px;
+    left: 12px;
+    z-index: 28;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    max-height: min(50vh, 320px);
+    overflow-y: auto;
+    padding: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    background: linear-gradient(150deg, var(--indigo), #3c2d9c);
+    box-shadow: 0 18px 42px rgba(34, 22, 114, 0.28);
+  }
+
+.sidebar .main-nav .practice-subnav a,
+  .sidebar .main-nav .practice-subnav a:last-child {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 38px;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    text-align: left;
+    scroll-snap-align: none;
+  }
+
+.billing-practice-editor {
+    grid-template-columns: 1fr;
+  }
+
+.billing-admin-list article,
+  .editable-update-card {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 760px) {
+.sidebar .main-nav .practice-nav-section {
+    flex-basis: 78px;
+  }
+
+.sidebar .main-nav .practice-nav-toggle {
+    min-height: 56px;
+    font-size: 12px;
+  }
+
+.sidebar .main-nav .practice-subnav {
+    right: 10px;
+    bottom: 78px;
+    left: 10px;
+    grid-template-columns: 1fr;
+  }
+
+.practice-profile-form {
+    grid-template-columns: 1fr;
+  }
+
+.billing-flag-rule {
+    flex-wrap: wrap;
+  }
+
+.practice-registration-list button > div,
+  .practice-location-card-badges {
+    justify-content: flex-start;
+  }
+
+.billing-choice,
+  .billing-choice-head {
+    grid-template-columns: 28px 64px minmax(180px, 1fr) 76px;
+  }
+
+.billing-config-row b {
+    justify-self: start;
+  }
+}

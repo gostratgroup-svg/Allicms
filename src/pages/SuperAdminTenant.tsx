@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, StatusBadge } from '../components/ui'
+import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import {
   formatAuditAction,
@@ -354,7 +354,7 @@ function InviteUserModal({
             <p>Users and access</p>
             <h2>Add / Invite User</h2>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close invite user">x</button>
+          <ModalCloseButton label="Close invite user" onClick={onClose} />
         </div>
         <form onSubmit={(event) => void handleSubmit(event)}>
           <div className="modal-body super-admin-form-grid">

@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, StatusBadge, SearchBar } from '../components/ui'
+import { Button, Card, ModalCloseButton, StatusBadge, SearchBar } from '../components/ui'
 import { FinanceIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { RichTextComposer } from '../components/RichTextComposer'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -1845,11 +1845,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
 
   return (
     <div className={`booking-engine-page session-engine-page${embeddedBookingId ? ' embedded-session-panel' : ''}`}>
-      <Card className="booking-toolbar">
-        <div>
-          <span>Session Engine</span>
-          <h3>{activeTenant?.practice_name ?? 'Sessions'}</h3>
-        </div>
+      <Card className="page-toolbar booking-toolbar">
         <div className="booking-toolbar-group">
           <Link className="ui-button ui-button-secondary" to="/bookings">Bookings</Link>
           <Link className="ui-button ui-button-secondary" to="/patients">Patients</Link>
@@ -1857,7 +1853,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
         </div>
       </Card>
 
-      <div className="booking-filter-row">
+      <div className="page-toolbar booking-filter-row">
         <SearchBar label="Search sessions" value={search} placeholder="Patient or therapist" onChange={setSearch} />
         <label>
           <span>Status</span>
@@ -2199,7 +2195,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
       {completionIntent && selectedSession && selectedSession.session_status !== 'completed' && (
         <div className="modal-backdrop nested" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target && !saving) setCompletionIntent(null) }}>
           <section className="modal-card session-completion-modal" role="dialog" aria-modal="true" aria-labelledby="session-completion-title">
-            <button className="modal-close" type="button" disabled={saving} onClick={() => setCompletionIntent(null)} aria-label="Close clinical completion confirmation">X</button>
+            <ModalCloseButton label="Close clinical completion confirmation" disabled={saving} onClick={() => setCompletionIntent(null)} />
             <p>Clinical completion</p>
             <h2 id="session-completion-title">Confirm attendance and treatment</h2>
             <div className="settings-form-grid booking-form-grid">

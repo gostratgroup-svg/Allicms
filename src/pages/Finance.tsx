@@ -4,8 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { FinanceIcon } from '../components/icons'
-import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { CloseIcon, FinanceIcon } from '../components/icons'
+import { Button, Card, ModalCloseButton, SearchBar, StatusBadge } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { buildFinancialPdfFile } from '../lib/financePdf'
@@ -278,7 +278,7 @@ function PatientFilterCombobox({ patients, selectedPatientId, ariaLabel, onSelec
               aria-label="Clear patient filter"
               title="Clear patient filter"
               onClick={chooseAllPatients}
-            >x</button>
+            ><CloseIcon size={14} /></button>
           )}
         </div>
         {open && (
@@ -2479,7 +2479,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
         </div>
       )}
 
-      {!embeddedPatientAccountId && <div className="finance-toolbar-row">
+      {!embeddedPatientAccountId && <div className="page-toolbar finance-toolbar-row">
         <div className="segmented finance-tabs" role="tablist" aria-label="Finance workspace sections">
           {(['invoices', 'accounts'] satisfies FinanceSection[]).map((section) => (
             <button
@@ -2823,7 +2823,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
               {confirmReviewOpen && (
                 <div className="modal-backdrop" role="presentation" onClick={() => setConfirmReviewOpen(false)}>
                   <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-confirm-title" onClick={(event) => event.stopPropagation()}>
-                    <button type="button" className="modal-close" onClick={() => setConfirmReviewOpen(false)}>X</button>
+                    <ModalCloseButton label="Close invoice confirmation" onClick={() => setConfirmReviewOpen(false)} />
                     <p>Confirm invoice</p>
                     <h2 id="invoice-confirm-title">{getInvoiceDisplay(selectedInvoice)}</h2>
                     <div className="invoice-confirm-summary">
@@ -3432,7 +3432,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 <p>Invoice payment</p>
                 <h2 id="invoice-payment-heading">Add Payment</h2>
               </div>
-              <button type="button" className="modal-close" aria-label="Close payment panel" onClick={closeInvoicePayment} disabled={saving}>×</button>
+              <ModalCloseButton label="Close payment panel" onClick={closeInvoicePayment} disabled={saving} />
             </header>
             <div className="finance-payment-panel-body">
               <div className="finance-payment-invoice-summary">

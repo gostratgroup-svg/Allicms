@@ -1422,26 +1422,21 @@ export function PatientsPage() {
 
   return (
     <div className="patients-engine-page">
+      <div className="page-toolbar patients-filter-row">
+        <SearchBar label="Search patients" value={searchTerm} placeholder="Name, number, phone or email" onChange={setSearchTerm} />
+        <label>
+          <span>Status</span>
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="all">All statuses</option>
+            {patientStatuses.map((status) => (
+              <option value={status} key={status}>{formatLabel(status)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <div className="practice-locations-layout patients-engine-layout">
         <section className="patients-browser">
-          <div className="practice-locations-list-header">
-            <div>
-              <h3>Patients</h3>
-            </div>
-          </div>
-
-          <div className="patients-filter-row">
-            <SearchBar label="Search patients" value={searchTerm} placeholder="Name, number, phone or email" onChange={setSearchTerm} />
-            <label>
-              <span>Status</span>
-              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-                <option value="all">All statuses</option>
-                {patientStatuses.map((status) => (
-                  <option value={status} key={status}>{formatLabel(status)}</option>
-                ))}
-              </select>
-            </label>
-          </div>
 
           {filteredPatients.length === 0 ? (
             <EmptyState title="No patients found" description="Create a patient or adjust the search and status filters." />
@@ -1877,7 +1872,7 @@ export function PatientsPage() {
                               <strong>{note.note_title || 'Process Note'}</strong>
                               <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
                             </div>
-                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/sessions?session=${note.session_id}`}>Open Session</Link>}
+                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</Link>}
                           </article>
                         ))}
                         {selectedPatientProcessNoteSkips.map((event) => (
@@ -1901,7 +1896,7 @@ export function PatientsPage() {
                               <strong>{note.note_title || 'Session Feedback'}</strong>
                               <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
                             </div>
-                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/sessions?session=${note.session_id}`}>Open Session</Link>}
+                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</Link>}
                           </article>
                         ))}
                         {!selectedPatientSessionFeedback.length && (
@@ -1917,7 +1912,7 @@ export function PatientsPage() {
                               <strong>{note.note_title || 'Clinical report'}</strong>
                               <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
                             </div>
-                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/sessions?session=${note.session_id}`}>Open Source Session</Link>}
+                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Source Session</Link>}
                           </article>
                         ))}
                         {!selectedPatientReports.length && <EmptyState title="No reports" description="Finalised patient reports will appear here when available." />}

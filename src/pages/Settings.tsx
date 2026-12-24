@@ -7,58 +7,10 @@ import {
   getPasswordPolicyError,
 } from '../lib/passwordPolicy'
 
-const settingsSections = [
-  {
-    title: 'My Profile',
-    description: 'Personal profile details, contact preferences and user-specific display information.',
-    status: 'Personal settings',
-  },
-  {
-    title: 'Notifications',
-    description: 'Personal notification preferences for booking, finance, patient and platform updates.',
-    status: 'Notification setup',
-  },
-  {
-    title: 'Appearance',
-    description: 'Personal display preferences, theme options and interface density settings.',
-    status: 'Display',
-  },
-  {
-    title: 'Calendar Preferences',
-    description: 'Personal calendar defaults, working hours display and reminder preferences.',
-    status: 'Calendar',
-  },
-]
-
 export function SettingsPage() {
   return (
     <div className="settings-framework">
-      <Card className="settings-framework-intro">
-        <div>
-          <span>User settings</span>
-          <h3>Personal settings</h3>
-          <p>
-            Update your password here. Other personal preferences are still being prepared. Practice administration lives
-            in the Practice area.
-          </p>
-        </div>
-        <StatusBadge tone="info">Account security</StatusBadge>
-      </Card>
-
       <PasswordSecuritySection />
-
-      <section className="settings-framework-grid" aria-label="Settings placeholder sections">
-        {settingsSections.map((section) => (
-          <Card className="settings-framework-card" key={section.title}>
-            <div>
-              <span>{section.status}</span>
-              <h3>{section.title}</h3>
-              <p>{section.description}</p>
-            </div>
-            <StatusBadge>Not connected</StatusBadge>
-          </Card>
-        ))}
-      </section>
     </div>
   )
 }

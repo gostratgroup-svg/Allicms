@@ -1,4 +1,5 @@
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
+import { CloseIcon } from './icons'
 
 type CardProps = {
   children: ReactNode
@@ -46,6 +47,33 @@ export function Button({ children, className = '', type = 'button', variant = 'p
 
 export function StatusBadge({ children, tone = 'neutral' }: StatusBadgeProps) {
   return <span className={`ui-status-badge ui-status-${tone}`}>{children}</span>
+}
+
+type ModalCloseButtonProps = {
+  label?: string
+  className?: string
+  disabled?: boolean
+  onClick: () => void
+}
+
+export function ModalCloseButton({
+  label = 'Close',
+  className = '',
+  disabled = false,
+  onClick,
+}: ModalCloseButtonProps) {
+  return (
+    <button
+      type="button"
+      className={`modal-close ${className}`.trim()}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <CloseIcon />
+    </button>
+  )
 }
 
 export function SearchBar({ label, value, placeholder = 'Search', onChange, ...inputProps }: SearchBarProps) {

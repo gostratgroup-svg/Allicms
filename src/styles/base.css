@@ -1,0 +1,745 @@
+.external-patient-selector {
+  width: min(360px, 100%);
+  margin: 0 0 14px;
+}
+
+.account-patient-list > button {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.account-patient-list > button strong {
+  min-width: 0;
+  font-weight: 800;
+}
+
+.account-patient-list > button span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-patient-list > button:hover,
+.account-patient-list > button.active {
+  border-color: var(--indigo);
+  background: #f7f5ff;
+}
+
+.account-patient-list > button.active {
+  box-shadow: inset 3px 0 0 var(--coral);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  line-height: 1.35;
+  background:
+    linear-gradient(135deg, rgba(153, 153, 237, 0.18), rgba(252, 132, 76, 0.09)),
+    var(--color-bg);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  aspect-ratio: 1;
+  margin: 0;
+  border: 1px solid rgba(153, 153, 237, 0.55);
+  border-radius: 4px;
+  background: #f5f5ff;
+  cursor: pointer;
+  vertical-align: middle;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 11px 11px;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--coral);
+  background-color: var(--coral);
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2.3 6.1 4.8 8.4 9.7 3.6' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 11px 11px;
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--coral);
+}
+
+input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+input[type="radio"] {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid rgba(153, 153, 237, 0.55);
+  border-radius: 50%;
+  background: #f5f5ff;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+input[type="radio"]:checked {
+  border-color: var(--coral);
+  background:
+    radial-gradient(circle, var(--coral) 0 4px, #f5f5ff 5px);
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary {
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0;
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  letter-spacing: 0;
+}
+
+h2 {
+  margin-bottom: 0;
+  font-size: 0.92rem;
+  letter-spacing: 0;
+}
+
+.tenant-switcher select {
+  max-width: 230px;
+  border: 0;
+  color: var(--indigo);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  outline: none;
+  cursor: pointer;
+}
+
+.role-pill,
+.role-switcher select {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: white;
+  color: var(--indigo);
+  font-weight: 800;
+}
+
+.role-switcher select {
+  min-width: 112px;
+  padding-right: 28px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.role-switcher:hover select,
+.role-switcher select:focus {
+  border-color: rgba(153, 153, 237, 0.72);
+  box-shadow: 0 6px 18px rgba(34, 22, 114, 0.08);
+}
+
+select,
+input:not([type="checkbox"]) {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  padding: 0 10px;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: rgba(153, 153, 237, 0.82);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.list-page-placeholder-header h3 {
+  margin: 4px 0 5px;
+  color: var(--ink);
+  font-size: var(--font-size-card-title);
+  line-height: 1.1;
+}
+
+.rich-text-composer-toolbar button {
+  width: 30px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.rich-text-composer-toolbar button:hover:not(:disabled) {
+  background: var(--lilac);
+}
+
+.rich-text-composer textarea {
+  width: 100%;
+  min-height: 150px;
+  padding: 12px;
+  border: 0;
+  outline: 0;
+  resize: vertical;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.55;
+}
+
+.workflow-tabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 9px 13px;
+}
+
+.workflow-tabs button.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.workflow-panel-header h3,
+.workflow-panel-header h4 {
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.15;
+  margin: 2px 0 0;
+}
+
+.workflow-filter-row select,
+.workflow-form-grid input,
+.workflow-form-grid select,
+.workflow-form-grid textarea {
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 750;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+}
+
+.workflow-form-grid textarea {
+  min-height: 82px;
+  padding: var(--space-3);
+  resize: vertical;
+}
+
+.workflow-definition-list button,
+.workflow-version-row,
+.workflow-table-row {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--space-3);
+  text-align: left;
+  width: 100%;
+}
+
+.workflow-definition-list button {
+  cursor: pointer;
+}
+
+.workflow-definition-list button.active {
+  background: rgba(42, 27, 134, 0.08);
+  border-color: rgba(42, 27, 134, 0.25);
+}
+
+.dashboard-welcome-card h3 {
+  margin: 4px 0 5px;
+  color: var(--ink);
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+
+.panel-heading .compact-action-button {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.action-grid button,
+.tool-list button {
+  background: var(--lilac);
+  color: var(--indigo);
+}
+
+.proof-preview-body {
+  display: grid;
+  gap: 10px;
+}
+
+.statement-create-button {
+  justify-self: end;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--indigo);
+  color: white;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.statement-create-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.patient-database-panel input {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.patient-todo-card button,
+.patient-todo-card strong {
+  width: fit-content;
+  min-height: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lilac);
+  color: var(--indigo);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.patient-todo-card button {
+  cursor: pointer;
+}
+
+.patient-todo-card button:hover {
+  background: var(--indigo);
+  color: white;
+}
+
+.patient-profile-header h2 {
+  font-size: 1.25rem;
+}
+
+.patient-profile-actions button {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--coral);
+  color: white;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.profile-section-grid h3 {
+  margin: 0 0 10px;
+  color: var(--indigo);
+  font-size: 0.95rem;
+}
+
+.patient-workspace-tabs button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+  font-weight: 800;
+}
+
+.patient-workspace-tabs button.active {
+  background: white;
+  color: var(--indigo);
+  box-shadow: 0 1px 4px rgba(34, 22, 114, 0.08);
+}
+
+.patient-workspace-tabs button:hover {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--indigo);
+}
+
+.workspace-panel-header h3 {
+  margin: 0;
+  color: var(--indigo);
+  font-size: 0.95rem;
+}
+
+.workspace-panel-header button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--indigo);
+  color: white;
+  font-weight: 800;
+}
+
+.notes-list input,
+.notes-list select,
+.notes-list textarea {
+  width: 100%;
+  min-height: 30px;
+  border-color: rgba(153, 153, 237, 0.55);
+  background: white;
+}
+
+.notes-list textarea {
+  min-height: 70px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid rgba(153, 153, 237, 0.55);
+  border-radius: 8px;
+  resize: vertical;
+  font: inherit;
+}
+
+.tenant-header-actions input {
+  width: min(260px, 36vw);
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tenant-header-actions input:focus {
+  outline: 2px solid rgba(255, 126, 66, 0.22);
+  border-color: rgba(255, 126, 66, 0.52);
+}
+
+.tenant-tab-section h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.tenant-tab-section-head button {
+  min-height: 24px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--lilac);
+  color: var(--indigo);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.tenant-tab-section-head button:hover {
+  background: var(--indigo);
+  color: white;
+}
+
+.dashboard-support-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(82px, auto);
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(222, 223, 240, 0.82);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.dashboard-support-list button:last-child {
+  border-bottom: 0;
+}
+
+.dashboard-support-list button > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.price-list-select {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+}
+
+.price-list-select:hover {
+  background: transparent;
+  color: inherit;
+}
+
+.price-list-item input {
+  width: min(150px, 36vw);
+  min-height: 24px;
+  padding: 3px 6px;
+  border: 1px solid rgba(153, 153, 237, 0.45);
+  border-radius: 7px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+
+.editable-update-card textarea {
+  min-height: 40px;
+  resize: vertical;
+}
+
+.intake-share-body {
+  display: grid;
+  gap: 10px;
+}
+
+.intake-first-details strong,
+.intake-share-question h3 {
+  margin: 0;
+  color: var(--indigo);
+  font-size: 0.9rem;
+}
+
+.patient-intake-gate button {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--indigo);
+  color: white;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.intake-check-row input {
+  margin-top: 2px;
+  accent-color: var(--indigo);
+}
+
+.signature-pad button {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--lilac);
+  color: var(--indigo);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.professional-signature-preview img {
+  width: min(240px, 100%);
+  height: 74px;
+  object-fit: contain;
+  object-position: left center;
+  border: 1px solid rgba(153, 153, 237, 0.44);
+  border-radius: 8px;
+  background: white;
+}
+
+.intake-submit-button {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--indigo);
+  color: white;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.intake-submit-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.text-action-button {
+  min-height: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--coral);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.text-action-button:hover {
+  color: #d95f27;
+  text-decoration: underline;
+}
+
+.quick-slot.selected::after {
+  content: "";
+  position: absolute;
+  inset: 2px 4px;
+  border-radius: 6px;
+  background: var(--indigo);
+}
+
+.field input:not([type="checkbox"]),
+.field select {
+  width: 100%;
+}
+
+input[type="checkbox"] {
+  width: 16px;
+  min-width: 16px;
+  max-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  max-height: 16px;
+  border-radius: 4px;
+}
+
+.patient-search-input-wrap {
+  position: relative;
+  display: grid;
+}
+
+.patient-search-input-wrap input {
+  padding-right: 34px;
+}
+
+.patient-search-input-wrap button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lilac);
+  color: var(--indigo);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.patient-search-input-wrap button:hover {
+  background: var(--indigo);
+  color: white;
+}
+
+.patient-search-results button {
+  padding: 7px 9px;
+  border-bottom: 1px solid rgba(222, 223, 240, 0.7);
+  background: white;
+  color: var(--ink);
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.patient-search-results button:last-of-type {
+  border-bottom: 0;
+}
+
+.patient-search-results button:hover,
+.patient-search-results button.active {
+  background: var(--lilac);
+  color: var(--indigo);
+}
+
+.selected-patient-card strong {
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 1080px) {
+.tenant-header-actions input {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+.tenant-switcher select {
+    max-width: 132px;
+    font-size: 12px;
+  }
+}

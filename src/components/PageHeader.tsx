@@ -7,13 +7,15 @@ export type BreadcrumbItem = {
 }
 
 type PageHeaderProps = {
-  title: string
+  title?: string
   description?: string
   breadcrumbs?: BreadcrumbItem[]
   actions?: ReactNode
 }
 
 export function PageHeader({ title, description, breadcrumbs = [], actions }: PageHeaderProps) {
+  const showHeading = Boolean(title || description || actions)
+
   return (
     <header className="page-header">
       {breadcrumbs.length > 0 && (
@@ -28,13 +30,15 @@ export function PageHeader({ title, description, breadcrumbs = [], actions }: Pa
         </nav>
       )}
 
-      <div className="page-header-main">
-        <div>
-          <h2>{title}</h2>
-          {description && <p>{description}</p>}
+      {showHeading && (
+        <div className="page-header-main">
+          <div>
+            {title && <h2>{title}</h2>}
+            {description && <p>{description}</p>}
+          </div>
+          {actions && <div className="page-header-actions">{actions}</div>}
         </div>
-        {actions && <div className="page-header-actions">{actions}</div>}
-      </div>
+      )}
     </header>
   )
 }
