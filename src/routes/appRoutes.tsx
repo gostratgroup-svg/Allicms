@@ -163,7 +163,7 @@ export const appRoutes: AppRoute[] = [
     label: 'Communication Templates',
     title: 'Communication Templates',
     accessArea: 'settings',
-    description: 'Create and maintain manual message templates for future automation.',
+    description: 'Maintain message templates and choose which practice emails are sent.',
     placeholderPattern: 'practiceCommunicationTemplates',
     showInNav: false,
   },

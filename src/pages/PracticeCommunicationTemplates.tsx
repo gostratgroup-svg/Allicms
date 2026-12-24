@@ -9,6 +9,8 @@ import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database } from '../lib/database.types'
 
+type EmailSettingsRow = Database['public']['Tables']['practice_email_settings']['Row']
+
 type CommunicationTemplateRow = Database['public']['Tables']['communication_templates']['Row']
 type CommunicationTemplateInsert = Database['public']['Tables']['communication_templates']['Insert']
 type CommunicationTemplateUpdate = Database['public']['Tables']['communication_templates']['Update']
@@ -33,6 +35,8 @@ const emptyTemplateForm: CommunicationTemplateFormState = {
 
 const recommendedTemplateKeys = [
   'appointment_booked',
+  'appointment_reminder',
+  'appointment_cancelled',
   'intake_required',
   'invoice_available',
   'payment_due',
@@ -87,6 +91,9 @@ export function PracticeCommunicationTemplatesPage() {
   const [saving, setSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [emailSettings, setEmailSettings] = useState<EmailSettingsRow | null>(null)
+  const [emailSettingsUnavailable, setEmailSettingsUnavailable] = useState(false)
+  const [savingEmailSettings, setSavingEmailSettings] = useState(false)
 
   const selectedTemplate = useMemo(
     () => templates.find((template) => template.id === selectedTemplateId) ?? null,
@@ -117,7 +124,8 @@ export function PracticeCommunicationTemplatesPage() {
       setLoading(true)
       setLoadError('')
 
-      const { data, error } = await supabaseClient
+      const [templateResult, settingsResult] = await Promise.all([
+        supabaseClient
         .from('communication_templates')
         .select(`
           id,
@@ -137,9 +145,30 @@ export function PracticeCommunicationTemplatesPage() {
         .eq('tenant_id', tenantId)
         .is('deleted_at', null)
         .order('template_key', { ascending: true })
-        .order('channel', { ascending: true })
+        .order('channel', { ascending: true }),
+        supabaseClient
+          .from('practice_email_settings')
+          .select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, metadata, created_at, updated_at, deleted_at')
+          .eq('tenant_id', tenantId)
+          .is('deleted_at', null)
+          .maybeSingle(),
+      ])
+      const { data, error } = templateResult
 
       if (!isMounted) return
+
+      if (settingsResult.error && /practice_email_settings|schema cache|does not exist/i.test(settingsResult.error.message)) {
+        setEmailSettings(null)
+        setEmailSettingsUnavailable(true)
+      } else if (settingsResult.error) {
+        setEmailSettingsUnavailable(false)
+        setLoadError(settingsResult.error.message)
+        setLoading(false)
+        return
+      } else {
+        setEmailSettingsUnavailable(false)
+        setEmailSettings((settingsResult.data as EmailSettingsRow | null) ?? null)
+      }
 
       if (error) {
         setLoadError(error.message)
@@ -227,6 +256,41 @@ export function PracticeCommunicationTemplatesPage() {
     setSaving(false)
   }
 
+  const saveEmailSettings = async (patch: Partial<EmailSettingsRow>) => {
+    if (!activeTenant?.id || !supabase || !canEditTemplates || savingEmailSettings || emailSettingsUnavailable) return
+    const current = emailSettings
+    const next = {
+      appointment_booked_enabled: patch.appointment_booked_enabled ?? current?.appointment_booked_enabled ?? true,
+      appointment_reminder_enabled: patch.appointment_reminder_enabled ?? current?.appointment_reminder_enabled ?? true,
+      invoice_available_enabled: patch.invoice_available_enabled ?? current?.invoice_available_enabled ?? true,
+      statement_available_enabled: patch.statement_available_enabled ?? current?.statement_available_enabled ?? true,
+      payment_due_enabled: patch.payment_due_enabled ?? current?.payment_due_enabled ?? true,
+      reminder_offset_hours: patch.reminder_offset_hours ?? current?.reminder_offset_hours ?? 24,
+      late_payment_first_offset_days: patch.late_payment_first_offset_days ?? current?.late_payment_first_offset_days ?? 3,
+      late_payment_repeat_interval_days: patch.late_payment_repeat_interval_days ?? current?.late_payment_repeat_interval_days ?? 14,
+    }
+    if (next.reminder_offset_hours < 1 || next.reminder_offset_hours > 168) {
+      showErrorNotice('The reminder must be between 1 and 168 hours before the appointment.')
+      return
+    }
+    if (next.late_payment_first_offset_days < 1 || next.late_payment_first_offset_days > 90 || next.late_payment_repeat_interval_days < 1 || next.late_payment_repeat_interval_days > 90) {
+      showErrorNotice('Late payment timing must be between 1 and 90 days.')
+      return
+    }
+
+    setSavingEmailSettings(true)
+    const result = current?.id
+      ? await supabase.from('practice_email_settings').update(next).eq('id', current.id).eq('tenant_id', activeTenant.id).select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, metadata, created_at, updated_at, deleted_at').single()
+      : await supabase.from('practice_email_settings').insert({ ...next, tenant_id: activeTenant.id }).select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, metadata, created_at, updated_at, deleted_at').single()
+    setSavingEmailSettings(false)
+    if (result.error || !result.data) {
+      showErrorNotice(result.error?.message ?? 'Email settings could not be saved.')
+      return
+    }
+    setEmailSettings(result.data as EmailSettingsRow)
+    showSuccessNotice('Email settings saved.')
+  }
+
   if (loading) {
     return <LoadingState title="Loading communication templates" description="Checking active tenant communication templates." />
   }
@@ -248,13 +312,34 @@ export function PracticeCommunicationTemplatesPage() {
           <span>Communication templates</span>
           <h3>{activeTenant?.practice_name ?? 'Practice templates'}</h3>
           <p>
-            Store manual message templates for now and prepare future automation triggers. This screen does not
-            send WhatsApp, SMS or email messages.
+            Keep the wording for practice messages here. Appointment, invoice and payment emails are sent by the
+            notification worker, not from this screen.
           </p>
         </div>
         <div className="practice-profile-summary-actions">
           <StatusBadge tone="info">{templates.length} templates</StatusBadge>
           {!canEditTemplates && <StatusBadge tone="warning">Read only</StatusBadge>}
+        </div>
+      </Card>
+
+      <Card className="practice-profile-summary">
+        <div>
+          <span>Email notifications</span>
+          <h3>What this practice sends</h3>
+          {emailSettingsUnavailable ? (
+            <p>Email settings appear after the notification database migration is applied. This screen does not send email.</p>
+          ) : (
+            <div className="settings-form-grid">
+              <label className="practice-number-toggle"><input type="checkbox" checked={emailSettings?.appointment_booked_enabled ?? true} disabled={!canEditTemplates || savingEmailSettings} onChange={(event) => saveEmailSettings({ appointment_booked_enabled: event.target.checked })} /><span>Appointment booked</span></label>
+              <label className="practice-number-toggle"><input type="checkbox" checked={emailSettings?.appointment_reminder_enabled ?? true} disabled={!canEditTemplates || savingEmailSettings} onChange={(event) => saveEmailSettings({ appointment_reminder_enabled: event.target.checked })} /><span>Appointment reminder</span></label>
+              <label><span>Reminder hours before</span><input key={`reminder-${emailSettings?.reminder_offset_hours ?? 24}`} type="number" min={1} max={168} defaultValue={emailSettings?.reminder_offset_hours ?? 24} disabled={!canEditTemplates || savingEmailSettings} onBlur={(event) => saveEmailSettings({ reminder_offset_hours: Number(event.target.value) })} /></label>
+              <label className="practice-number-toggle"><input type="checkbox" checked={emailSettings?.invoice_available_enabled ?? true} disabled={!canEditTemplates || savingEmailSettings} onChange={(event) => saveEmailSettings({ invoice_available_enabled: event.target.checked })} /><span>Invoice available</span></label>
+              <label className="practice-number-toggle"><input type="checkbox" checked={emailSettings?.statement_available_enabled ?? true} disabled={!canEditTemplates || savingEmailSettings} onChange={(event) => saveEmailSettings({ statement_available_enabled: event.target.checked })} /><span>Statement available</span></label>
+              <label className="practice-number-toggle"><input type="checkbox" checked={emailSettings?.payment_due_enabled ?? true} disabled={!canEditTemplates || savingEmailSettings} onChange={(event) => saveEmailSettings({ payment_due_enabled: event.target.checked })} /><span>Late payment reminder</span></label>
+              <label><span>First reminder days after due date</span><input key={`late-first-${emailSettings?.late_payment_first_offset_days ?? 3}`} type="number" min={1} max={90} defaultValue={emailSettings?.late_payment_first_offset_days ?? 3} disabled={!canEditTemplates || savingEmailSettings} onBlur={(event) => saveEmailSettings({ late_payment_first_offset_days: Number(event.target.value) })} /></label>
+              <label><span>Repeat every days while unpaid</span><input key={`late-repeat-${emailSettings?.late_payment_repeat_interval_days ?? 14}`} type="number" min={1} max={90} defaultValue={emailSettings?.late_payment_repeat_interval_days ?? 14} disabled={!canEditTemplates || savingEmailSettings} onBlur={(event) => saveEmailSettings({ late_payment_repeat_interval_days: Number(event.target.value) })} /></label>
+            </div>
+          )}
         </div>
       </Card>
 

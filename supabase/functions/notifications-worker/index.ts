@@ -1,0 +1,772 @@
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.110.0'
+import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
+import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
+import {
+  EMAIL_TEMPLATE_DEFAULTS,
+  INTAKE_PROMPT,
+  eventStartEpoch,
+  formatAmount,
+  formatAppointmentMode,
+  formatAppointmentWhen,
+  formatDueDate,
+  nextPaymentDueJobKey,
+  noticeForKind,
+  patientLinkUrl,
+  templateKeyForKind,
+  type EmailKind,
+} from '../../../src/lib/notifications/templates.ts'
+
+const NOTIFICATION_EVENT_TYPES = [
+  'booking_confirmed',
+  'booking_rescheduled',
+  'booking_cancelled',
+  'invoice_issued',
+  'statement_available',
+] as const
+
+const NOTIFICATION_JOB_TYPES = [
+  'appointment_reminder',
+  'payment_due',
+  'invoice_available',
+  'statement_available',
+] as const
+
+type OutboxEvent = {
+  id: string
+  tenant_id: string
+  event_type: string
+  idempotency_key: string
+  booking_id: string | null
+  invoice_id: string | null
+  patient_id: string | null
+  attempt_count: number
+}
+
+type ScheduledJob = {
+  id: string
+  tenant_id: string
+  job_type: string
+  idempotency_key: string
+  target_entity_type: string | null
+  target_entity_id: string | null
+  scheduled_for: string
+  timezone: string
+  attempt_count: number
+}
+
+type CommunicationRequest = {
+  id: string
+  tenant_id: string
+  template_key: string | null
+  approved_merge_fields: Record<string, unknown>
+  recipient_email: string | null
+  subject: string | null
+  attempt_count: number
+  max_attempts: number
+  related_booking_id: string | null
+  related_invoice_id: string | null
+}
+
+type WorkerSummary = {
+  dry_run: boolean
+  events_claimed: number
+  jobs_claimed: number
+  requests_claimed: number
+  sent: number
+  dry_run_marked: number
+  failed: number
+  blocked: number
+  skipped: number
+}
+
+Deno.serve(async (request) => {
+  if (request.method !== 'POST') {
+    return json({ error: 'method_not_allowed' }, 405)
+  }
+
+  const workerSecret = Deno.env.get('NOTIFICATIONS_WORKER_SECRET') ?? ''
+  if (!workerSecret || !authorized(request, workerSecret)) {
+    return json({ error: 'unauthorized' }, 401)
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  if (!supabaseUrl || !serviceRoleKey) {
+    return json({ error: 'worker_not_configured' }, 503)
+  }
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const workerId = `notifications-worker:${crypto.randomUUID()}`
+  const dryRun = !(Deno.env.get('RESEND_API_KEY') ?? '').trim()
+  const summary: WorkerSummary = {
+    dry_run: dryRun,
+    events_claimed: 0,
+    jobs_claimed: 0,
+    requests_claimed: 0,
+    sent: 0,
+    dry_run_marked: 0,
+    failed: 0,
+    blocked: 0,
+    skipped: 0,
+  }
+
+  try {
+    const events = await claimRows<OutboxEvent>(supabase, 'claim_notification_outbox_events', workerId)
+    summary.events_claimed = events.length
+    for (const event of events) {
+      if (!NOTIFICATION_EVENT_TYPES.includes(event.event_type as (typeof NOTIFICATION_EVENT_TYPES)[number])) {
+        await completeOutbox(supabase, event.id, workerId)
+        summary.skipped += 1
+        continue
+      }
+      try {
+        const outcome = await prepareEvent(supabase, event)
+        await completeOutbox(supabase, event.id, workerId)
+        countOutcome(summary, outcome)
+      } catch (error) {
+        summary.failed += 1
+        await failOutbox(supabase, event.id, workerId, error)
+      }
+    }
+
+    const jobs = await claimRows<ScheduledJob>(supabase, 'claim_notification_scheduled_jobs', workerId)
+    summary.jobs_claimed = jobs.length
+    for (const job of jobs) {
+      if (!NOTIFICATION_JOB_TYPES.includes(job.job_type as (typeof NOTIFICATION_JOB_TYPES)[number])) {
+        await finishJob(supabase, job.id, workerId, 'cancelled', 'unsupported_job')
+        summary.skipped += 1
+        continue
+      }
+      try {
+        const outcome = await prepareJob(supabase, job)
+        countOutcome(summary, outcome)
+      } catch (error) {
+        summary.failed += 1
+        await finishJob(supabase, job.id, workerId, job.attempt_count >= 5 ? 'dead_lettered' : 'failed', safeError(error))
+      }
+    }
+
+    const requests = await claimRows<CommunicationRequest>(supabase, 'claim_email_communication_requests', workerId)
+    summary.requests_claimed = requests.length
+    for (const communicationRequest of requests) {
+      try {
+        const delivered = await deliverRequest(supabase, communicationRequest, dryRun)
+        if (delivered === 'sent') summary.sent += 1
+        if (delivered === 'dry_run') summary.dry_run_marked += 1
+      } catch (error) {
+        summary.failed += 1
+        await failRequest(supabase, communicationRequest, safeError(error))
+      }
+    }
+  } catch (error) {
+    console.error(JSON.stringify({ worker: 'notifications', error: safeError(error) }))
+    return json({ error: 'worker_failed' }, 500)
+  }
+
+  console.log(JSON.stringify({ worker: 'notifications', summary }))
+  return json(summary, 200)
+})
+
+function authorized(request: Request, secret: string) {
+  const header = request.headers.get('Authorization') ?? ''
+  const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
+  return token.length === secret.length && token === secret
+}
+
+async function claimRows<T>(supabase: SupabaseClient, fn: string, workerId: string) {
+  const { data, error } = await supabase.rpc(fn, { worker_id_input: workerId, batch_size: 25 })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as T[]
+}
+
+async function prepareEvent(supabase: SupabaseClient, event: OutboxEvent): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (event.event_type === 'invoice_issued') return prepareInvoice(supabase, event.tenant_id, event.invoice_id, 'invoice_available', event.idempotency_key)
+  if (event.event_type === 'statement_available') return prepareStatement(supabase, event)
+  if (!event.booking_id) return 'skipped'
+  return prepareBooking(supabase, {
+    tenantId: event.tenant_id,
+    bookingId: event.booking_id,
+    kind: event.event_type as EmailKind,
+    idempotencyKey: event.idempotency_key,
+  })
+}
+
+async function prepareJob(supabase: SupabaseClient, job: ScheduledJob): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (job.job_type === 'appointment_reminder') {
+    if (job.target_entity_type !== 'booking' || !job.target_entity_id) {
+      await finishJob(supabase, job.id, '', 'cancelled', 'missing_booking')
+      return 'skipped'
+    }
+    const outcome = await prepareBooking(supabase, {
+      tenantId: job.tenant_id,
+      bookingId: job.target_entity_id,
+      kind: 'appointment_reminder',
+      idempotencyKey: job.idempotency_key,
+    })
+    await finishJob(supabase, job.id, '', 'completed', null)
+    return outcome
+  }
+
+  if (job.job_type === 'payment_due') {
+    return preparePaymentDue(supabase, job)
+  }
+
+  if (job.job_type === 'invoice_available' && job.target_entity_id) {
+    const outcome = await prepareInvoice(supabase, job.tenant_id, job.target_entity_id, 'invoice_available', job.idempotency_key)
+    await finishJob(supabase, job.id, '', 'completed', null)
+    return outcome
+  }
+
+  if (job.job_type === 'statement_available') {
+    await finishJob(supabase, job.id, '', 'completed', null)
+    return 'skipped'
+  }
+
+  await finishJob(supabase, job.id, '', 'cancelled', 'unsupported_job')
+  return 'skipped'
+}
+
+async function prepareBooking(
+  supabase: SupabaseClient,
+  input: { tenantId: string; bookingId: string; kind: EmailKind; idempotencyKey: string },
+): Promise<'queued' | 'blocked' | 'skipped'> {
+  const booking = await one<{
+    id: string
+    tenant_id: string
+    patient_id: string
+    therapist_profile_id: string | null
+    practice_location_id: string | null
+    booking_status: string
+    appointment_mode: string
+    start_at: string | null
+    timezone: string | null
+    deleted_at: string | null
+  }>(supabase, 'bookings', input.bookingId, input.tenantId, 'id, tenant_id, patient_id, therapist_profile_id, practice_location_id, booking_status, appointment_mode, start_at, timezone, deleted_at')
+
+  if (!booking || booking.deleted_at) return 'skipped'
+  const epoch = eventStartEpoch(input.idempotencyKey)
+  const currentEpoch = booking.start_at ? Math.floor(new Date(booking.start_at).getTime() / 1000) : null
+  if (input.kind !== 'booking_cancelled' && epoch !== null && currentEpoch !== epoch) return 'skipped'
+  if (input.kind === 'booking_cancelled' && booking.booking_status !== 'cancelled') return 'skipped'
+  if (input.kind !== 'booking_cancelled' && !['scheduled', 'confirmed'].includes(booking.booking_status)) return 'skipped'
+
+  const context = await loadPracticeContext(supabase, input.tenantId, booking.patient_id, booking.practice_location_id, booking.therapist_profile_id)
+  const settingEnabled = input.kind === 'appointment_reminder'
+    ? context.settings.appointment_reminder_enabled
+    : context.settings.appointment_booked_enabled
+  const recipient = resolveNotificationRecipient(context.patient, context.contacts)
+  const when = formatAppointmentWhen(booking.start_at ?? '', context.timeZone)
+  const link = patientLinkUrl(context.patientLink?.public_identifier)
+  const rendered = renderBrandedEmail({
+    kind: input.kind,
+    practiceName: context.practiceName,
+    templateBody: context.templates[templateKeyForKind(input.kind)]?.body,
+    templateSubject: context.templates[templateKeyForKind(input.kind)]?.subject,
+    merge: {
+      patient_preferred_name: context.preferredName,
+      practice_name: context.practiceName,
+      appointment_date: when.date,
+      appointment_time: when.time,
+      therapist_name: context.therapistName,
+      location_name: context.locationName,
+      appointment_mode: formatAppointmentMode(booking.appointment_mode),
+      patient_link_url: link,
+      intake_prompt: context.patientLink?.requires_intake ? INTAKE_PROMPT : '',
+      notice: noticeForKind(input.kind),
+    },
+  })
+
+  return insertRequest(supabase, {
+    tenantId: input.tenantId,
+    kind: input.kind,
+    idempotencyKey: requestKey(input.kind, input.idempotencyKey),
+    recipient,
+    subject: rendered.subject,
+    merge: rendered.merge,
+    templateId: context.templates[templateKeyForKind(input.kind)]?.id ?? null,
+    enabled: settingEnabled && context.templates[templateKeyForKind(input.kind)]?.active !== false,
+    relatedPatientId: booking.patient_id,
+    relatedBookingId: booking.id,
+    relatedPatientLinkId: context.patientLink?.id ?? null,
+    replyTo: context.replyTo,
+  })
+}
+
+async function prepareInvoice(
+  supabase: SupabaseClient,
+  tenantId: string,
+  invoiceId: string | null,
+  kind: EmailKind,
+  idempotencyKey: string,
+): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (!invoiceId) return 'skipped'
+  const invoice = await one<{
+    id: string
+    tenant_id: string
+    patient_id: string
+    practice_location_id: string | null
+    invoice_number: string | null
+    balance_due: number | string
+    due_date: string | null
+    currency_code: string
+    invoice_status: string
+    issued_at: string | null
+    deleted_at: string | null
+  }>(supabase, 'invoices', invoiceId, tenantId, 'id, tenant_id, patient_id, practice_location_id, invoice_number, balance_due, due_date, currency_code, invoice_status, issued_at, deleted_at')
+
+  if (!invoice || invoice.deleted_at || !invoice.issued_at) return 'skipped'
+  if (['cancelled', 'voided', 'written_off'].includes(invoice.invoice_status)) return 'skipped'
+
+  const context = await loadPracticeContext(supabase, tenantId, invoice.patient_id, invoice.practice_location_id, null)
+  const recipient = resolveInvoiceRecipient(context.patient, context.contacts)
+  const rendered = renderBrandedEmail({
+    kind,
+    practiceName: context.practiceName,
+    templateBody: context.templates[templateKeyForKind(kind)]?.body,
+    templateSubject: context.templates[templateKeyForKind(kind)]?.subject,
+    merge: {
+      patient_preferred_name: context.preferredName,
+      practice_name: context.practiceName,
+      invoice_number: invoice.invoice_number || 'Invoice',
+      amount_due: formatAmount(invoice.balance_due, invoice.currency_code),
+      due_date: formatDueDate(invoice.due_date, context.timeZone),
+      patient_link_url: patientLinkUrl(context.patientLink?.public_identifier),
+    },
+  })
+
+  const enabled = kind === 'payment_due'
+    ? context.settings.payment_due_enabled
+    : context.settings.invoice_available_enabled
+  return insertRequest(supabase, {
+    tenantId,
+    kind,
+    idempotencyKey: requestKey(kind, idempotencyKey),
+    recipient,
+    subject: rendered.subject,
+    merge: rendered.merge,
+    templateId: context.templates[templateKeyForKind(kind)]?.id ?? null,
+    enabled: enabled && context.templates[templateKeyForKind(kind)]?.active !== false,
+    relatedPatientId: invoice.patient_id,
+    relatedInvoiceId: invoice.id,
+    relatedPatientLinkId: context.patientLink?.id ?? null,
+    replyTo: context.replyTo,
+  })
+}
+
+async function prepareStatement(supabase: SupabaseClient, event: OutboxEvent): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (!event.patient_id) return 'skipped'
+  const context = await loadPracticeContext(supabase, event.tenant_id, event.patient_id, null, null)
+  const recipient = resolveNotificationRecipient(context.patient, context.contacts)
+  const rendered = renderBrandedEmail({
+    kind: 'statement_available',
+    practiceName: context.practiceName,
+    templateBody: context.templates.statement_available?.body,
+    templateSubject: context.templates.statement_available?.subject,
+    merge: {
+      patient_preferred_name: context.preferredName,
+      practice_name: context.practiceName,
+      statement_label: 'Your latest statement',
+      patient_link_url: patientLinkUrl(context.patientLink?.public_identifier),
+    },
+  })
+  return insertRequest(supabase, {
+    tenantId: event.tenant_id,
+    kind: 'statement_available',
+    idempotencyKey: requestKey('statement_available', event.idempotency_key),
+    recipient,
+    subject: rendered.subject,
+    merge: rendered.merge,
+    templateId: context.templates.statement_available?.id ?? null,
+    enabled: context.settings.statement_available_enabled && context.templates.statement_available?.active !== false,
+    relatedPatientId: event.patient_id,
+    relatedPatientLinkId: context.patientLink?.id ?? null,
+    replyTo: context.replyTo,
+  })
+}
+
+async function preparePaymentDue(supabase: SupabaseClient, job: ScheduledJob): Promise<'queued' | 'blocked' | 'skipped'> {
+  const invoiceId = job.target_entity_id
+  if (!invoiceId) {
+    await finishJob(supabase, job.id, '', 'cancelled', 'missing_invoice')
+    return 'skipped'
+  }
+  const invoice = await one<{
+    id: string
+    balance_due: number | string
+    invoice_status: string
+    deleted_at: string | null
+    issued_at: string | null
+  }>(supabase, 'invoices', invoiceId, job.tenant_id, 'id, balance_due, invoice_status, deleted_at, issued_at')
+
+  const balance = Number(invoice?.balance_due ?? 0)
+  const closed = !invoice || invoice.deleted_at || !invoice.issued_at || balance <= 0 || ['paid', 'cancelled', 'voided', 'written_off'].includes(invoice.invoice_status)
+  if (closed) {
+    await finishJob(supabase, job.id, '', 'completed', null)
+    return 'skipped'
+  }
+
+  const outcome = await prepareInvoice(supabase, job.tenant_id, invoiceId, 'payment_due', job.idempotency_key)
+  const settingsResult = await supabase
+    .from('practice_email_settings')
+    .select('payment_due_enabled, late_payment_repeat_interval_days')
+    .eq('tenant_id', job.tenant_id)
+    .is('deleted_at', null)
+    .limit(1)
+    .maybeSingle()
+  if (settingsResult.error) throw new Error(settingsResult.error.message)
+  const settings = settingsResult.data as { payment_due_enabled?: boolean; late_payment_repeat_interval_days?: number } | null
+  if (outcome === 'queued' && settings?.payment_due_enabled !== false) {
+    const intervalDays = settings?.late_payment_repeat_interval_days ?? 14
+    const nextAt = new Date(Date.now() + intervalDays * 24 * 60 * 60 * 1000)
+    const insertResult = await supabase.from('workflow_scheduled_jobs').insert({
+      tenant_id: job.tenant_id,
+      target_entity_type: 'invoice',
+      target_entity_id: invoiceId,
+      job_type: 'payment_due',
+      scheduled_for: nextAt.toISOString(),
+      timezone: job.timezone || 'Africa/Johannesburg',
+      status: 'scheduled',
+      idempotency_key: nextPaymentDueJobKey(invoiceId, job.idempotency_key),
+    })
+    if (insertResult.error && insertResult.error.code !== '23505') throw new Error(insertResult.error.message)
+  }
+  await finishJob(supabase, job.id, '', 'completed', null)
+  return outcome
+}
+
+type PracticeContext = {
+  practiceName: string
+  replyTo: string | null
+  timeZone: string
+  preferredName: string
+  therapistName: string
+  locationName: string
+  patient: { email: string | null; patientType: string | null }
+  contacts: BookingContactEmail[]
+  patientLink: { id: string; public_identifier: string; requires_intake: boolean } | null
+  settings: {
+    appointment_booked_enabled: boolean
+    appointment_reminder_enabled: boolean
+    invoice_available_enabled: boolean
+    statement_available_enabled: boolean
+    payment_due_enabled: boolean
+    late_payment_repeat_interval_days: number
+  }
+  templates: Record<string, { id: string; body: string; subject: string | null; active: boolean }>
+}
+
+async function loadPracticeContext(
+  supabase: SupabaseClient,
+  tenantId: string,
+  patientId: string | null,
+  locationId: string | null,
+  therapistId: string | null,
+): Promise<PracticeContext> {
+  const [profileResult, brandingResult, settingsResult, templateResult, patientResult, contactResult, linkResult, therapistResult, locationResult, mainLocationResult] = await Promise.all([
+    supabase.from('practice_profiles').select('trading_name, legal_name, main_email, default_time_zone').eq('tenant_id', tenantId).is('deleted_at', null).limit(1).maybeSingle(),
+    supabase.from('practice_branding').select('patient_facing_display_name').eq('tenant_id', tenantId).is('deleted_at', null).limit(1).maybeSingle(),
+    supabase.from('practice_email_settings').select('appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, late_payment_repeat_interval_days').eq('tenant_id', tenantId).is('deleted_at', null).limit(1).maybeSingle(),
+    supabase.from('communication_templates').select('id, template_key, message_body, metadata, is_active').eq('tenant_id', tenantId).eq('channel', 'email').in('template_key', Object.keys(EMAIL_TEMPLATE_DEFAULTS)).is('deleted_at', null),
+    patientId
+      ? supabase.from('patients').select('preferred_name, first_name, email, patient_type').eq('id', patientId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    patientId
+      ? supabase.from('responsible_parties').select('id, email, is_billing_contact, is_primary, relationship_to_patient').eq('tenant_id', tenantId).eq('patient_id', patientId).is('deleted_at', null)
+      : Promise.resolve({ data: [], error: null }),
+    patientId
+      ? supabase.from('patient_links').select('id, public_identifier, requires_intake').eq('tenant_id', tenantId).eq('patient_id', patientId).in('link_status', ['active', 'pending']).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    therapistId
+      ? supabase.from('therapist_profiles').select('display_name').eq('id', therapistId).eq('tenant_id', tenantId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    locationId
+      ? supabase.from('practice_locations').select('location_name, contact_email').eq('id', locationId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    supabase.from('practice_locations').select('contact_email').eq('tenant_id', tenantId).eq('is_main_location', true).is('deleted_at', null).limit(1).maybeSingle(),
+  ])
+
+  const firstError = [profileResult.error, brandingResult.error, settingsResult.error, templateResult.error, patientResult.error, contactResult.error, linkResult.error, therapistResult.error, locationResult.error, mainLocationResult.error].find(Boolean)
+  if (firstError) throw new Error(firstError.message)
+
+  const profile = profileResult.data as { trading_name?: string | null; legal_name?: string | null; main_email?: string | null; default_time_zone?: string | null } | null
+  const branding = brandingResult.data as { patient_facing_display_name?: string | null } | null
+  const settings = settingsResult.data as PracticeContext['settings'] | null
+  const patient = patientResult.data as { preferred_name?: string | null; first_name?: string | null; email?: string | null; patient_type?: string | null } | null
+  const location = locationResult.data as { location_name?: string | null; contact_email?: string | null } | null
+  const mainLocation = mainLocationResult.data as { contact_email?: string | null } | null
+  const therapist = therapistResult.data as { display_name?: string | null } | null
+  const templates: PracticeContext['templates'] = {}
+  for (const row of (templateResult.data ?? []) as Array<{ id: string; template_key: string; message_body: string; metadata: { subject?: string } | null; is_active: boolean }>) {
+    templates[row.template_key] = {
+      id: row.id,
+      body: row.message_body,
+      subject: row.metadata?.subject ?? null,
+      active: row.is_active,
+    }
+  }
+
+  const replyTo = firstValidEmail(profile?.main_email) ?? firstValidEmail(location?.contact_email) ?? firstValidEmail(mainLocation?.contact_email)
+
+  return {
+    practiceName: cleanName(branding?.patient_facing_display_name) || cleanName(profile?.trading_name) || cleanName(profile?.legal_name) || 'Your practice',
+    replyTo,
+    timeZone: profile?.default_time_zone || 'Africa/Johannesburg',
+    preferredName: cleanName(patient?.preferred_name) || cleanName(patient?.first_name) || 'there',
+    therapistName: cleanName(therapist?.display_name) || 'Your therapist',
+    locationName: cleanName(location?.location_name) || 'The practice',
+    patient: { email: patient?.email ?? null, patientType: patient?.patient_type ?? null },
+    contacts: ((contactResult.data ?? []) as Array<{ id: string; email: string | null; is_billing_contact: boolean; is_primary: boolean; relationship_to_patient: string | null }>).map((contact) => ({
+      id: contact.id,
+      email: contact.email,
+      isBillingContact: contact.is_billing_contact,
+      isPrimary: contact.is_primary,
+      relationship: contact.relationship_to_patient,
+    })),
+    patientLink: (linkResult.data as PracticeContext['patientLink']) ?? null,
+    settings: {
+      appointment_booked_enabled: settings?.appointment_booked_enabled ?? true,
+      appointment_reminder_enabled: settings?.appointment_reminder_enabled ?? true,
+      invoice_available_enabled: settings?.invoice_available_enabled ?? true,
+      statement_available_enabled: settings?.statement_available_enabled ?? true,
+      payment_due_enabled: settings?.payment_due_enabled ?? true,
+      late_payment_repeat_interval_days: settings?.late_payment_repeat_interval_days ?? 14,
+    },
+    templates,
+  }
+}
+
+async function insertRequest(supabase: SupabaseClient, input: {
+  tenantId: string
+  kind: EmailKind
+  idempotencyKey: string
+  recipient: { email: string | null; recipientType: 'patient' | 'responsible_party'; responsiblePartyId: string | null }
+  subject: string
+  merge: Record<string, string>
+  templateId: string | null
+  enabled: boolean
+  relatedPatientId: string
+  relatedBookingId?: string
+  relatedInvoiceId?: string
+  relatedPatientLinkId: string | null
+  replyTo: string | null
+}): Promise<'queued' | 'blocked' | 'skipped'> {
+  const blocked = !input.enabled || !input.recipient.email
+  const status = !input.enabled ? 'cancelled' : input.recipient.email ? 'ready' : 'blocked'
+  const lastError = !input.enabled ? 'disabled_by_practice' : input.recipient.email ? null : 'missing_recipient_email'
+  const { error } = await supabase.from('communication_requests').insert({
+    tenant_id: input.tenantId,
+    recipient_type: input.recipient.recipientType,
+    recipient_patient_id: input.recipient.recipientType === 'patient' ? input.relatedPatientId : null,
+    recipient_responsible_party_id: input.recipient.responsiblePartyId,
+    recipient_email: input.recipient.email,
+    channel: 'email',
+    template_id: input.templateId,
+    template_key: templateKeyForKind(input.kind),
+    template_version: 'email-v1',
+    approved_merge_fields: { ...input.merge, email_kind: input.kind, reply_to: input.replyTo ?? '' },
+    related_patient_id: input.relatedPatientId,
+    related_booking_id: input.relatedBookingId ?? null,
+    related_invoice_id: input.relatedInvoiceId ?? null,
+    related_patient_link_id: input.relatedPatientLinkId,
+    subject: input.subject,
+    status,
+    delivery_status: blocked ? null : 'pending',
+    last_error: lastError,
+    error_summary: lastError,
+    idempotency_key: input.idempotencyKey,
+  })
+
+  if (error && error.code !== '23505') throw new Error(error.message)
+  if (!input.enabled) return 'skipped'
+  if (!input.recipient.email) return 'blocked'
+  return 'queued'
+}
+
+async function deliverRequest(supabase: SupabaseClient, request: CommunicationRequest, dryRun: boolean) {
+  const merge = recordOfStrings(request.approved_merge_fields)
+  const kind = (merge.email_kind || 'booking_confirmed') as EmailKind
+  const practiceName = merge.practice_name || 'Your practice'
+  const templateKey = request.template_key || templateKeyForKind(kind)
+  const template = request.template_key
+    ? await supabase
+      .from('communication_templates')
+      .select('message_body, metadata')
+      .eq('tenant_id', request.tenant_id)
+      .eq('template_key', templateKey)
+      .eq('channel', 'email')
+      .is('deleted_at', null)
+      .limit(1)
+      .maybeSingle()
+    : { data: null, error: null }
+  if (template.error) throw new Error(template.error.message)
+  const templateRow = template.data as { message_body?: string; metadata?: { subject?: string } } | null
+  const rendered = renderBrandedEmail({
+    kind,
+    practiceName,
+    templateBody: templateRow?.message_body,
+    templateSubject: request.subject || templateRow?.metadata?.subject,
+    merge,
+  })
+  const to = request.recipient_email?.trim() ?? ''
+  if (!to) throw new Error('missing_recipient_email')
+
+  let providerMessageId: string | null = null
+  if (dryRun) {
+    console.log(JSON.stringify({
+      dry_run: true,
+      request_id: request.id,
+      template_key: templateKey,
+      to,
+      from: fromHeader(practiceName),
+      reply_to: merge.reply_to || null,
+      subject: request.subject || rendered.subject,
+      text: rendered.text,
+    }))
+  } else {
+    providerMessageId = await sendWithResend({
+      from: fromHeader(practiceName),
+      to,
+      replyTo: merge.reply_to || null,
+      subject: request.subject || rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    })
+  }
+
+  const { error } = await supabase.from('communication_requests').update({
+    status: 'sent',
+    delivery_status: dryRun ? 'dry_run' : 'accepted',
+    provider_message_id: providerMessageId,
+    completed_at: new Date().toISOString(),
+    locked_at: null,
+    locked_by: null,
+    last_error: null,
+    error_summary: null,
+    failed_at: null,
+  }).eq('id', request.id).eq('status', 'processing')
+
+  if (error) throw new Error(error.message)
+  return dryRun ? 'dry_run' as const : 'sent' as const
+}
+
+async function sendWithResend(message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string }) {
+  const apiKey = Deno.env.get('RESEND_API_KEY') ?? ''
+  let response: Response
+  try {
+    response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: message.from,
+        to: [message.to],
+        reply_to: message.replyTo || undefined,
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+      }),
+    })
+  } catch {
+    throw new Error('retryable:network')
+  }
+  const body = await response.json().catch(() => ({})) as { id?: string; message?: string }
+  if (!response.ok) {
+    const retryable = response.status >= 500 || response.status === 429
+    throw new Error(`${retryable ? 'retryable' : 'permanent'}:${response.status}`)
+  }
+  return body.id ?? null
+}
+
+async function failRequest(supabase: SupabaseClient, request: CommunicationRequest, message: string) {
+  const retryable = message.startsWith('retryable:') || message === 'network_error'
+  const exhausted = request.attempt_count >= (request.max_attempts || 5)
+  const retryAt = new Date(Date.now() + Math.min(60, 2 ** Math.max(request.attempt_count, 1)) * 60 * 1000)
+  await supabase.from('communication_requests').update({
+    status: !retryable || exhausted ? 'failed' : 'failed',
+    delivery_status: 'failed',
+    last_error: message.slice(0, 1000),
+    error_summary: message.slice(0, 1000),
+    failed_at: new Date().toISOString(),
+    next_retry_at: retryable && !exhausted ? retryAt.toISOString() : null,
+    locked_at: null,
+    locked_by: null,
+  }).eq('id', request.id).eq('status', 'processing')
+}
+
+async function completeOutbox(supabase: SupabaseClient, id: string, workerId: string) {
+  const { error } = await supabase.rpc('complete_workflow_outbox_event', {
+    target_outbox_id: id,
+    worker_id_input: workerId,
+  })
+  if (error) throw new Error(error.message)
+}
+
+async function failOutbox(supabase: SupabaseClient, id: string, workerId: string, error: unknown) {
+  await supabase.rpc('fail_workflow_outbox_event', {
+    target_outbox_id: id,
+    worker_id_input: workerId,
+    error_code_input: 'notification_prepare_failed',
+    error_summary_input: safeError(error),
+    retryable_input: true,
+  })
+}
+
+async function finishJob(supabase: SupabaseClient, id: string, _workerId: string, status: 'completed' | 'cancelled' | 'failed' | 'dead_lettered', reason: string | null) {
+  await supabase.from('workflow_scheduled_jobs').update({
+    status,
+    completed_at: status === 'completed' ? new Date().toISOString() : null,
+    cancelled_at: status === 'cancelled' || status === 'dead_lettered' ? new Date().toISOString() : null,
+    cancellation_reason: reason,
+    locked_at: null,
+    locked_by: null,
+    next_retry_at: status === 'failed' ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null,
+  }).eq('id', id).eq('status', 'processing')
+}
+
+async function one<T>(supabase: SupabaseClient, table: string, id: string, tenantId: string, columns: string) {
+  const { data, error } = await supabase.from(table).select(columns).eq('id', id).eq('tenant_id', tenantId).maybeSingle()
+  if (error) throw new Error(error.message)
+  return data as T | null
+}
+
+function requestKey(kind: EmailKind, sourceKey: string) {
+  return `request:${kind}:${sourceKey}`
+}
+
+function recordOfStrings(value: Record<string, unknown>) {
+  const result: Record<string, string> = {}
+  for (const [key, entry] of Object.entries(value ?? {})) {
+    if (typeof entry === 'string') result[key] = entry
+  }
+  return result
+}
+
+function firstValidEmail(value: string | null | undefined) {
+  const trimmed = value?.trim() ?? ''
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null
+}
+
+function cleanName(value: string | null | undefined) {
+  return value?.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) ?? ''
+}
+
+function safeError(error: unknown) {
+  const message = error instanceof Error ? error.message : 'unknown_error'
+  return message.replace(/[\r\n]/g, ' ').slice(0, 300)
+}
+
+function countOutcome(summary: WorkerSummary, outcome: 'queued' | 'blocked' | 'skipped') {
+  if (outcome === 'blocked') summary.blocked += 1
+  if (outcome === 'skipped') summary.skipped += 1
+}
+
+function json(body: unknown, status: number) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}

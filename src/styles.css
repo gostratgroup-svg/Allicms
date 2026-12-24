@@ -10838,6 +10838,17 @@ body:has(.practice-session-panel) .topbar-notice {
   font-weight: 800;
 }
 
+.booking-email-required {
+  margin: 0 0 12px;
+  color: #6b3a12;
+  background: #fff4ec;
+  border: 1px solid #ffd7c2;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
 .create-tenant-section {
   display: grid;
   gap: 11px;

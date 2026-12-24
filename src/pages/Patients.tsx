@@ -8,6 +8,7 @@ import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { BOOKING_EMAIL_REQUIRED_MESSAGE, bookingEmailProblem, isValidEmailAddress } from '../lib/notifications/bookingContact'
 import type { Database, Json } from '../lib/database.types'
 import { FinancePage } from './Finance'
 
@@ -891,6 +892,19 @@ export function PatientsPage() {
       setSaveError('Please enter a valid patient email address.')
       return
     }
+    const patientEmailProblem = bookingEmailProblem(
+      { email: patientForm.email, patientType: patientForm.patient_type },
+      responsibleParties.filter((party) => party.patient_id === selectedPatient.id).map((party) => ({
+        email: party.email,
+        isBillingContact: party.is_billing_contact,
+        isPrimary: party.is_primary,
+        relationship: party.relationship_to_patient,
+      })),
+    )
+    if (patientEmailProblem) {
+      setSaveError(patientEmailProblem)
+      return
+    }
     if (!isValidPhone(patientForm.phone)) {
       setSaveError('Please enter a valid patient phone number.')
       return
@@ -973,6 +987,30 @@ export function PatientsPage() {
     if (!isValidEmail(responsiblePartyForm.email)) {
       setSaveError('Please enter a valid responsible party email address.')
       return
+    }
+    if (selectedPatient) {
+      const nextContacts = responsibleParties
+        .filter((party) => party.patient_id === selectedPatient.id && party.id !== selectedResponsibleParty?.id)
+        .map((party) => ({
+          email: party.email,
+          isBillingContact: party.is_billing_contact,
+          isPrimary: party.is_primary,
+          relationship: party.relationship_to_patient,
+        }))
+      nextContacts.push({
+        email: responsiblePartyForm.email,
+        isBillingContact: responsiblePartyForm.is_billing_contact,
+        isPrimary: responsiblePartyForm.is_primary,
+        relationship: responsiblePartyForm.relationship_to_patient,
+      })
+      const contactEmailProblem = bookingEmailProblem(
+        { email: selectedPatient.email, patientType: selectedPatient.patient_type },
+        nextContacts,
+      )
+      if (contactEmailProblem && !isValidEmailAddress(selectedPatient.email)) {
+        setSaveError(BOOKING_EMAIL_REQUIRED_MESSAGE)
+        return
+      }
     }
     if (!isValidPhone(responsiblePartyForm.phone)) {
       setSaveError('Please enter a valid responsible party phone number.')
@@ -1580,6 +1618,17 @@ export function PatientsPage() {
                 <span>Email</span>
                 <input type="email" value={patientForm.email} disabled={isPatientReadOnly} onChange={(event) => updatePatientField('email', event.target.value)} />
               </label>
+              {selectedPatient && bookingEmailProblem(
+                { email: patientForm.email, patientType: patientForm.patient_type },
+                responsibleParties.filter((party) => party.patient_id === selectedPatient.id).map((party) => ({
+                  email: party.email,
+                  isBillingContact: party.is_billing_contact,
+                  isPrimary: party.is_primary,
+                  relationship: party.relationship_to_patient,
+                })),
+              ) && (
+                <p className="booking-email-required wide-field" role="alert">{BOOKING_EMAIL_REQUIRED_MESSAGE}</p>
+              )}
               <label>
                 <span>Active ICD-10</span>
                 <input value={patientForm.active_icd10_code} disabled={isPatientReadOnly} onChange={(event) => updatePatientField('active_icd10_code', event.target.value)} />

@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { FinanceIcon, TrashIcon } from '../components/icons'
 import { Button, Card, StatusBadge } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { BOOKING_EMAIL_REQUIRED_MESSAGE, bookingEmailProblem, isValidEmailAddress } from '../lib/notifications/bookingContact'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import type { Database, Json } from '../lib/database.types'
@@ -830,6 +831,20 @@ export function BookingsPage() {
       ?? null,
     [formState.patient_id, responsibleParties],
   )
+  const bookingEmailProblemText = useMemo(() => {
+    if (!['scheduled', 'confirmed'].includes(formState.booking_status)) return ''
+    const patient = patients.find((currentPatient) => currentPatient.id === formState.patient_id)
+    if (!patient) return ''
+    return bookingEmailProblem(
+      { email: patient.email, patientType: patient.patient_type },
+      responsibleParties.filter((party) => party.patient_id === patient.id).map((party) => ({
+        email: party.email,
+        isBillingContact: party.is_billing_contact,
+        isPrimary: party.is_primary,
+        relationship: party.relationship_to_patient,
+      })),
+    )
+  }, [formState.booking_status, formState.patient_id, patients, responsibleParties])
   const selectedTherapist = useMemo(
     () => therapists.find((therapist) => therapist.id === formState.therapist_profile_id) ?? null,
     [formState.therapist_profile_id, therapists],
@@ -1297,8 +1312,12 @@ export function BookingsPage() {
       setInlinePatientError('Patient first name and surname are required.')
       return
     }
-    if (!pendingGuardianPatientId && patientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patientEmail)) {
+    if (!pendingGuardianPatientId && patientEmail && !isValidEmailAddress(patientEmail)) {
       setInlinePatientError('Please enter a valid patient email address.')
+      return
+    }
+    if (!pendingGuardianPatientId && !isValidEmailAddress(patientEmail) && !isValidEmailAddress(guardianEmail)) {
+      setInlinePatientError(BOOKING_EMAIL_REQUIRED_MESSAGE)
       return
     }
     if (!pendingGuardianPatientId && patientPhone && !/^[0-9+\-()\s]{7,}$/.test(patientPhone)) {
@@ -1309,7 +1328,7 @@ export function BookingsPage() {
       setInlinePatientError('Guardian first name and surname are required.')
       return
     }
-    if (includeGuardian && guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
+    if (includeGuardian && guardianEmail && !isValidEmailAddress(guardianEmail)) {
       setInlinePatientError('Please enter a valid guardian email address.')
       return
     }
@@ -1334,7 +1353,7 @@ export function BookingsPage() {
         email: patientEmail || null,
         phone: patientPhone || null,
         patient_status: 'active',
-        patient_type: 'unspecified',
+        patient_type: isValidEmailAddress(patientEmail) ? 'unspecified' : 'child',
         created_by_profile_id: profile?.id ?? null,
         updated_by_profile_id: profile?.id ?? null,
       }
@@ -1647,6 +1666,18 @@ export function BookingsPage() {
     const end = getBookingEnd(formState.booking_date, formState.start_time, duration)
 
     if (!patient) return 'Patient is required.'
+    if (['scheduled', 'confirmed'].includes(formState.booking_status)) {
+      const emailProblem = bookingEmailProblem(
+        { email: patient.email, patientType: patient.patient_type },
+        responsibleParties.filter((party) => party.patient_id === patient.id).map((party) => ({
+          email: party.email,
+          isBillingContact: party.is_billing_contact,
+          isPrimary: party.is_primary,
+          relationship: party.relationship_to_patient,
+        })),
+      )
+      if (emailProblem) return emailProblem
+    }
     if (['inactive', 'archived', 'merged'].includes(patient.patient_status)) return 'Inactive patients cannot receive new bookings.'
     if (!therapist) return 'Therapist is required.'
     if (!therapist.is_active) return 'Inactive therapists cannot receive new bookings.'
@@ -2245,6 +2276,7 @@ export function BookingsPage() {
                 {canManageBookings && <Button disabled={saving || savingInlinePatient || inlinePatientOpen || !canEditSelectedBooking} onClick={saveBooking}>{saving ? 'Saving' : selectedBooking ? 'Save Booking' : 'Create Booking'}</Button>}
               </div>
             </div>
+            {bookingEmailProblemText && <p className="booking-email-required" role="alert">{bookingEmailProblemText}</p>}
 
             <div className="settings-form-grid booking-form-grid">
               {inlinePatientOpen && (
@@ -2256,9 +2288,10 @@ export function BookingsPage() {
                   <div className="booking-inline-patient-grid">
                     <label><span>First name *</span><input autoFocus value={inlinePatientForm.first_name} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('first_name', event.target.value)} /></label>
                     <label><span>Surname *</span><input value={inlinePatientForm.last_name} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('last_name', event.target.value)} /></label>
-                    <label><span>Email</span><input type="email" value={inlinePatientForm.email} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('email', event.target.value)} /></label>
+                    <label><span>Email *</span><input type="email" value={inlinePatientForm.email} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('email', event.target.value)} /></label>
                     <label><span>Cellphone</span><input type="tel" value={inlinePatientForm.phone} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('phone', event.target.value)} /></label>
                   </div>
+                  <p className="booking-email-required">An email address is required so appointment messages can be sent. For a child or teen, a parent or guardian email is enough.</p>
                   <div className="booking-inline-optional-actions">
                     {!includeGuardian && <button className="booking-add-guardian" type="button" disabled={savingInlinePatient} onClick={() => { setIncludeGuardian(true); setIsEditorDirty(true) }}>+ Add Parent / Guardian</button>}
                     {!includePatientNote && <button className="booking-add-guardian" type="button" disabled={savingInlinePatient} onClick={() => { setIncludePatientNote(true); setIsEditorDirty(true) }}>+ Add Note</button>}
@@ -2269,7 +2302,7 @@ export function BookingsPage() {
                       <div className="booking-inline-patient-grid">
                         <label><span>Guardian first name *</span><input value={inlinePatientForm.guardian_first_name} disabled={savingInlinePatient} onChange={(event) => updateInlinePatientField('guardian_first_name', event.target.value)} /></label>
                         <label><span>Guardian surname *</span><input value={inlinePatientForm.guardian_last_name} disabled={savingInlinePatient} onChange={(event) => updateInlinePatientField('guardian_last_name', event.target.value)} /></label>
-                        <label><span>Guardian email</span><input type="email" value={inlinePatientForm.guardian_email} disabled={savingInlinePatient} onChange={(event) => updateInlinePatientField('guardian_email', event.target.value)} /></label>
+                        <label><span>Guardian email{inlinePatientForm.email.trim() ? '' : ' *'}</span><input type="email" value={inlinePatientForm.guardian_email} disabled={savingInlinePatient} onChange={(event) => updateInlinePatientField('guardian_email', event.target.value)} /></label>
                         <label><span>Guardian cellphone</span><input type="tel" value={inlinePatientForm.guardian_phone} disabled={savingInlinePatient} onChange={(event) => updateInlinePatientField('guardian_phone', event.target.value)} /></label>
                       </div>
                     </div>
