@@ -12640,6 +12640,68 @@ export type Database = {
           },
         ]
       }
+      super_admin_audit_logs: {
+        Row: {
+          action: string
+          actor_profile_id: string | null
+          created_at: string
+          id: string
+          metadata: Json
+          target_profile_id: string | null
+          target_tenant_user_id: string | null
+          tenant_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_profile_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          target_profile_id?: string | null
+          target_tenant_user_id?: string | null
+          tenant_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_profile_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          target_profile_id?: string | null
+          target_tenant_user_id?: string | null
+          tenant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "super_admin_audit_logs_actor_profile_id_fkey"
+            columns: ["actor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "super_admin_audit_logs_target_profile_id_fkey"
+            columns: ["target_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "super_admin_audit_logs_target_tenant_user_id_fkey"
+            columns: ["target_tenant_user_id"]
+            isOneToOne: false
+            referencedRelation: "tenant_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "super_admin_audit_logs_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_plans: {
         Row: {
           created_at: string
@@ -14926,6 +14988,86 @@ export type Database = {
         Args: {
           signature_statement_input?: string
           target_note_version_id: string
+        }
+        Returns: string
+      }
+      require_super_admin: { Args: never; Returns: string }
+      super_admin_attach_invited_user: {
+        Args: {
+          p_email: string
+          p_full_name: string
+          p_invite_status?: string
+          p_profile_id: string
+          p_role: string
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
+      super_admin_create_tenant: {
+        Args: {
+          p_country?: string
+          p_plan_code?: string
+          p_practice_name: string
+          p_primary_contact_email?: string
+          p_primary_contact_name?: string
+          p_primary_contact_phone?: string
+          p_tenant_status?: string
+          p_time_zone?: string
+          p_trading_name?: string
+        }
+        Returns: string
+      }
+      super_admin_get_tenant_detail: {
+        Args: { p_tenant_id: string }
+        Returns: Json
+      }
+      super_admin_list_tenants: {
+        Args: never
+        Returns: {
+          active_patients_count: number
+          bookings_count: number
+          created_at: string
+          failed_queue_count: number
+          has_billing_settings: boolean
+          has_practice_email: boolean
+          has_price_list: boolean
+          pending_queue_count: number
+          plan_code: string | null
+          plan_name: string | null
+          practice_name: string
+          staff_active_count: number
+          staff_total_count: number
+          subscription_status: string | null
+          tenant_code: string
+          tenant_id: string
+          tenant_status: string
+          trading_name: string | null
+          trial_ends_at: string | null
+        }[]
+      }
+      super_admin_update_tenant_status: {
+        Args: {
+          p_plan_code?: string
+          p_tenant_id: string
+          p_tenant_status?: string
+        }
+        Returns: Json
+      }
+      super_admin_update_user_membership: {
+        Args: {
+          p_is_active?: boolean
+          p_role?: string
+          p_tenant_user_id: string
+        }
+        Returns: Json
+      }
+      super_admin_write_audit_log: {
+        Args: {
+          p_action: string
+          p_metadata?: Json
+          p_target_profile_id?: string
+          p_target_tenant_user_id?: string
+          p_tenant_id?: string
         }
         Returns: string
       }

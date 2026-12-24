@@ -14563,6 +14563,186 @@ input[type="checkbox"] {
   }
 }
 
+/* Super Admin console */
+.super-admin-console {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.super-admin-console-hero,
+.super-admin-section-heading,
+.super-admin-console-toolbar,
+.super-admin-detail-nav,
+.super-admin-status-form,
+.super-admin-staff-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.super-admin-console-hero p,
+.super-admin-console-hero span,
+.super-admin-section-heading p,
+.super-admin-empty,
+.super-admin-privacy-note,
+.super-admin-staff-list span,
+.super-admin-audit-list span,
+.super-admin-audit-list small,
+.super-admin-checklist span,
+.super-admin-tenant-card span,
+.super-admin-tenant-card small {
+  color: var(--muted);
+}
+
+.super-admin-console-hero h2,
+.super-admin-console h3 {
+  margin: 0;
+  color: var(--indigo);
+}
+
+.super-admin-console-toolbar .ui-search-bar,
+.super-admin-filter,
+.super-admin-form-grid label,
+.super-admin-status-form label,
+.super-admin-staff-list label {
+  display: grid;
+  gap: 6px;
+}
+
+.super-admin-filter span,
+.super-admin-form-grid span,
+.super-admin-status-form span,
+.super-admin-staff-list label span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.super-admin-tenant-grid,
+.super-admin-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.super-admin-tenant-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+}
+
+.super-admin-tenant-card:hover {
+  box-shadow: var(--shadow-hover);
+}
+
+.super-admin-tenant-card-top,
+.super-admin-tenant-card dl,
+.super-admin-detail-list,
+.super-admin-setup-flags,
+.super-admin-checklist,
+.super-admin-staff-list,
+.super-admin-audit-list {
+  display: grid;
+  gap: 8px;
+}
+
+.super-admin-tenant-card dl,
+.super-admin-detail-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.super-admin-tenant-card dt,
+.super-admin-detail-list dt {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+}
+
+.super-admin-tenant-card dd,
+.super-admin-detail-list dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.super-admin-setup-flags {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.super-admin-setup-flags li,
+.super-admin-checklist li {
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--cloud);
+}
+
+.super-admin-setup-flags li.ready,
+.super-admin-checklist li.ready {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.super-admin-tabs {
+  width: fit-content;
+}
+
+.super-admin-staff-list article,
+.super-admin-audit-list li {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.super-admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.super-admin-form-grid .super-admin-privacy-note,
+.super-admin-privacy-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.super-admin-modal input,
+.super-admin-modal select,
+.super-admin-filter select,
+.super-admin-status-form select,
+.super-admin-staff-list select {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+@media (max-width: 980px) {
+  .super-admin-tenant-grid,
+  .super-admin-detail-grid,
+  .super-admin-form-grid,
+  .super-admin-tenant-card dl,
+  .super-admin-detail-list,
+  .super-admin-setup-flags {
+    grid-template-columns: 1fr;
+  }
+}
+
 .overview-dashboard {
   display: grid;
   gap: 10px;

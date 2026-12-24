@@ -10,6 +10,7 @@ import { FinanceIcon } from './components/icons'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, type AppNotice } from './lib/appNotice'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
+import { SuperAdminRoutes } from './routes/SuperAdminRoutes'
 
 type View = 'overview' | 'sessions' | 'patients' | 'finances' | 'settings'
 type Role = 'Admin' | 'Reception' | 'Therapist' | 'Super Admin'
@@ -1554,7 +1555,8 @@ function App() {
   const patientLinkMatch = getPatientLinkRoute()
   const currentDayIso = useLocalTodayIso()
   const resolvedRoleLabel = getResolvedRoleLabel(activeRole)
-  const isResolvedSuperAdmin = activeRole === 'super_admin'
+  const isResolvedSuperAdmin = Boolean(profile?.is_super_admin) || activeRole === 'super_admin'
+  const isSuperAdminRoute = location.pathname === '/super-admin' || location.pathname.startsWith('/super-admin/')
   const tenantDisplayName = isResolvedSuperAdmin ? 'Platform workspace' : activeTenant?.practice_name ?? tenant.name
   const identityDisplayName = getIdentityDisplayName(profile, user?.email)
   const identityContextLabel = isResolvedSuperAdmin ? 'AlliDesk Platform' : tenantDisplayName
@@ -1587,6 +1589,13 @@ function App() {
   useEffect(() => {
     if (practiceNavigationActive) setPracticeNavigationOpen(true)
   }, [practiceNavigationActive])
+
+  useEffect(() => {
+    if (!isResolvedSuperAdmin) return
+    if (location.pathname === '/' || location.pathname === '/overview') {
+      navigate('/super-admin', { replace: true })
+    }
+  }, [isResolvedSuperAdmin, location.pathname, navigate])
 
   useEffect(() => {
     const handleNotice = (event: Event) => {
@@ -1870,8 +1879,20 @@ function App() {
 
       <nav className={`main-nav ${isResolvedSuperAdmin ? 'platform-nav' : ''}`} aria-label={isResolvedSuperAdmin ? 'Platform navigation' : 'Main navigation'}>
         {isResolvedSuperAdmin ? (
-          superAdminNavItems.map((item) => (
-            <button className={activeSuperAdminModule === item.id ? 'active' : ''} key={item.id} onClick={() => setActiveSuperAdminModule(item.id)}>
+          <>
+            <NavLink className={({ isActive }) => (isActive || isSuperAdminRoute ? 'active' : '')} to="/super-admin">
+              <span className="nav-icon" aria-hidden="true">
+                <NavIcon icon="platform-tenants" />
+              </span>
+              <span className="nav-copy">
+                <strong>Super Admin</strong>
+              </span>
+            </NavLink>
+            {superAdminNavItems.map((item) => (
+            <button className={!isSuperAdminRoute && activeSuperAdminModule === item.id ? 'active' : ''} key={item.id} onClick={() => {
+              setActiveSuperAdminModule(item.id)
+              if (isSuperAdminRoute) navigate('/platform')
+            }}>
               <span className="nav-icon" aria-hidden="true">
                 <NavIcon icon={item.icon} />
               </span>
@@ -1879,7 +1900,8 @@ function App() {
                 <strong>{item.label}</strong>
               </span>
             </button>
-          ))
+          ))}
+          </>
         ) : (
           visibleAppRoutes.map((item) => item.path === '/practice' ? (
             <div className={`practice-nav-section${practiceNavigationActive ? ' active' : ''}`} key={item.path}>
@@ -1921,7 +1943,7 @@ function App() {
     <Topbar
       eyebrow={isResolvedSuperAdmin ? `${resolvedRoleLabel} · ${identityContextLabel}` : `${resolvedRoleLabel} - ${identityContextLabel}`}
       eyebrowCase={isResolvedSuperAdmin ? 'uppercase' : 'normal'}
-      title={isResolvedSuperAdmin ? superAdminPageTitle(activeSuperAdminModule) : activeRoute.title}
+      title={isResolvedSuperAdmin ? (isSuperAdminRoute ? (location.pathname.startsWith('/super-admin/tenants/') ? 'Practice support' : 'Super Admin') : superAdminPageTitle(activeSuperAdminModule)) : activeRoute.title}
       actions={(
         <div className="topbar-actions">
           <TopbarNotice
@@ -1956,7 +1978,8 @@ function App() {
   return (
     <AppShell sidebar={sidebar} topbar={topbar}>
       <MainContent>
-        {isResolvedSuperAdmin && <SuperAdminWorkspace activeModule={activeSuperAdminModule} />}
+        {isResolvedSuperAdmin && isSuperAdminRoute && <SuperAdminRoutes />}
+        {isResolvedSuperAdmin && !isSuperAdminRoute && <SuperAdminWorkspace activeModule={activeSuperAdminModule} />}
         {!isResolvedSuperAdmin && <AppRoutes />}
       </MainContent>
     </AppShell>

@@ -206,6 +206,24 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/overview" replace />} />
+      {['/super-admin', '/super-admin/*'].map((path) => (
+        <Route
+          path={path}
+          element={(
+            <AccessNotAllowed
+              route={{
+                path: '/super-admin',
+                label: 'Super Admin',
+                title: 'Super Admin',
+                description: 'Platform practice overview and support.',
+                accessArea: 'platform',
+                placeholderPattern: 'overview',
+              }}
+            />
+          )}
+          key={path}
+        />
+      ))}
       {Object.entries(legacyRouteRedirects).map(([from, to]) => (
         <Route path={from} element={<Navigate to={to} replace />} key={from} />
       ))}
