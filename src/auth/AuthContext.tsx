@@ -51,6 +51,14 @@ type SignOutResult = {
   error: AuthError | null
 }
 
+type PasswordResetResult = {
+  error: AuthError | null
+}
+
+type PasswordUpdateResult = {
+  error: AuthError | null
+}
+
 type AuthContextValue = {
   user: User | null
   session: Session | null
@@ -61,9 +69,13 @@ type AuthContextValue = {
   activeRole: ActiveRole
   identityLoading: boolean
   identityError: string
+  passwordRecovery: boolean
   selectActiveTenant: (tenantId: string) => void
   signIn: (email: string, password: string) => Promise<SignInResult>
   signOut: () => Promise<SignOutResult>
+  requestPasswordReset: (email: string) => Promise<PasswordResetResult>
+  updatePassword: (password: string) => Promise<PasswordUpdateResult>
+  clearPasswordRecovery: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -78,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeRole, setActiveRole] = useState<ActiveRole>(null)
   const [identityLoading, setIdentityLoading] = useState(false)
   const [identityError, setIdentityError] = useState('')
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
   const userId = user?.id ?? null
 
   const resetIdentity = () => {
@@ -109,9 +122,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
     })
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession)
       setUser(nextSession?.user ?? null)
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true)
+      }
+      if (event === 'SIGNED_OUT') {
+        setPasswordRecovery(false)
+      }
       setLoading(false)
     })
 
@@ -239,6 +258,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     activeRole,
     identityLoading,
     identityError,
+    passwordRecovery,
     selectActiveTenant: (tenantId: string) => {
       const membership = tenantMemberships.find((item) => item.tenant_id === tenantId)
       if (!membership) return
@@ -263,6 +283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabase) {
         setSession(null)
         setUser(null)
+        setPasswordRecovery(false)
         resetIdentity()
         return { error: null }
       }
@@ -271,11 +292,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!error) {
         setSession(null)
         setUser(null)
+        setPasswordRecovery(false)
         resetIdentity()
       }
       return { error }
     },
-  }), [activeRole, activeTenant, identityError, identityLoading, loading, profile, session, tenantMemberships, user])
+    requestPasswordReset: async (email: string) => {
+      if (!supabase) {
+        return {
+          error: {
+            name: 'SupabaseNotConfigured',
+            message: 'Supabase env variables are not configured.',
+          } as AuthError,
+        }
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      })
+      return { error }
+    },
+    updatePassword: async (password: string) => {
+      if (!supabase) {
+        return {
+          error: {
+            name: 'SupabaseNotConfigured',
+            message: 'Supabase env variables are not configured.',
+          } as AuthError,
+        }
+      }
+
+      const { error } = await supabase.auth.updateUser({ password })
+      if (!error) {
+        setPasswordRecovery(false)
+      }
+      return { error }
+    },
+    clearPasswordRecovery: () => {
+      setPasswordRecovery(false)
+    },
+  }), [activeRole, activeTenant, identityError, identityLoading, loading, passwordRecovery, profile, session, tenantMemberships, user])
 
   if (loading) {
     return (

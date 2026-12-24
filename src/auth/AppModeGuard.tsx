@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom'
 import App from '../App'
 import Login from '../pages/Login'
 import { useAuth } from './AuthContext'
@@ -11,7 +12,12 @@ export default function AppModeGuard() {
     activeRole,
     identityLoading,
     identityError,
+    passwordRecovery,
   } = useAuth()
+
+  if (passwordRecovery) {
+    return <Navigate to="/reset-password" replace />
+  }
 
   if (!user) {
     return <Login />

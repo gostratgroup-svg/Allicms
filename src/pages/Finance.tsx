@@ -1108,7 +1108,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
     })
   }, [patientById, paymentSearch, paymentStatusFilter, payments, responsiblePartyById])
 
-  const selectedInvoice = useMemo(() => filteredInvoices.find((invoice) => invoice.id === selectedInvoiceId) ?? null, [filteredInvoices, selectedInvoiceId])
+  const selectedInvoice = useMemo(() => invoices.find((invoice) => invoice.id === selectedInvoiceId) ?? null, [invoices, selectedInvoiceId])
   const selectedSession = selectedInvoice?.session_id ? sessionById.get(selectedInvoice.session_id) ?? null : null
   const selectedPatient = selectedInvoice ? patientById.get(selectedInvoice.patient_id) ?? null : null
   const selectedResponsibleParty = selectedInvoice?.responsible_party_id ? responsiblePartyById.get(selectedInvoice.responsible_party_id) ?? null : null
@@ -1350,9 +1350,12 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   }, [embeddedPatientAccountId])
 
   useEffect(() => {
-    if (!selectedInvoiceId && invoices[0]) setSelectedInvoiceId(invoices[0].id)
-    if (selectedInvoiceId && invoices.length && !invoices.some((invoice) => invoice.id === selectedInvoiceId)) setSelectedInvoiceId(invoices[0].id)
-  }, [invoices, selectedInvoiceId])
+    const fallbackInvoiceId = filteredInvoices[0]?.id ?? invoices[0]?.id ?? ''
+    if (!selectedInvoiceId && fallbackInvoiceId) setSelectedInvoiceId(fallbackInvoiceId)
+    if (selectedInvoiceId && invoices.length && !invoices.some((invoice) => invoice.id === selectedInvoiceId) && fallbackInvoiceId) {
+      setSelectedInvoiceId(fallbackInvoiceId)
+    }
+  }, [filteredInvoices, invoices, selectedInvoiceId])
 
   useEffect(() => {
     if (!selectedPaymentId && payments[0]) setSelectedPaymentId(payments[0].id)
@@ -1360,10 +1363,11 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   }, [payments, selectedPaymentId])
 
   useEffect(() => {
+    if (selectedInvoiceId && invoices.some((invoice) => invoice.id === selectedInvoiceId)) return
     if (filteredInvoices.length && selectedInvoiceId && !filteredInvoices.some((invoice) => invoice.id === selectedInvoiceId)) {
       setSelectedInvoiceId(filteredInvoices[0].id)
     }
-  }, [filteredInvoices, selectedInvoiceId])
+  }, [filteredInvoices, invoices, selectedInvoiceId])
 
   useEffect(() => {
     if (selectedInvoiceId) {
