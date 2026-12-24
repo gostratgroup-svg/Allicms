@@ -9,6 +9,7 @@ export const EMAIL_KINDS = [
   'invoice_available',
   'statement_available',
   'payment_due',
+  'patient_link_verification',
 ] as const
 
 export type EmailKind = (typeof EMAIL_KINDS)[number]
@@ -28,6 +29,8 @@ export const VISIBLE_MERGE_KEYS = [
   'amount_due',
   'due_date',
   'statement_label',
+  'verification_code',
+  'code_expires_at',
 ] as const
 
 export type VisibleMergeKey = (typeof VISIBLE_MERGE_KEYS)[number]
@@ -105,6 +108,8 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       'Amount due: {{amount_due}}',
       'Due date: {{due_date}}',
       '',
+      'The invoice PDF is attached to this email.',
+      '',
       'Open your Patient Link to view it:',
       '{{patient_link_url}}',
     ].join('\n'),
@@ -137,8 +142,24 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       'Amount due: {{amount_due}}',
       'Due date: {{due_date}}',
       '',
+      'The invoice PDF is attached to this email.',
+      '',
       'Open your Patient Link to view it:',
       '{{patient_link_url}}',
+    ].join('\n'),
+  },
+  patient_link_verification: {
+    templateKey: 'patient_link_verification',
+    subject: 'Your Patient Link verification code',
+    automationTriggerKey: 'patient_link_verification',
+    body: [
+      'Hello,',
+      '',
+      'Use this code to open your Patient Link for {{practice_name}}.',
+      '',
+      'Verification code: {{verification_code}}',
+      '',
+      'This code expires at {{code_expires_at}}. If you did not request it, you can ignore this email.',
     ].join('\n'),
   },
 }
@@ -149,6 +170,7 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'appointment_reminder') return 'appointment_reminder'
   if (kind === 'invoice_available') return 'invoice_available'
   if (kind === 'statement_available') return 'statement_available'
+  if (kind === 'patient_link_verification') return 'patient_link_verification'
   return 'payment_due'
 }
 
@@ -171,6 +193,7 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'invoice_available') return 'Invoice ready'
   if (kind === 'statement_available') return 'Statement ready'
   if (kind === 'payment_due') return 'Payment reminder'
+  if (kind === 'patient_link_verification') return 'Verification code'
   return 'Appointment booked'
 }
 

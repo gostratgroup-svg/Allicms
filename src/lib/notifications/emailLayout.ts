@@ -79,7 +79,11 @@ export function renderBrandedEmail(input: {
   const subject = applyMerge(subjectForKind(input.kind, input.templateSubject || defaults.subject), merge)
   const heading = headingForKind(input.kind)
   const practiceName = merge.practice_name || cleanLine(input.practiceName) || 'Your practice'
-  const link = merge.patient_link_url ?? ''
+  const link = input.kind === 'patient_link_verification' ? '' : (merge.patient_link_url ?? '')
+  const code = input.kind === 'patient_link_verification' ? (merge.verification_code ?? '') : ''
+  const codeHtml = code
+    ? `<p style="margin:8px 0 20px;font-family:Arial,sans-serif;font-size:32px;letter-spacing:0.18em;font-weight:700;color:${BRAND_NAVY};">${escapeHtml(code)}</p>`
+    : ''
   const linkHtml = link
     ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:${BRAND_ORANGE};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:15px;font-weight:700;padding:12px 18px;border-radius:6px;">Open Patient Link</a></p>`
     : ''
@@ -100,6 +104,7 @@ export function renderBrandedEmail(input: {
             <tr>
               <td style="padding:32px;">
                 <h1 style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:22px;line-height:1.3;color:${BRAND_NAVY};">${escapeHtml(heading)}</h1>
+                ${codeHtml}
                 ${renderHtmlBody(textBody)}
                 ${linkHtml}
               </td>
