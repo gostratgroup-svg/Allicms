@@ -39,7 +39,7 @@ export const appRoutes: AppRoute[] = [
   {
     path: '/bookings',
     label: 'Bookings',
-    title: 'Practice Calendar',
+    title: 'Bookings',
     accessArea: 'bookings',
     description: 'Your daily working desk for appointments, session preparation and care delivery.',
     placeholderPattern: 'bookings',
@@ -181,7 +181,7 @@ export const appRoutes: AppRoute[] = [
     label: 'Settings',
     title: 'Settings',
     accessArea: 'overview',
-    description: 'Personal user settings for profile, notifications, password, appearance and calendar preferences.',
+    description: 'Personal account security settings, including password updates.',
     placeholderPattern: 'settings',
   },
 ]
@@ -287,32 +287,14 @@ function PlaceholderPage({ route }: { route: AppRoute }) {
 }
 
 function RoutedPageFrame({ route, children }: { route: AppRoute; children: ReactNode }) {
-  const isPracticeNavigationPage = [
-    '/practice/profile',
-    '/practice/locations',
-    '/practice/therapists',
-    '/finance/price-lists',
-    '/practice/branding',
-    '/practice/banking',
-    '/practice/billing',
-  ].includes(route.path)
+  const breadcrumbs = getRouteBreadcrumbs(route)
+  const showBreadcrumbs = route.path.split('/').filter(Boolean).length > 1
 
   return (
     <div className="routed-page-shell">
-      {route.placeholderPattern !== 'overview' &&
-        route.placeholderPattern !== 'bookings' &&
-        route.placeholderPattern !== 'patients' &&
-        route.placeholderPattern !== 'finance' &&
-        route.placeholderPattern !== 'practice' &&
-        route.placeholderPattern !== 'practiceProfile' &&
-        route.placeholderPattern !== 'practiceLocations' &&
-        route.placeholderPattern !== 'practiceTherapists' &&
-        route.placeholderPattern !== 'financePriceLists' &&
-        route.placeholderPattern !== 'practiceBilling' && (
+      {showBreadcrumbs && (
         <PageHeader
-          title={route.title}
-          description={isPracticeNavigationPage ? undefined : route.description}
-          breadcrumbs={isPracticeNavigationPage ? [] : getRouteBreadcrumbs(route)}
+          breadcrumbs={breadcrumbs}
         />
       )}
       {children}

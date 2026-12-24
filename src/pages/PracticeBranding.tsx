@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EditableField } from '../components/EditableField'
 import { EditSaveControls } from '../components/EditSaveControls'
-import { EyeIcon } from '../components/icons'
+import { CloseIcon, EyeIcon } from '../components/icons'
 import { ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -652,7 +652,7 @@ export function PracticeBrandingPage() {
                 <span>Customer view</span>
                 <h3 id="brand-preview-title">{expandedPreview === 'invoice' ? 'Invoice preview' : expandedPreview === 'email' ? 'Email preview' : 'Report preview'}</h3>
               </div>
-              <button type="button" className="ui-icon-action" aria-label="Close preview" title="Close" onClick={() => setExpandedPreview(null)}>×</button>
+              <button type="button" className="ui-icon-action" aria-label="Close" title="Close" onClick={() => setExpandedPreview(null)}><CloseIcon /></button>
             </header>
             <div className="practice-brand-preview-modal-body">
               {expandedPreview === 'invoice' && <InvoiceBrandPreview displayName={previewDisplayName} logoUrl={logoPreviewUrl} primary={formState.primary_colour} secondary={formState.secondary_colour} accent={formState.accent_colour} practiceDetails={[mainLocation?.location_name || 'Main location', formatLocationAddress(mainLocation) || 'Main location address not configured', mainLocation?.contact_email ?? '', mainLocation?.contact_phone ?? '']} bankDetails={invoiceBankAccount ? [invoiceBankAccount.bank_name, `Account ${invoiceBankAccount.account_number}${invoiceBankAccount.branch_code ? ` · Branch ${invoiceBankAccount.branch_code}` : ''}`, `Account holder: ${invoiceBankAccount.account_holder}`] : ['No default bank account configured']} expanded />}

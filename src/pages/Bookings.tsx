@@ -4,8 +4,8 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { FinanceIcon, TrashIcon } from '../components/icons'
-import { Button, Card, StatusBadge } from '../components/ui'
+import { CloseIcon, FinanceIcon, TrashIcon } from '../components/icons'
+import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
@@ -261,7 +261,7 @@ function PatientCombobox({
             aria-label="Clear patient search"
             title="Clear patient search"
             onClick={() => { setSearch(''); onClearPatient?.(); setOpen(true) }}
-          >x</button>
+          ><CloseIcon size={14} /></button>
         )}
       </div>
       {open && (
@@ -2079,7 +2079,7 @@ export function BookingsPage() {
 
   return (
     <div className="booking-engine-page">
-      <header className="practice-calendar-header">
+      <header className="page-toolbar practice-calendar-header">
         <div className="practice-calendar-heading">
           <h1>{new Date(`${selectedDate}T00:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}</h1>
           <div className="practice-calendar-period-navigation" aria-label="Calendar date navigation">
@@ -2253,7 +2253,7 @@ export function BookingsPage() {
           <section className="practice-side-panel practice-booking-panel" role="dialog" aria-modal="true" aria-label={selectedBooking ? 'Edit booking' : 'New booking'}>
             <div className="modal-header">
               <div><h2>{selectedBooking ? 'Edit Booking' : 'New Booking'}</h2></div>
-              <button type="button" className="modal-close" onClick={closeBookingEditor} disabled={saving || savingInlinePatient} aria-label="Close booking editor">x</button>
+              <ModalCloseButton label="Close booking editor" onClick={closeBookingEditor} disabled={saving || savingInlinePatient} />
             </div>
             <div className="modal-body booking-editor-stack">
           <Card className="practice-profile-form-card">
@@ -2528,15 +2528,11 @@ export function BookingsPage() {
           <section className="practice-side-panel practice-session-panel" role="dialog" aria-modal="true" aria-label="Session workspace">
             <div className="modal-header">
               <div><p>Session</p><h2>Session Workspace</h2></div>
-              <button
-                type="button"
-                className="modal-close session-panel-close"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  closeSessionPanel()
-                }}
-                aria-label="Close session workspace"
-              >x</button>
+              <ModalCloseButton
+                className="session-panel-close"
+                label="Close session workspace"
+                onClick={() => closeSessionPanel()}
+              />
             </div>
             <div className="practice-session-panel-body">
               <SessionsPage

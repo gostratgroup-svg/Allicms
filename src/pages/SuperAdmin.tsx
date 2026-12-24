@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { Button, Card, ModalCloseButton, SearchBar, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import {
   createSuperAdminTenant,
@@ -68,7 +68,7 @@ export function SuperAdminPage() {
         <Button onClick={() => setCreateOpen(true)}>New Practice</Button>
       </Card>
 
-      <div className="super-admin-console-toolbar">
+      <div className="page-toolbar super-admin-console-toolbar">
         <SearchBar label="Search practices" value={query} placeholder="Search by name, plan, or status" onChange={setQuery} />
         <label className="super-admin-filter">
           <span>Status</span>
@@ -181,7 +181,7 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
             <p>Super Admin</p>
             <h2>New Practice</h2>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close create practice">x</button>
+          <ModalCloseButton label="Close create practice" onClick={onClose} />
         </div>
         <form onSubmit={(event) => void handleSubmit(event)}>
           <div className="modal-body super-admin-form-grid">

@@ -2,11 +2,10 @@ import { type Dispatch, type PointerEvent, type SetStateAction, useEffect, useMe
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, type ActiveRole, type Profile } from './auth/AuthContext'
 import { useAuthorization } from './auth/permissions'
-import { isSupabaseConfigured, testSupabaseConnection, type SupabaseConnectionTestResult } from './lib/supabase'
 import { AppShell, MainContent, Sidebar, Topbar } from './layout/AppShell'
-import { NotificationMenu } from './components/NotificationMenu'
 import { TopbarNotice } from './components/TopbarNotice'
 import { FinanceIcon } from './components/icons'
+import { ModalCloseButton } from './components/ui'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, type AppNotice } from './lib/appNotice'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
@@ -14,7 +13,6 @@ import { SuperAdminRoutes } from './routes/SuperAdminRoutes'
 
 type View = 'overview' | 'sessions' | 'patients' | 'finances' | 'settings'
 type Role = 'Admin' | 'Reception' | 'Therapist' | 'Super Admin'
-type SuperAdminModule = 'dashboard' | 'tenants' | 'subscriptions' | 'support' | 'health' | 'configuration'
 type SessionSlot = { date: string; time: string; patientName?: string }
 type CalendarSession = {
   id: string
@@ -129,15 +127,6 @@ const navItems: Array<{ id: View; label: string; icon: string }> = [
   { id: 'patients', label: 'Patients', icon: 'person' },
   { id: 'finances', label: 'Finances', icon: 'coins' },
   { id: 'settings', label: 'Settings', icon: 'gear' },
-]
-
-const superAdminNavItems: Array<{ id: SuperAdminModule; label: string; detail: string; icon: string }> = [
-  { id: 'dashboard', label: 'Dashboard', detail: 'Platform overview', icon: 'platform-dashboard' },
-  { id: 'tenants', label: 'Tenant Management', detail: 'Create, edit and lifecycle', icon: 'platform-tenants' },
-  { id: 'subscriptions', label: 'Subscription Management', detail: 'Plans, renewals and tenant billing', icon: 'platform-subscriptions' },
-  { id: 'support', label: 'Support Centre', detail: 'Technical tenant support', icon: 'platform-support' },
-  { id: 'health', label: 'System Health', detail: 'Operational status', icon: 'platform-health' },
-  { id: 'configuration', label: 'Platform Configuration', detail: 'Global AlliDesk settings', icon: 'platform-config' },
 ]
 
 function NavIcon({ icon }: { icon: string }) {
@@ -1539,7 +1528,6 @@ function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const [view, setView] = useState<View>('overview')
-  const [activeSuperAdminModule, setActiveSuperAdminModule] = useState<SuperAdminModule>('dashboard')
   const [practiceNavigationOpen, setPracticeNavigationOpen] = useState(() => location.pathname.startsWith('/practice') || location.pathname === '/finance/price-lists')
   const [query, setQuery] = useState('')
   const [patientRecords, setPatientRecords] = useState<Patient[]>(() => loadLocalState(localStateKeys.patients, patients, legacyLocalStateKeys.patients))
@@ -1592,10 +1580,10 @@ function App() {
 
   useEffect(() => {
     if (!isResolvedSuperAdmin) return
-    if (location.pathname === '/' || location.pathname === '/overview') {
+    if (!isSuperAdminRoute) {
       navigate('/super-admin', { replace: true })
     }
-  }, [isResolvedSuperAdmin, location.pathname, navigate])
+  }, [isResolvedSuperAdmin, isSuperAdminRoute, location.pathname, navigate])
 
   useEffect(() => {
     const handleNotice = (event: Event) => {
@@ -1888,19 +1876,6 @@ function App() {
                 <strong>Super Admin</strong>
               </span>
             </NavLink>
-            {superAdminNavItems.map((item) => (
-            <button className={!isSuperAdminRoute && activeSuperAdminModule === item.id ? 'active' : ''} key={item.id} onClick={() => {
-              setActiveSuperAdminModule(item.id)
-              if (isSuperAdminRoute) navigate('/platform')
-            }}>
-              <span className="nav-icon" aria-hidden="true">
-                <NavIcon icon={item.icon} />
-              </span>
-              <span className="nav-copy">
-                <strong>{item.label}</strong>
-              </span>
-            </button>
-          ))}
           </>
         ) : (
           visibleAppRoutes.map((item) => item.path === '/practice' ? (
@@ -1943,14 +1918,13 @@ function App() {
     <Topbar
       eyebrow={isResolvedSuperAdmin ? `${resolvedRoleLabel} · ${identityContextLabel}` : `${resolvedRoleLabel} - ${identityContextLabel}`}
       eyebrowCase={isResolvedSuperAdmin ? 'uppercase' : 'normal'}
-      title={isResolvedSuperAdmin ? (isSuperAdminRoute ? (location.pathname.startsWith('/super-admin/tenants/') ? 'Practice support' : 'Super Admin') : superAdminPageTitle(activeSuperAdminModule)) : activeRoute.title}
+      title={isResolvedSuperAdmin ? (location.pathname.startsWith('/super-admin/tenants/') ? 'Practice support' : 'Super Admin') : activeRoute.title}
       actions={(
         <div className="topbar-actions">
           <TopbarNotice
             notice={topNotice}
             onDismiss={() => setTopNotice(null)}
           />
-          <NotificationMenu />
           <UserAccountMenu
             displayName={identityDisplayName}
             email={user?.email}
@@ -1978,8 +1952,7 @@ function App() {
   return (
     <AppShell sidebar={sidebar} topbar={topbar}>
       <MainContent>
-        {isResolvedSuperAdmin && isSuperAdminRoute && <SuperAdminRoutes />}
-        {isResolvedSuperAdmin && !isSuperAdminRoute && <SuperAdminWorkspace activeModule={activeSuperAdminModule} />}
+        {isResolvedSuperAdmin && <SuperAdminRoutes />}
         {!isResolvedSuperAdmin && <AppRoutes />}
       </MainContent>
     </AppShell>
@@ -2216,9 +2189,7 @@ ${patientProfileUrl}`
             <p>Booking Form</p>
             <h2>New Booking</h2>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close new booking">
-            x
-          </button>
+          <ModalCloseButton label="Close new booking" onClick={onClose} />
         </div>
 
         <div className="modal-body">
@@ -2580,9 +2551,7 @@ ${patientProfileUrl}`
                   <p>New patient</p>
                   <h2>{pendingNewPatientSession.patient.name}</h2>
                 </div>
-                <button type="button" className="modal-close" onClick={() => setPendingNewPatientSession(null)} aria-label="Close intake share">
-                  x
-                </button>
+                <ModalCloseButton label="Close intake share" onClick={() => setPendingNewPatientSession(null)} />
               </div>
               <div className="modal-body intake-share-body">
                 <section className="intake-first-details">
@@ -2642,17 +2611,6 @@ function pageTitle(view: View) {
     finances: 'Finances',
     settings: 'Settings',
   }[view]
-}
-
-function superAdminPageTitle(module: SuperAdminModule) {
-  return {
-    dashboard: 'Platform overview',
-    tenants: 'Tenant Management',
-    subscriptions: 'Subscription Management',
-    support: 'Support Centre',
-    health: 'System Health',
-    configuration: 'Platform Configuration',
-  }[module]
 }
 
 function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
@@ -3376,9 +3334,7 @@ function SessionDetailModal({
             >
               <PencilIcon />
             </button>
-            <button type="button" className="modal-close" onClick={onClose} aria-label="Close booked session">
-              x
-            </button>
+            <ModalCloseButton label="Close booked session" onClick={onClose} />
           </div>
         </div>
         <div className="modal-body">
@@ -4918,9 +4874,7 @@ function PatientLinkCompletedSessionModal({
             <p>Completed session</p>
             <h2>{patient.name}</h2>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close completed session">
-            x
-          </button>
+          <ModalCloseButton label="Close completed session" onClick={onClose} />
         </div>
         <div className="modal-body patient-link-session-modal-body">
           <div className="patient-link-completed-banner" style={therapistCalendarStyle(session?.therapist ?? patient.therapist)}>
@@ -5000,9 +4954,7 @@ function StatementModal({
             <p>Patient finance</p>
             <h2>Create statement</h2>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close statement modal">
-            x
-          </button>
+          <ModalCloseButton label="Close statement modal" onClick={onClose} />
         </div>
         <div className="modal-body statement-modal-body">
           <section className="statement-summary">
@@ -5204,9 +5156,7 @@ function ProofPreviewModal({ invoice, onClose }: { invoice: Invoice; onClose: ()
             <p>Proof of payment</p>
             <h2>{invoice.patientName}</h2>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close proof preview">
-            x
-          </button>
+          <ModalCloseButton label="Close proof preview" onClick={onClose} />
         </div>
         <div className="modal-body proof-preview-body">
           <div className="proof-preview-card">
@@ -6688,838 +6638,6 @@ function Settings({
             </div>
           </div>
         )}
-      </section>
-    </div>
-  )
-}
-
-function SuperAdminWorkspace({ activeModule }: { activeModule: SuperAdminModule }) {
-  const { session } = useAuth()
-  const [selectedTenantName, setSelectedTenantName] = useState('Kids Therapy Centre')
-  const [isSupportTicketOpen, setIsSupportTicketOpen] = useState(false)
-  const [selectedSupportTicketNumber, setSelectedSupportTicketNumber] = useState('')
-  const [profileTenantName, setProfileTenantName] = useState('')
-  const [tenantSearch, setTenantSearch] = useState('')
-  const [supabaseConnection, setSupabaseConnection] = useState<SupabaseConnectionTestResult>({
-    configured: isSupabaseConfigured,
-    ok: false,
-    status: isSupabaseConfigured ? 'error' : 'not_configured',
-    message: isSupabaseConfigured ? 'Checking Supabase connection...' : 'Supabase env variables are not configured.',
-  })
-  const [lastHealthCheckedAt, setLastHealthCheckedAt] = useState('')
-  const [isCheckingHealth, setIsCheckingHealth] = useState(false)
-  const [platformTenants, setPlatformTenants] = useState([
-    { businessName: 'Kids Therapy Centre', tradingName: 'Kids Therapy Centre', companyReg: '2021/018884/07', vat: 'Not registered', contact: 'Practice Admin', email: 'admin@kidstherapy.example', phone: '+27 21 555 0100', country: 'South Africa', timezone: 'Africa/Johannesburg', plan: 'Growth practice', status: 'Active', billingCycle: 'Monthly', renewal: '2026-07-31', trial: 'Completed', users: '42', storage: '18.4 GB', created: '2026-01-12', activity: 'Today' },
-    { businessName: 'Smith Occupational Therapy', tradingName: 'Smith OT', companyReg: '2019/442019/07', vat: 'Not registered', contact: 'Tenant Admin', email: 'admin@smithot.example', phone: '+27 11 555 0134', country: 'South Africa', timezone: 'Africa/Johannesburg', plan: 'Solo practice', status: 'Active', billingCycle: 'Annual', renewal: '2026-09-01', trial: 'Completed', users: '3', storage: '2.1 GB', created: '2026-02-18', activity: 'Yesterday' },
-    { businessName: 'Family Wellness Practice', tradingName: 'Family Wellness', companyReg: '2020/884211/07', vat: '4120000000', contact: 'Practice Manager', email: 'ops@familywellness.example', phone: '+27 31 555 0170', country: 'South Africa', timezone: 'Africa/Johannesburg', plan: 'Team practice', status: 'Suspended', billingCycle: 'Monthly', renewal: '2026-07-15', trial: 'Completed', users: '18', storage: '9.7 GB', created: '2026-03-04', activity: '5 days ago' },
-    { businessName: 'Northside Speech Clinic', tradingName: 'Northside Speech', companyReg: 'Pending', vat: 'Not registered', contact: 'Tenant Admin', email: 'hello@northspeech.example', phone: '+27 12 555 0199', country: 'South Africa', timezone: 'Africa/Johannesburg', plan: 'Growth practice', status: 'Trial', billingCycle: 'Monthly', renewal: '2026-08-20', trial: '21 days left', users: '9', storage: '1.8 GB', created: '2026-07-02', activity: 'Today' },
-  ])
-  const selectedTenant = platformTenants.find((tenantItem) => tenantItem.businessName === selectedTenantName) ?? platformTenants[0]
-  const profileTenant = platformTenants.find((tenantItem) => tenantItem.businessName === profileTenantName)
-  const filteredPlatformTenants = platformTenants.filter((tenantItem) => {
-    const searchValue = tenantSearch.trim().toLowerCase()
-    if (!searchValue) return true
-    return [tenantItem.businessName, tenantItem.contact, tenantItem.email]
-      .join(' ')
-      .toLowerCase()
-      .includes(searchValue)
-  })
-  const [supportTickets, setSupportTickets] = useState<PlatformSupportTicket[]>([
-    { number: 'SUP-1042', tenant: 'Kids Therapy Centre', priority: 'Medium', category: 'Email', status: 'In Progress', assigned: 'AlliDesk Support', logged: '2026-07-05', updated: '2026-07-06', subject: 'Email delivery failed', summary: 'Practice reported that appointment reminder emails did not send for two test bookings.' },
-    { number: 'SUP-1041', tenant: 'Northside Speech Clinic', priority: 'High', category: 'Subscription', status: 'Waiting for Tenant', assigned: 'Billing Ops', logged: '2026-07-04', updated: '2026-07-05', subject: 'Subscription renewal question', summary: 'Tenant admin asked for clarification on trial billing and first debit date.' },
-    { number: 'SYS-884', tenant: 'System Monitoring', priority: 'Low', category: 'Queue Processing', status: 'Resolved', assigned: 'Platform Ops', logged: '2026-07-04', updated: '2026-07-04', subject: 'Queue latency spike', summary: 'Monitoring flagged delayed background jobs. No patient or tenant operational data exposed.' },
-  ])
-  const selectedSupportTicket = supportTickets.find((ticket) => ticket.number === selectedSupportTicketNumber) ?? null
-  const openSupportTicket = (ticketNumber?: string) => {
-    setSelectedSupportTicketNumber(ticketNumber ?? '')
-    setIsSupportTicketOpen(true)
-  }
-  const saveSupportTicket = (ticket: PlatformSupportTicket) => {
-    setSupportTickets((tickets) => {
-      const exists = tickets.some((item) => item.number === ticket.number)
-      if (exists) return tickets.map((item) => (item.number === ticket.number ? ticket : item))
-      return [ticket, ...tickets]
-    })
-    setSelectedSupportTicketNumber('')
-    setIsSupportTicketOpen(false)
-  }
-  const refreshSystemHealth = () => {
-    setIsCheckingHealth(true)
-    testSupabaseConnection()
-      .then((result) => {
-        setSupabaseConnection(result)
-        setLastHealthCheckedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
-      })
-      .finally(() => setIsCheckingHealth(false))
-  }
-  useEffect(() => {
-    let isMounted = true
-    testSupabaseConnection().then((result) => {
-      if (isMounted) {
-        setSupabaseConnection(result)
-        setLastHealthCheckedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
-      }
-    })
-    const intervalId = window.setInterval(() => {
-      if (isMounted) refreshSystemHealth()
-    }, 60000)
-    return () => {
-      isMounted = false
-      window.clearInterval(intervalId)
-    }
-  }, [])
-  const supabaseServiceStatus = supabaseConnection.ok
-    ? 'Operational'
-    : supabaseConnection.configured
-      ? 'Service Unavailable'
-      : 'Not Configured'
-  const platformMetrics = [
-    { label: 'Total Tenants', value: '28', detail: 'platform workspaces' },
-    { label: 'Active Tenants', value: '24', detail: 'currently subscribed' },
-    { label: 'Trial Tenants', value: '3', detail: 'onboarding pilots' },
-    { label: 'Expiring Subscriptions', value: '5', detail: 'next 60 days' },
-    { label: 'Active Users', value: '186', detail: 'count only' },
-    { label: 'System Status', value: supabaseServiceStatus, detail: 'Supabase connection' },
-  ]
-  const platformServiceStatuses = [
-    {
-      service: 'Supabase connection',
-      status: supabaseServiceStatus,
-      detail: supabaseConnection.message,
-      meta: supabaseConnection.status.replaceAll('_', ' '),
-    },
-    {
-      service: 'Authentication session',
-      status: session ? 'Operational' : 'Service Unavailable',
-      detail: session?.user.email ? `Signed in as ${session.user.email}` : 'No active authenticated session detected.',
-      meta: 'Current browser session',
-    },
-    {
-      service: 'Frontend app',
-      status: 'Operational',
-      detail: 'AlliDesk app shell loaded successfully.',
-      meta: 'Current deployment',
-    },
-  ]
-  const [subscriptionPlans, setSubscriptionPlans] = useState([
-    { name: 'Free', description: 'Internal testing and assisted setup', users: 'Internal only', price: 'R 0', isActive: true, isPublic: false },
-    { name: 'Starter', description: 'Solo Practitioner', users: '1 User', price: 'R 399', isActive: true, isPublic: true },
-    { name: 'Professional', description: 'Small Practice', users: '2-5 Users', price: 'R 899', isActive: true, isPublic: true },
-    { name: 'Growth', description: 'Growing Practice', users: '6-15 Users', price: 'R 1 899', isActive: true, isPublic: true },
-    { name: 'Business', description: 'Multi-disciplinary Practice', users: '16-50 Users', price: 'R 3 499', isActive: true, isPublic: true },
-    { name: 'Enterprise', description: 'Large Healthcare Group', users: '50+ Users', price: 'Custom', isActive: true, isPublic: true },
-  ])
-  const [editingSubscriptionPlanName, setEditingSubscriptionPlanName] = useState('')
-  const toggleSubscriptionPlan = (planName: string) => {
-    setSubscriptionPlans((plans) =>
-      plans.map((plan) => (plan.name === planName ? { ...plan, isActive: !plan.isActive } : plan)),
-    )
-  }
-  const updateSubscriptionPlan = (planName: string, field: 'users' | 'price', value: string) => {
-    setSubscriptionPlans((plans) =>
-      plans.map((plan) => (plan.name === planName ? { ...plan, [field]: value } : plan)),
-    )
-  }
-  const toggleSubscriptionPlanEdit = (planName: string) => {
-    setEditingSubscriptionPlanName((current) => (current === planName ? '' : planName))
-  }
-  return (
-    <div className="super-admin-shell">
-      <section className="super-admin-content">
-        {activeModule === 'dashboard' && (
-          <>
-            <section className="panel span-3">
-              <div className="panel-heading">
-                <div>
-                  <p>Dashboard</p>
-                  <h2>Platform Overview</h2>
-                </div>
-              </div>
-              <div className="super-admin-metric-grid">
-                {platformMetrics.map((metric) => (
-                  <Metric key={metric.label} label={metric.label} value={metric.value} detail={metric.detail} />
-                ))}
-              </div>
-            </section>
-            <section className="panel span-2">
-              <div className="panel-heading">
-                <div>
-                  <p>Support Centre</p>
-                  <h2>Open support tickets</h2>
-                </div>
-                <button type="button" className="compact-action-button" onClick={() => openSupportTicket()}>Add ticket</button>
-              </div>
-              <div className="dashboard-support-list">
-                {supportTickets.map((ticket) => (
-                  <button type="button" key={`dashboard-${ticket.number}`} onClick={() => openSupportTicket(ticket.number)}>
-                    <div>
-                      <strong>{ticket.subject}</strong>
-                      <span>{ticket.number} · {ticket.tenant} · {ticket.category}</span>
-                    </div>
-                    <Status label={ticket.priority} />
-                    <Status label={ticket.status} />
-                    <small>Updated {ticket.updated}</small>
-                  </button>
-                ))}
-              </div>
-            </section>
-            {isSupportTicketOpen && (
-              <SupportTicketModal
-                ticket={selectedSupportTicket}
-                tenants={platformTenants}
-                onClose={() => setIsSupportTicketOpen(false)}
-                onSave={saveSupportTicket}
-              />
-            )}
-          </>
-        )}
-
-        {activeModule === 'tenants' && (
-          <section className="panel span-3">
-            <div className="panel-heading">
-              <div>
-                <p>Tenant Management</p>
-                <h2>Tenants</h2>
-              </div>
-              <div className="tenant-header-actions">
-                <input
-                  type="search"
-                  value={tenantSearch}
-                  onChange={(event) => setTenantSearch(event.target.value)}
-                  placeholder="Search tenants"
-                  aria-label="Search tenants"
-                />
-              </div>
-            </div>
-            <div className="tenant-list-table" aria-label="Tenant list">
-              <div className="tenant-list-head">
-                <span>Tenant Name</span>
-                <span>Main User</span>
-                <span>Email</span>
-              </div>
-              {filteredPlatformTenants.map((tenantItem) => (
-                <button
-                  type="button"
-                  className={`tenant-list-row ${selectedTenant.businessName === tenantItem.businessName ? 'active' : ''}`}
-                  key={tenantItem.businessName}
-                  onClick={() => {
-                    setSelectedTenantName(tenantItem.businessName)
-                    setProfileTenantName(tenantItem.businessName)
-                  }}
-                >
-                  <strong>{tenantItem.businessName}</strong>
-                  <span>{tenantItem.contact}</span>
-                  <span>{tenantItem.email}</span>
-                </button>
-              ))}
-              {!filteredPlatformTenants.length && (
-                <p className="tenant-empty-state">No tenants match your search.</p>
-              )}
-            </div>
-            {profileTenant && (
-              <TenantProfileModal
-                tenantRecord={profileTenant}
-                onClose={() => setProfileTenantName('')}
-              />
-            )}
-          </section>
-        )}
-
-        {activeModule === 'subscriptions' && (
-          <section className="panel span-3">
-            <div className="panel-heading">
-              <div>
-                <p>Subscription Management</p>
-                <h2>Subscription options</h2>
-              </div>
-            </div>
-            <div className="subscription-plan-list" aria-label="Subscription plans">
-              <div className="subscription-plan-head">
-                <span>Plan</span>
-                <span>Description</span>
-                <span>Users</span>
-                <span>Price p.month</span>
-                <span>Active</span>
-                <span>Edit</span>
-              </div>
-              {subscriptionPlans.map((plan) => (
-                <article className={plan.isPublic ? '' : 'hidden-plan'} key={plan.name}>
-                  <strong>{plan.name}</strong>
-                  <span>{plan.description}</span>
-                  {editingSubscriptionPlanName === plan.name ? (
-                    <input value={plan.users} aria-label={`${plan.name} users`} onChange={(event) => updateSubscriptionPlan(plan.name, 'users', event.target.value)} />
-                  ) : (
-                    <span>{plan.users}</span>
-                  )}
-                  {editingSubscriptionPlanName === plan.name ? (
-                    <input value={plan.price} aria-label={`${plan.name} price per month`} onChange={(event) => updateSubscriptionPlan(plan.name, 'price', event.target.value)} />
-                  ) : (
-                    <span>{plan.price}</span>
-                  )}
-                  <label className="settings-active-tick subscription-active-tick" title={plan.isActive ? 'Active subscription option' : 'Inactive subscription option'}>
-                    <input type="checkbox" checked={plan.isActive} onChange={() => toggleSubscriptionPlan(plan.name)} />
-                    <span>{plan.isPublic ? 'Active' : 'Hidden'}</span>
-                  </label>
-                  <button
-                    type="button"
-                    className={`icon-button subscription-edit-icon ${editingSubscriptionPlanName === plan.name ? 'active' : ''}`}
-                    aria-label={editingSubscriptionPlanName === plan.name ? `Save ${plan.name} subscription option` : `Edit ${plan.name} subscription option`}
-                    title={editingSubscriptionPlanName === plan.name ? 'Save subscription option' : 'Edit subscription option'}
-                    onClick={() => toggleSubscriptionPlanEdit(plan.name)}
-                  >
-                    <PencilIcon />
-                  </button>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {activeModule === 'support' && (
-          <section className="panel span-3">
-            <div className="panel-heading support-ticket-heading">
-              <button type="button" className="compact-action-button" onClick={() => openSupportTicket()}>Add ticket</button>
-            </div>
-            <div className="support-ticket-list">
-              {supportTickets.map((ticket) => (
-                <button type="button" key={ticket.number} onClick={() => openSupportTicket(ticket.number)}>
-                  <div className="support-ticket-title">
-                    <strong>{ticket.subject}</strong>
-                    <small>{ticket.number}</small>
-                  </div>
-                  <span>{ticket.tenant}</span>
-                  <Status label={ticket.priority} />
-                  <span>{ticket.category}</span>
-                  <Status label={ticket.status} />
-                  <span>{ticket.assigned}</span>
-                  <small>Logged {ticket.logged} · Updated {ticket.updated}</small>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-        {isSupportTicketOpen && activeModule === 'support' && (
-          <SupportTicketModal
-            ticket={selectedSupportTicket}
-            tenants={platformTenants}
-            onClose={() => setIsSupportTicketOpen(false)}
-            onSave={saveSupportTicket}
-          />
-        )}
-
-        {activeModule === 'health' && (
-          <section className="panel span-3">
-            <div className="panel-heading">
-              <div>
-                <p>System Health</p>
-                <h2>Essential live checks</h2>
-                <span className="health-last-checked">Last checked {lastHealthCheckedAt || 'pending'}</span>
-              </div>
-              <button type="button" className="compact-action-button" onClick={refreshSystemHealth} disabled={isCheckingHealth}>
-                {isCheckingHealth ? 'Checking' : 'Refresh'}
-              </button>
-            </div>
-            <div className="system-health-grid">
-              {platformServiceStatuses.map((healthCheck) => (
-                <article key={healthCheck.service}>
-                  <div>
-                    <strong>{healthCheck.service}</strong>
-                    <span>{healthCheck.meta} · {healthCheck.detail}</span>
-                  </div>
-                  <Status label={healthCheck.status} />
-                </article>
-              ))}
-            </div>
-            <p className="settings-footnote">Only currently connected MVP checks are shown here. Email, SMS, payment gateways, workflow workers and AI are post-MVP services and are not reported as live health checks.</p>
-          </section>
-        )}
-
-        {activeModule === 'configuration' && (
-          <section className="panel span-3">
-            <div className="panel-heading">
-              <div>
-                <p>Platform Configuration</p>
-                <h2>Global AlliDesk settings</h2>
-              </div>
-              <button>Save Platform Settings</button>
-            </div>
-            <div className="platform-config-grid">
-              {[
-                ['Platform Name', 'AlliDesk'],
-                ['Support Email', 'support@allidesk.co.za'],
-                ['Support Phone', '+27 21 000 0000'],
-                ['Marketing Website', 'https://allidesk.co.za'],
-                ['Web App', 'https://app.allidesk.co.za'],
-                ['Maintenance Mode', 'Off'],
-                ['Privacy Policy Version', '2026.07'],
-                ['Terms & Conditions Version', '2026.07'],
-                ['Default Time Zone', 'Africa/Johannesburg'],
-                ['Default Language', 'English'],
-              ].map(([label, value]) => (
-                <label key={label}>
-                  <span>{label}</span>
-                  <input value={value} readOnly />
-                </label>
-              ))}
-            </div>
-            <p className="settings-footnote">No tenant-specific settings belong in Platform Configuration.</p>
-          </section>
-        )}
-      </section>
-    </div>
-  )
-}
-
-type PlatformTenantRecord = {
-  businessName: string
-  tradingName: string
-  companyReg: string
-  vat: string
-  contact: string
-  email: string
-  phone: string
-  country: string
-  timezone: string
-  plan: string
-  status: string
-  billingCycle: string
-  renewal: string
-  trial: string
-  users: string
-  storage: string
-  created: string
-  activity: string
-}
-
-type PlatformSupportTicket = {
-  number: string
-  tenant: string
-  priority: string
-  category: string
-  status: string
-  assigned: string
-  logged: string
-  updated: string
-  subject: string
-  summary: string
-}
-
-function TenantProfileModal({ tenantRecord, onClose }: { tenantRecord: PlatformTenantRecord; onClose: () => void }) {
-  const [activeTenantTab, setActiveTenantTab] = useState<'details' | 'subscription' | 'settings'>('details')
-  const subscriptionActions = ['Generate Tenant Invoice', 'Mark Invoice Paid', 'Record Offline Payment', 'View Billing History']
-  return (
-    <div className="modal-backdrop" role="presentation">
-      <section className="modal-window tenant-profile-modal" aria-label={`${tenantRecord.businessName} tenant profile`}>
-        <div className="modal-header">
-          <div>
-            <p>Tenant Management</p>
-            <h2>{tenantRecord.businessName}</h2>
-          </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close tenant profile">
-            x
-          </button>
-        </div>
-        <div className="modal-body">
-          <section className="tenant-profile-card in-modal">
-            <div className="tenant-management-header">
-              <div>
-                <span>Tenant profile</span>
-                <strong>{tenantRecord.businessName}</strong>
-                <small>Practice metadata is synced from the tenant Admin's Practice Configuration.</small>
-              </div>
-              <Status label={tenantRecord.status} />
-            </div>
-            <div className="tenant-profile-summary-row">
-              <article>
-                <span>Users</span>
-                <strong>{tenantRecord.users}</strong>
-              </article>
-              <article>
-                <span>Storage</span>
-                <strong>{tenantRecord.storage}</strong>
-              </article>
-              <article>
-                <span>Created</span>
-                <strong>{tenantRecord.created}</strong>
-              </article>
-              <article>
-                <span>Activity</span>
-                <strong>{tenantRecord.activity}</strong>
-              </article>
-            </div>
-            <p className="tenant-sync-note">Business setup is tenant-supplied metadata from Practice Configuration.</p>
-            <div className="tenant-profile-tabs" aria-label="Tenant profile sections">
-              {[
-                ['details', 'Tenant details'],
-                ['subscription', 'Subscription'],
-                ['settings', 'Settings'],
-              ].map(([id, label]) => (
-                <button
-                  type="button"
-                  className={activeTenantTab === id ? 'active' : ''}
-                  key={id}
-                  onClick={() => setActiveTenantTab(id as typeof activeTenantTab)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {activeTenantTab === 'details' && (
-              <div className="tenant-tab-grid">
-                <section className="tenant-tab-section">
-                  <h3>Admin user</h3>
-                  <dl>
-                    <div><dt>Name</dt><dd>{tenantRecord.contact}</dd></div>
-                    <div><dt>Email</dt><dd>{tenantRecord.email}</dd></div>
-                    <div><dt>Contact</dt><dd>{tenantRecord.phone}</dd></div>
-                    <div><dt>Region</dt><dd>{tenantRecord.country} · {tenantRecord.timezone}</dd></div>
-                  </dl>
-                </section>
-                <section className="tenant-tab-section">
-                  <h3>Practice metadata</h3>
-                  <dl>
-                    <div><dt>Practice</dt><dd>{tenantRecord.businessName}</dd></div>
-                    <div><dt>Trading</dt><dd>{tenantRecord.tradingName}</dd></div>
-                    <div><dt>Registration</dt><dd>{tenantRecord.companyReg}</dd></div>
-                    <div><dt>VAT</dt><dd>{tenantRecord.vat}</dd></div>
-                  </dl>
-                </section>
-              </div>
-            )}
-            {activeTenantTab === 'subscription' && (
-              <>
-                <div className="tenant-tab-grid subscription-tab-grid">
-                  <section className="tenant-tab-section">
-                    <div className="tenant-tab-section-head">
-                      <h3>Subscription</h3>
-                      <div>
-                        <button type="button">Change Plan</button>
-                        <button type="button">Cancel Subscription</button>
-                      </div>
-                    </div>
-                    <dl>
-                      <div><dt>Plan</dt><dd>{tenantRecord.plan}</dd></div>
-                      <div><dt>Billing</dt><dd>{tenantRecord.status === 'Suspended' ? 'Payment failed' : 'Current'}</dd></div>
-                      <div><dt>Trial</dt><dd>{tenantRecord.trial}</dd></div>
-                    </dl>
-                  </section>
-                  <section className="tenant-tab-section">
-                    <h3>Billing cycle</h3>
-                    <dl>
-                      <div><dt>Next bill</dt><dd>{tenantRecord.renewal}</dd></div>
-                      <div><dt>Cycle</dt><dd>{tenantRecord.billingCycle}</dd></div>
-                      <div><dt>Invoice</dt><dd>{tenantRecord.status === 'Suspended' ? 'Overdue' : tenantRecord.status === 'Trial' ? 'Trial invoice pending' : 'Paid'}</dd></div>
-                    </dl>
-                  </section>
-                </div>
-                <div className="tenant-action-row subscription-management-actions">
-                  {subscriptionActions.map((action) => (
-                    <button type="button" key={`${tenantRecord.businessName}-${action}`}>{action}</button>
-                  ))}
-                </div>
-              </>
-            )}
-            {activeTenantTab === 'settings' && (
-              <>
-                <div className="tenant-tab-grid subscription-tab-grid">
-                  <section className="tenant-tab-section">
-                    <h3>Workspace</h3>
-                    <dl>
-                      <div><dt>Status</dt><dd>{tenantRecord.status}</dd></div>
-                      <div><dt>Access</dt><dd>{tenantRecord.status === 'Suspended' ? 'Suspended' : 'Enabled'}</dd></div>
-                      <div><dt>Archive</dt><dd>Active workspace</dd></div>
-                    </dl>
-                  </section>
-                  <section className="tenant-tab-section">
-                    <h3>Access boundary</h3>
-                    <dl>
-                      <div><dt>Configuration</dt><dd>Tenant Admin controlled</dd></div>
-                      <div><dt>Data access</dt><dd>Restricted by POPIA boundary</dd></div>
-                      <div><dt>Support</dt><dd>Technical diagnostics only</dd></div>
-                    </dl>
-                  </section>
-                </div>
-                <div className="tenant-action-row subscription-management-actions">
-                  {['Suspend Tenant', 'Reactivate Tenant', 'Archive Tenant', 'View Configuration'].map((action) => (
-                    <button type="button" key={`${tenantRecord.businessName}-${action}`}>{action}</button>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-          <p className="create-tenant-privacy-note">Super Admin cannot browse or edit tenant patients, bookings, clinical notes, documents or tenant operational records from this profile.</p>
-        </div>
-      </section>
-    </div>
-  )
-}
-
-function CreateTenantModal({ onClose, onCreate }: { onClose: () => void; onCreate: (tenantRecord: PlatformTenantRecord) => void }) {
-  const trialStartDate = appTodayIso
-  const firstBillingDate = getFirstTenantBillingDate(appTodayIso)
-  const [draftTenant, setDraftTenant] = useState({
-    businessName: '',
-    tradingName: '',
-    companyReg: '',
-    vat: '',
-    contact: '',
-    email: '',
-    phone: '',
-    temporaryPassword: '',
-    passwordAction: 'Require reset on first login',
-    country: 'South Africa',
-    timezone: 'Africa/Johannesburg',
-    plan: 'Monthly subscription',
-    status: 'Trial',
-    billingCycle: 'Monthly in advance',
-    renewal: firstBillingDate,
-    trial: `Trial until ${firstBillingDate}`,
-  })
-  const updateDraftTenant = (field: keyof typeof draftTenant, value: string) => {
-    setDraftTenant((current) => ({ ...current, [field]: value }))
-  }
-  const createTenant = () => {
-    const businessName = draftTenant.businessName.trim()
-    const tenantAdminName = draftTenant.contact.trim()
-    const tenantAdminEmail = draftTenant.email.trim()
-    if (!businessName || !tenantAdminName || !tenantAdminEmail) return
-    onCreate({
-      businessName,
-      tradingName: 'Awaiting Practice Configuration',
-      companyReg: 'Awaiting Practice Configuration',
-      vat: 'Awaiting Practice Configuration',
-      contact: tenantAdminName,
-      email: tenantAdminEmail,
-      phone: draftTenant.phone.trim() || '-',
-      country: draftTenant.country,
-      timezone: draftTenant.timezone,
-      plan: draftTenant.plan,
-      status: draftTenant.status,
-      billingCycle: draftTenant.billingCycle,
-      renewal: draftTenant.renewal,
-      trial: draftTenant.trial,
-      users: '1',
-      storage: '0 GB',
-      created: appTodayIso,
-      activity: 'New tenant',
-    })
-  }
-
-  return (
-    <div className="modal-backdrop" role="presentation">
-      <section className="modal-window create-tenant-modal" aria-label="Create tenant">
-        <div className="modal-header">
-          <div>
-            <p>Tenant Management</p>
-            <h2>Create Tenant</h2>
-          </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close create tenant">
-            x
-          </button>
-        </div>
-        <div className="modal-body">
-          <section className="create-tenant-section">
-            <h3>Tenant shell</h3>
-            <div className="create-tenant-form-grid">
-              <label>
-                <span>Practice Name *</span>
-                <input required value={draftTenant.businessName} onChange={(event) => updateDraftTenant('businessName', event.target.value)} />
-              </label>
-              <label>
-                <span>Country</span>
-                <input value={draftTenant.country} onChange={(event) => updateDraftTenant('country', event.target.value)} />
-              </label>
-              <label>
-                <span>Time Zone</span>
-                <input value={draftTenant.timezone} onChange={(event) => updateDraftTenant('timezone', event.target.value)} />
-              </label>
-              <p className="create-tenant-rule-note wide-field">Registration, VAT, address, public contact details, banking and billing setup are completed later by the tenant Admin in Practice Configuration and synced into this tenant profile.</p>
-              <div className="create-tenant-subheading">
-                <span>Tenant Admin User</span>
-              </div>
-              <label>
-                <span>Primary Contact *</span>
-                <input required value={draftTenant.contact} onChange={(event) => updateDraftTenant('contact', event.target.value)} />
-              </label>
-              <label>
-                <span>Contact Email *</span>
-                <input required type="email" value={draftTenant.email} onChange={(event) => updateDraftTenant('email', event.target.value)} />
-              </label>
-              <label>
-                <span>Contact Number</span>
-                <input value={draftTenant.phone} onChange={(event) => updateDraftTenant('phone', event.target.value)} />
-              </label>
-              <label>
-                <span>Temporary Password</span>
-                <input type="password" value={draftTenant.temporaryPassword} onChange={(event) => updateDraftTenant('temporaryPassword', event.target.value)} />
-              </label>
-              <label>
-                <span>Password Action</span>
-                <select value={draftTenant.passwordAction} onChange={(event) => updateDraftTenant('passwordAction', event.target.value)}>
-                  <option>Require reset on first login</option>
-                  <option>Send reset link</option>
-                  <option>Set password manually</option>
-                </select>
-              </label>
-            </div>
-          </section>
-          <section className="create-tenant-section">
-            <h3>Trial and billing</h3>
-            <div className="create-tenant-form-grid subscription-picker-grid">
-              <label>
-                <span>Subscription Option</span>
-                <select value={draftTenant.plan} onChange={(event) => updateDraftTenant('plan', event.target.value)}>
-                  <option>Monthly subscription</option>
-                  <option>Solo practice</option>
-                  <option>Team practice</option>
-                  <option>Growth practice</option>
-                </select>
-              </label>
-            </div>
-            <div className="create-tenant-billing-summary">
-              <article>
-                <span>Status</span>
-                <strong>Trial</strong>
-              </article>
-              <article>
-                <span>Trial starts</span>
-                <strong>{trialStartDate}</strong>
-              </article>
-              <article>
-                <span>First billing date</span>
-                <strong>{firstBillingDate}</strong>
-              </article>
-              <article>
-                <span>Billing cycle</span>
-                <strong>Monthly in advance</strong>
-              </article>
-            </div>
-            <p className="create-tenant-rule-note">Billing starts on the 2nd for planning: tenants created from the 1st-15th bill on the 2nd of the next month; tenants created from the 16th onward bill on the 2nd of the following month. If the tenant does not cancel before billing starts, the next month is billed in advance.</p>
-          </section>
-          <p className="create-tenant-privacy-note">This creates tenant setup metadata only. Super Admin cannot create or view patient, clinical, appointment, document or tenant operational records.</p>
-        </div>
-        <div className="modal-footer">
-          <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
-          <button type="button" onClick={createTenant}>Save Tenant</button>
-        </div>
-      </section>
-    </div>
-  )
-}
-
-function SupportTicketModal({
-  ticket,
-  tenants,
-  onClose,
-  onSave,
-}: {
-  ticket: PlatformSupportTicket | null
-  tenants: PlatformTenantRecord[]
-  onClose: () => void
-  onSave: (ticket: PlatformSupportTicket) => void
-}) {
-  const isExistingTicket = Boolean(ticket)
-  const ticketNumber = ticket?.number ?? `SUP-${Math.floor(Date.now() / 1000).toString().slice(-4)}`
-  const [draftTicket, setDraftTicket] = useState<PlatformSupportTicket>({
-    number: ticketNumber,
-    tenant: ticket?.tenant ?? tenants[0]?.businessName ?? 'System Monitoring',
-    priority: ticket?.priority ?? 'Medium',
-    category: ticket?.category ?? 'Technical',
-    status: ticket?.status ?? 'New',
-    assigned: ticket?.assigned ?? 'AlliDesk Support',
-    logged: ticket?.logged ?? appTodayIso,
-    updated: appTodayIso,
-    subject: ticket?.subject ?? '',
-    summary: ticket?.summary ?? '',
-  })
-  const [validationError, setValidationError] = useState('')
-  const updateDraftTicket = (field: keyof PlatformSupportTicket, value: string) => {
-    setDraftTicket((current) => ({ ...current, [field]: value, updated: appTodayIso }))
-  }
-  const saveTicket = () => {
-    if (!draftTicket.subject.trim()) {
-      setValidationError('Add a short ticket subject before saving.')
-      return
-    }
-    if (!draftTicket.summary.trim()) {
-      setValidationError('Add the support detail before saving.')
-      return
-    }
-    onSave({
-      ...draftTicket,
-      subject: draftTicket.subject.trim(),
-      summary: draftTicket.summary.trim(),
-    })
-  }
-
-  return (
-    <div className="modal-backdrop" role="presentation">
-      <section className="modal-window support-ticket-modal" aria-label={ticket ? `${ticket.number} support ticket` : 'Add support ticket'}>
-        <div className="modal-header">
-          <div>
-            <p>Support Centre</p>
-            <h2>{isExistingTicket ? draftTicket.subject : 'Add Ticket'}</h2>
-            {isExistingTicket && <span className="support-ticket-modal-number">{draftTicket.number}</span>}
-          </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close support ticket">
-            x
-          </button>
-        </div>
-        <div className="modal-body">
-          <section className="create-tenant-section">
-            <h3>Ticket details</h3>
-            <div className="create-tenant-form-grid support-ticket-form-grid">
-              <label>
-                <span>Ticket Number</span>
-                <input value={draftTicket.number} readOnly />
-              </label>
-              <label>
-                <span>Tenant</span>
-                <select value={draftTicket.tenant} disabled={isExistingTicket} onChange={(event) => updateDraftTicket('tenant', event.target.value)}>
-                  <option>System Monitoring</option>
-                  {tenants.map((tenantRecord) => (
-                    <option key={tenantRecord.businessName}>{tenantRecord.businessName}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Priority</span>
-                <select value={draftTicket.priority} disabled={isExistingTicket} onChange={(event) => updateDraftTicket('priority', event.target.value)}>
-                  {['Low', 'Medium', 'High', 'Critical'].map((priority) => <option key={priority}>{priority}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Category</span>
-                <select value={draftTicket.category} disabled={isExistingTicket} onChange={(event) => updateDraftTicket('category', event.target.value)}>
-                  {['Technical', 'Billing', 'Subscription', 'Feature Request', 'Bug Report', 'AI', 'Email', 'SMS', 'Training', 'Queue Processing'].map((category) => <option key={category}>{category}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Status</span>
-                <select value={draftTicket.status} onChange={(event) => updateDraftTicket('status', event.target.value)}>
-                  {['New', 'Open', 'Waiting for Tenant', 'Waiting for AlliDesk', 'In Progress', 'Resolved', 'Closed'].map((status) => <option key={status}>{status}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Assigned To</span>
-                <input value={draftTicket.assigned} readOnly={isExistingTicket} onChange={(event) => updateDraftTicket('assigned', event.target.value)} />
-              </label>
-              <label className="wide-field">
-                <span>Subject *</span>
-                <input value={draftTicket.subject} readOnly={isExistingTicket} onChange={(event) => updateDraftTicket('subject', event.target.value)} />
-              </label>
-              <label className="wide-field">
-                <span>Support Detail *</span>
-                <textarea value={draftTicket.summary} readOnly={isExistingTicket} onChange={(event) => updateDraftTicket('summary', event.target.value)} />
-              </label>
-            </div>
-            {validationError && <p className="form-error">{validationError}</p>}
-          </section>
-        </div>
-        <div className="modal-footer">
-          <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
-          <button type="button" onClick={saveTicket}>{isExistingTicket ? 'Update Status' : 'Save Ticket'}</button>
-        </div>
       </section>
     </div>
   )
