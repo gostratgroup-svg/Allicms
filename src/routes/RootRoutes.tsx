@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import AppModeGuard from '../auth/AppModeGuard'
 import { AuthProvider } from '../auth/AuthContext'
 import { PatientLinkPortal } from '../pages/PatientLinkPortal'
@@ -17,6 +17,8 @@ export function RootRoutes() {
   return (
     <Routes>
       <Route path="/p/:publicIdentifier/*" element={<PatientLinkPortal />} />
+      <Route path="/platform" element={<Navigate to="/super-admin" replace />} />
+      <Route path="/platform/*" element={<Navigate to="/super-admin" replace />} />
       <Route
         path="*"
         element={(

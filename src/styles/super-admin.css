@@ -828,7 +828,19 @@
   box-shadow: var(--shadow-hover);
 }
 
-.super-admin-tenant-card-top,
+.super-admin-tenant-card-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.super-admin-tenant-card-top > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .super-admin-tenant-card dl,
 .super-admin-detail-list,
 .super-admin-setup-flags,

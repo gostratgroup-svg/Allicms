@@ -137,8 +137,8 @@ const emptyInlinePatientForm: InlinePatientFormState = {
   guardian_phone: '',
 }
 
-function formatLabel(value: string) {
-  return value.replaceAll('_', ' ')
+function formatLabel(value: string | null | undefined) {
+  return (value ?? '').replaceAll('_', ' ')
 }
 
 function formatPatientName(patient: PatientRow | null | undefined) {
@@ -730,7 +730,9 @@ export function BookingsPage() {
   const [responsibleParties, setResponsibleParties] = useState<ResponsiblePartyRow[]>([])
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null)
   const [selectedDate, setSelectedDate] = useState(() => formatDateInTimeZone(new Date(), activeTenant?.time_zone))
-  const [calendarMode, setCalendarMode] = useState<CalendarMode>('week')
+  const [calendarMode, setCalendarMode] = useState<CalendarMode>(() => (
+    typeof window !== 'undefined' && window.innerWidth <= 760 ? 'day' : 'week'
+  ))
   const [therapistFilter, setTherapistFilter] = useState('all')
   const [locationFilter, setLocationFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')

@@ -1,0 +1,201 @@
+/* Loaded last so mobile and tablet overrides win over later area files. */
+
+.super-admin-tenant-card-top {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.super-admin-tenant-card-top > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.super-admin-tenant-card-top strong,
+.super-admin-tenant-card-top span {
+  display: block;
+}
+
+@media (max-width: 1080px) {
+  html,
+  body,
+  #root,
+  .app-shell {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  main {
+    overflow-x: visible;
+  }
+
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main {
+    min-width: 0;
+    padding-bottom: calc(var(--bottom-nav-height) + 28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .patients-engine-layout,
+  .practice-locations-layout,
+  .patients-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patients-engine-layout,
+  .practice-locations-layout,
+  .finance-grid,
+  .finance-workspace,
+  .patients-engine-page,
+  .booking-engine-page,
+  .overview-dashboard,
+  .super-admin-console,
+  .settings-framework {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sidebar {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sidebar .main-nav.platform-nav a,
+  .sidebar .main-nav.platform-nav button {
+    flex: 0 0 auto;
+    min-width: 92px;
+  }
+
+  .super-admin-console-toolbar,
+  .patients-filter-row,
+  .finance-toolbar-row,
+  .page-toolbar {
+    width: 100%;
+  }
+
+  .super-admin-console-toolbar .ui-search-bar,
+  .patients-filter-row .ui-search-bar,
+  .patients-filter-row label,
+  .super-admin-filter {
+    min-width: 0;
+  }
+
+  .super-admin-console-toolbar .ui-search-bar input,
+  .patients-filter-row .ui-search-bar input,
+  .patients-filter-row select,
+  .super-admin-filter select {
+    width: 100%;
+  }
+}
+
+@media (max-width: 820px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .topbar > div:first-child {
+    min-width: 0;
+  }
+
+  .topbar h1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar-actions {
+    width: auto;
+    justify-content: flex-end;
+    overflow: visible;
+  }
+
+  .user-account-summary {
+    display: none;
+  }
+
+  .overview-welcome-card,
+  .overview-panel-heading,
+  .patients-file-header,
+  .finance-invoice-browser-header,
+  .super-admin-console-hero {
+    min-width: 0;
+  }
+
+  .patients-workspace-tabs,
+  .finance-tabs,
+  .patients-file-header {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .patients-workspace-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar .main-nav {
+    gap: 2px;
+  }
+
+  .sidebar .main-nav {
+    overflow-x: auto;
+    scroll-padding-inline: 8px;
+  }
+
+  .sidebar .main-nav a,
+  .sidebar .main-nav button,
+  .sidebar .main-nav .practice-nav-section,
+  .sidebar .main-nav .practice-nav-toggle {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+  }
+
+  .sidebar .main-nav a,
+  .sidebar .main-nav button,
+  .sidebar .main-nav .practice-nav-toggle {
+    padding: 6px 1px;
+    font-size: 12px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .sidebar .main-nav .nav-copy strong,
+  .sidebar .main-nav a,
+  .sidebar .main-nav button {
+    white-space: nowrap;
+  }
+
+  .sidebar .main-nav.platform-nav a,
+  .sidebar .main-nav.platform-nav button {
+    flex: 0 0 auto;
+    min-width: 96px;
+  }
+
+  .sidebar .main-nav.platform-nav .nav-copy strong {
+    white-space: nowrap;
+  }
+
+  .overview-kpi-grid,
+  .overview-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finance-invoice-filters,
+  .finance-filters.finance-invoice-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .super-admin-console-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

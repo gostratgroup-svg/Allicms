@@ -187,6 +187,7 @@ export const appRoutes: AppRoute[] = [
 ]
 
 const legacyRouteRedirects: Record<string, string> = {
+  '/platform': '/super-admin',
   '/dashboard': '/overview',
   '/appointments': '/bookings',
   '/calendar': '/bookings',

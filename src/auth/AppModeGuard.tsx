@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import App from '../App'
 import Login from '../pages/Login'
 import { useAuth } from './AuthContext'
@@ -14,6 +14,7 @@ export default function AppModeGuard() {
     identityError,
     passwordRecovery,
   } = useAuth()
+  const location = useLocation()
 
   if (passwordRecovery) {
     return <Navigate to="/reset-password" replace />
@@ -38,6 +39,10 @@ export default function AppModeGuard() {
   }
 
   if (profile.is_super_admin || activeRole === 'super_admin') {
+    const onSuperAdminConsole = location.pathname === '/super-admin' || location.pathname.startsWith('/super-admin/')
+    if (!onSuperAdminConsole) {
+      return <Navigate to="/super-admin" replace />
+    }
     return <App />
   }
 
