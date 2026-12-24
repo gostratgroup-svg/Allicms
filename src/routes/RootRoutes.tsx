@@ -2,6 +2,16 @@ import { Route, Routes } from 'react-router-dom'
 import AppModeGuard from '../auth/AppModeGuard'
 import { AuthProvider } from '../auth/AuthContext'
 import { PatientLinkPortal } from '../pages/PatientLinkPortal'
+import ResetPassword from '../pages/ResetPassword'
+
+function AuthenticatedAppRoutes() {
+  return (
+    <Routes>
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="*" element={<AppModeGuard />} />
+    </Routes>
+  )
+}
 
 export function RootRoutes() {
   return (
@@ -11,7 +21,7 @@ export function RootRoutes() {
         path="*"
         element={(
           <AuthProvider>
-            <AppModeGuard />
+            <AuthenticatedAppRoutes />
           </AuthProvider>
         )}
       />

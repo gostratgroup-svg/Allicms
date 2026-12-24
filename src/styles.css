@@ -1904,6 +1904,28 @@ body {
   font-weight: 700;
 }
 
+.login-success {
+  padding: 10px 12px;
+  border: 1px solid rgba(19, 97, 58, 0.22);
+  border-radius: 8px;
+  color: var(--color-success-text);
+  background: var(--color-success-bg);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.login-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.login-panel > .login-success {
+  margin-bottom: 14px;
+}
+
 .login-forgot-link {
   margin-top: 18px;
   padding: 0;
@@ -3130,6 +3152,79 @@ button:disabled {
   gap: var(--space-5);
   align-content: space-between;
   padding: var(--space-5);
+}
+
+.settings-password-card {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.settings-password-header {
+  display: flex;
+  gap: var(--space-5);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.settings-password-header span {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.settings-password-header h3 {
+  margin: 4px 0 5px;
+  color: var(--ink);
+  font-size: var(--font-size-card-title);
+  line-height: 1.12;
+}
+
+.settings-password-header p,
+.settings-password-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.settings-password-form {
+  display: grid;
+  gap: 14px;
+  max-width: 420px;
+}
+
+.settings-password-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.settings-password-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgba(153, 153, 237, 0.45);
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+  outline: none;
+}
+
+.settings-password-form input:focus {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 4px rgba(252, 132, 76, 0.16);
+}
+
+.settings-password-form .ui-button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 16px;
 }
 
 .practice-profile-page {
@@ -14076,7 +14171,8 @@ input[type="checkbox"] {
   .section-hub-intro,
   .practice-profile-summary,
   .practice-profile-form-header,
-  .settings-framework-intro {
+  .settings-framework-intro,
+  .settings-password-header {
     flex-direction: column;
   }
 
