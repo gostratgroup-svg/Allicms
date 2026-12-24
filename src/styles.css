@@ -14562,3 +14562,263 @@ input[type="checkbox"] {
     flex-direction: column-reverse;
   }
 }
+
+.overview-dashboard {
+  display: grid;
+  gap: 10px;
+}
+
+.overview-welcome-card,
+.overview-panel-heading,
+.overview-welcome-actions,
+.overview-panel-actions,
+.overview-list-meta,
+.overview-account-summary {
+  display: flex;
+  gap: 10px;
+}
+
+.overview-welcome-card {
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px;
+}
+
+.overview-welcome-card span,
+.overview-panel-heading span,
+.overview-kpi-card span,
+.overview-account-summary span {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.overview-welcome-card h3,
+.overview-panel-heading h3 {
+  margin: 4px 0 5px;
+  color: #23176F;
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+
+.overview-welcome-card p,
+.overview-muted-copy {
+  max-width: 760px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.overview-welcome-actions,
+.overview-panel-actions,
+.overview-list-meta {
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.overview-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.overview-kpi-grid.is-compact {
+  grid-template-columns: minmax(0, 280px);
+}
+
+.overview-kpi-card {
+  display: grid;
+  gap: 5px;
+  min-height: 104px;
+  padding: 14px;
+}
+
+.overview-kpi-card strong,
+.overview-account-summary strong {
+  color: #23176F;
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+
+.overview-kpi-card small {
+  color: var(--muted);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.overview-kpi-card.is-alert,
+.overview-account-summary .is-alert strong,
+.overview-list-item.is-overdue {
+  border-color: rgba(255, 130, 71, 0.45);
+}
+
+.overview-kpi-card.is-alert strong,
+.overview-account-summary .is-alert strong {
+  color: #c4511d;
+}
+
+.overview-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.9fr);
+  gap: 10px;
+}
+
+.overview-bookings-panel {
+  grid-row: span 2;
+}
+
+.overview-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 14px;
+}
+
+.overview-panel-heading {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.overview-scope-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.overview-scope-toggle button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.overview-scope-toggle button.active {
+  background: #23176F;
+  color: #fff;
+}
+
+.overview-list {
+  display: grid;
+  gap: 8px;
+}
+
+.overview-list-item {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.overview-list-item.is-own {
+  border-color: rgba(35, 23, 111, 0.28);
+  background: rgba(224, 225, 246, 0.45);
+}
+
+.overview-list-item time {
+  color: #23176F;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.overview-list-item div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.overview-list-item strong {
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+
+.overview-list-item span {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.overview-inline-link {
+  color: #23176F;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.overview-inline-link:hover {
+  color: #FF8247;
+}
+
+.overview-action-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.overview-action-grid .ui-button {
+  justify-content: center;
+  min-height: 40px;
+  text-decoration: none;
+}
+
+.overview-action-grid .ui-button-primary {
+  background: #23176F;
+}
+
+.overview-account-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.overview-account-summary > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.overview-panel .ui-state-panel {
+  margin: 0;
+}
+
+@media (max-width: 1080px) {
+  .overview-kpi-grid,
+  .overview-main-grid,
+  .overview-account-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .overview-bookings-panel {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .overview-welcome-card,
+  .overview-panel-heading,
+  .overview-list-item {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .overview-list-item {
+    display: grid;
+  }
+}

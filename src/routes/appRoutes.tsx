@@ -33,7 +33,7 @@ export const appRoutes: AppRoute[] = [
     label: 'Overview',
     title: 'Overview',
     accessArea: 'overview',
-    description: 'Future permission-driven command centre for daily bookings, billing tasks, patient actions and follow-ups.',
+    description: 'Daily command centre for today’s bookings, billing tasks, unpaid accounts and quick actions.',
     placeholderPattern: 'overview',
   },
   {
@@ -281,7 +281,8 @@ function RoutedPageFrame({ route, children }: { route: AppRoute; children: React
 
   return (
     <div className="routed-page-shell">
-      {route.placeholderPattern !== 'bookings' &&
+      {route.placeholderPattern !== 'overview' &&
+        route.placeholderPattern !== 'bookings' &&
         route.placeholderPattern !== 'patients' &&
         route.placeholderPattern !== 'finance' &&
         route.placeholderPattern !== 'practice' &&
