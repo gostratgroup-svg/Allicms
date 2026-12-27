@@ -1221,10 +1221,17 @@ alter table public.invoice_workflow_events
     'invoice_confirmed',
     'draft_invoice_cancelled',
     'invoice_reconciliation_required',
-    'invoice_voided',
     'patient_link_update_ready',
     'communication_ready',
-    'pdf_generation_ready'
+    'pdf_generation_ready',
+    'invoice_issued',
+    'invoice_awaiting_payment',
+    'invoice_partially_paid',
+    'invoice_paid',
+    'invoice_overdue',
+    'payment_allocated',
+    'receipt_ready',
+    'invoice_voided'
   ));
 
 create or replace function public.void_invoice(p_invoice_id uuid, p_reason text default null)
