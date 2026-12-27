@@ -139,6 +139,7 @@ type PaymentForm = {
 
 const editableStatuses = ['draft', 'review_required', 'ready_to_confirm']
 const confirmableStatuses = ['draft', 'ready_to_confirm']
+const voidableStatuses = ['draft', 'review_required', 'ready_to_confirm', 'confirmed', 'issued', 'awaiting_payment', 'overdue']
 const immutableStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'cancelled', 'voided', 'written_off']
 const officialInvoiceStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'written_off']
 const paymentStatusOptions = ['all', 'recorded', 'unallocated', 'partially_allocated', 'allocated', 'reversed']
@@ -336,6 +337,7 @@ function getEventLabel(eventType: string) {
     draft_invoice_updated: 'Draft Updated',
     draft_invoice_review_required: 'Review Required',
     invoice_ready_to_confirm: 'Ready to Confirm',
+    invoice_voided: 'Invoice Voided',
     invoice_number_allocated: 'Invoice Number Allocated',
     invoice_confirmed: 'Invoice Confirmed',
     invoice_reconciliation_required: 'Reconciliation Required',
@@ -362,14 +364,22 @@ function getEventLabel(eventType: string) {
 }
 
 function getFriendlyFinanceError(error: unknown, fallback: string) {
-  const message = error instanceof Error ? error.message : fallback
+  const message = error instanceof Error
+    ? error.message
+    : (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+      ? error.message
+      : fallback)
   if (message.includes('Not allowed')) return 'Your current role is not allowed to perform this finance action.'
   if (message.includes('Session not found')) return 'This session could not be found or is no longer accessible.'
   if (message.includes('Session has no draft invoice request')) return 'This session is not ready for draft invoice creation yet.'
   if (message.includes('At least one billable')) return 'At least one billable delivered procedure is required before a draft invoice can be created.'
   if (message.includes('Responsible party')) return 'The invoice needs responsible-party billing details before it can be completed.'
   if (message.includes('Billing settings')) return 'Practice billing settings need review before this invoice can be completed.'
-  if (message.includes('Banking details')) return 'Practice banking details need review before this invoice can be completed.'
+  if (message.includes('Banking details') || message.includes('Missing default bank account')) return 'Add an active default bank account before this invoice can be completed.'
+  if (message.includes('Invoice still requires review')) return message.replace(/^.*Invoice still requires review:\s*/i, 'This invoice still needs review: ')
+  if (message.includes('Reverse payments before voiding')) return 'Reverse all payments on this invoice before voiding it.'
+  if (message.includes('cannot be voided')) return 'This invoice cannot be voided in its current status.'
+  if (message.includes('Only review-required invoices')) return 'Only invoices waiting for review can be marked ready to confirm.'
   if (message.includes('requires at least one line')) return 'The invoice needs at least one line item before confirmation.'
   if (message.includes('requires a due date')) return 'Add a due date before confirming this invoice.'
   if (message.includes('requires reconciliation')) return 'This invoice needs reconciliation before it can be confirmed.'
@@ -834,6 +844,8 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null)
   const [reversalReason, setReversalReason] = useState('')
   const [confirmReviewOpen, setConfirmReviewOpen] = useState(false)
+  const [voidDialogOpen, setVoidDialogOpen] = useState(false)
+  const [voidReason, setVoidReason] = useState('')
   const [documentActionId, setDocumentActionId] = useState('')
 
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
@@ -1116,6 +1128,13 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   const selectedLocation = selectedInvoice?.practice_location_id ? locationById.get(selectedInvoice.practice_location_id) ?? null : null
   const selectedIsEditable = isDraftEditable(selectedInvoice, canManageFinance)
   const selectedInvoiceAllocations = selectedInvoice ? allocationsByInvoiceId.get(selectedInvoice.id) ?? [] : []
+  const selectedInvoiceCanVoid = Boolean(
+    selectedInvoice
+    && canManageFinance
+    && voidableStatuses.includes(selectedInvoice.invoice_status)
+    && Number(selectedInvoice.amount_paid ?? 0) <= 0
+    && selectedInvoiceAllocations.length === 0,
+  )
   const selectedInvoicePaymentRows = useMemo(() => selectedInvoiceAllocations
     .flatMap((allocation) => {
       if (allocation.deleted_at || allocation.allocation_status === 'reversed') return []
@@ -2081,17 +2100,81 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
         throw new Error('This invoice changed while you were removing a line. The latest invoice has been loaded; please review before saving again.')
       }
       if (immutableStatuses.includes(freshInvoice.invoice_status)) throw new Error('Confirmed, cancelled or voided invoices cannot be edited.')
-      const result = await supabase.from('invoice_lines').update({
-        deleted_at: new Date().toISOString(),
-        differs_from_source: true,
-        change_reason: draft.change_reason.trim() || 'Draft invoice line removed',
-        updated_by_profile_id: profile?.id ?? null,
-      } satisfies InvoiceLineUpdate).eq('id', draft.id).eq('tenant_id', activeTenant.id)
+      const result = await supabase.rpc('soft_delete_invoice_line', {
+        p_invoice_line_id: draft.id,
+        p_change_reason: draft.change_reason.trim() || 'Draft invoice line removed',
+      })
       if (result.error) throw result.error
       await refreshSelectedInvoice(selectedInvoiceDetail.invoice.id)
       setSuccessMessage('Invoice line removed from the draft and totals refreshed.')
     } catch (error) {
       setActionError(getFriendlyFinanceError(error, 'Invoice line could not be removed.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const markInvoiceReadyToConfirm = async () => {
+    if (!supabase || !selectedInvoice || !canManageFinance || saving) return
+    setSaving(true)
+    setActionError('')
+    setSuccessMessage('')
+    try {
+      const freshInvoice = await loadFreshInvoice(selectedInvoice.id)
+      if (freshInvoice.updated_at !== selectedInvoice.updated_at || freshInvoice.invoice_status !== selectedInvoice.invoice_status) {
+        await refreshSelectedInvoice(selectedInvoice.id)
+        throw new Error('This invoice changed before review. The latest invoice has been loaded; please review again.')
+      }
+      if (freshInvoice.invoice_status !== 'review_required') {
+        throw new Error('Only review-required invoices can be marked ready to confirm.')
+      }
+      const result = await supabase.rpc('resolve_invoice_review', { p_invoice_id: selectedInvoice.id })
+      if (result.error) throw result.error
+      const row = result.data?.[0]
+      if (!row?.invoice_id || row.invoice_status !== 'ready_to_confirm') {
+        await refreshSelectedInvoice(selectedInvoice.id)
+        throw new Error(row?.review_required_reason || 'The invoice is still waiting for billing or banking details.')
+      }
+      await refreshSelectedInvoice(row.invoice_id)
+      setSuccessMessage('Invoice marked ready to confirm.')
+    } catch (error) {
+      setActionError(getFriendlyFinanceError(error, 'Invoice review could not be completed.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const voidSelectedInvoice = async () => {
+    if (!supabase || !selectedInvoice || !canManageFinance || saving) return
+    setSaving(true)
+    setActionError('')
+    setSuccessMessage('')
+    try {
+      const freshInvoice = await loadFreshInvoice(selectedInvoice.id)
+      if (freshInvoice.updated_at !== selectedInvoice.updated_at || freshInvoice.invoice_status !== selectedInvoice.invoice_status) {
+        await refreshSelectedInvoice(selectedInvoice.id)
+        throw new Error('This invoice changed before voiding. The latest invoice has been loaded; please review and try again.')
+      }
+      if (!voidableStatuses.includes(freshInvoice.invoice_status)) throw new Error('This invoice cannot be voided in its current status.')
+      if (Number(freshInvoice.amount_paid ?? 0) > 0 || selectedInvoicePaymentRows.length > 0) {
+        throw new Error('Reverse payments before voiding this invoice.')
+      }
+      const result = await supabase.rpc('void_invoice', {
+        p_invoice_id: selectedInvoice.id,
+        p_reason: voidReason.trim() || undefined,
+      })
+      if (result.error) throw result.error
+      const row = result.data?.[0]
+      if (!row?.invoice_id || row.invoice_status !== 'voided') {
+        await refreshSelectedInvoice(selectedInvoice.id)
+        throw new Error('The invoice was not returned as voided. Please refresh and review its current status.')
+      }
+      await refreshFinanceState(row.invoice_id)
+      setVoidDialogOpen(false)
+      setVoidReason('')
+      setSuccessMessage(row.voided_invoice ? 'Invoice voided.' : 'Invoice was already voided.')
+    } catch (error) {
+      setActionError(getFriendlyFinanceError(error, 'Invoice could not be voided.'))
     } finally {
       setSaving(false)
     }
@@ -2587,7 +2670,18 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 <Button variant="secondary" onClick={generateInvoicePdf} disabled={saving || Boolean(documentActionId) || !canManageFinance || !['issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue'].includes(selectedInvoice.invoice_status)}>
                   {documentActionId === `invoice:${selectedInvoice.id}` ? 'Generating...' : 'Generate PDF'}
                 </Button>
+                {canManageFinance && voidableStatuses.includes(selectedInvoice.invoice_status) && (
+                  <Button variant="secondary" onClick={() => setVoidDialogOpen(true)} disabled={saving || !selectedInvoiceCanVoid}>
+                    Void Invoice
+                  </Button>
+                )}
               </div>
+              {canManageFinance && voidableStatuses.includes(selectedInvoice.invoice_status) && !selectedInvoiceCanVoid && (
+                <div className="finance-warning-box">
+                  <strong>Voiding blocked</strong>
+                  <span>Reverse all payments on this invoice before voiding it.</span>
+                </div>
+              )}
               {selectedInvoicePaymentRows.length > 0 && (
                 <div className="invoice-payment-summary" aria-label="Invoice payments">
                   {selectedInvoicePaymentRows.map(({ allocation, payment, proof }) => (
@@ -2655,6 +2749,12 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                     <span>{selectedInvoice.reconciliation_reason ?? 'The source session changed after invoice creation. Review before confirmation.'}</span>
                   </div>
                 )}
+                {selectedInvoice.invoice_status === 'review_required' && (
+                  <div className="finance-warning-box">
+                    <strong>Review required</strong>
+                    <span>{selectedInvoice.review_required_reason ?? 'Billing or banking details still need review before this invoice can be confirmed.'}</span>
+                  </div>
+                )}
                 <div className="finance-trace-note">
                   <strong>Traceability boundary</strong>
                   <span>Session procedures remain the delivered-care source. Invoice line edits change this invoice snapshot only and never rewrite the source session.</span>
@@ -2691,10 +2791,22 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 {selectedIsEditable && (
                   <div className="finance-actions-row">
                     <Button variant="secondary" onClick={saveInvoiceDraft} disabled={saving}>Save draft details</Button>
+                    {selectedInvoice.invoice_status === 'review_required' && (
+                      <Button variant="secondary" onClick={() => void markInvoiceReadyToConfirm()} disabled={saving}>Mark Ready to Confirm</Button>
+                    )}
                     <Button onClick={() => setConfirmReviewOpen(true)} disabled={saving || !confirmableStatuses.includes(selectedInvoice.invoice_status)}>Review and confirm</Button>
+                    {canManageFinance && (
+                      <Button variant="secondary" onClick={() => setVoidDialogOpen(true)} disabled={saving || !selectedInvoiceCanVoid}>Void Invoice</Button>
+                    )}
                   </div>
                 )}
-                {selectedIsEditable && confirmationBlocker && (
+                {selectedInvoice.invoice_status === 'review_required' && (
+                  <div className="finance-warning-box">
+                    <strong>Review required</strong>
+                    <span>{selectedInvoice.review_required_reason ?? 'Billing or banking details still need review before this invoice can be confirmed.'}</span>
+                  </div>
+                )}
+                {selectedIsEditable && confirmationBlocker && selectedInvoice.invoice_status !== 'review_required' && (
                   <div className="finance-warning-box">
                     <strong>Before confirmation</strong>
                     <span>{confirmationBlocker}</span>
@@ -2819,6 +2931,31 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                   </div>
                 </Card>
               </div>
+
+              {voidDialogOpen && selectedInvoice && (
+                <div className="modal-backdrop" role="presentation" onClick={() => setVoidDialogOpen(false)}>
+                  <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-void-title" onClick={(event) => event.stopPropagation()}>
+                    <ModalCloseButton label="Close invoice void confirmation" onClick={() => setVoidDialogOpen(false)} />
+                    <p>Void invoice</p>
+                    <h2 id="invoice-void-title">{getInvoiceDisplay(selectedInvoice)}</h2>
+                    <p className="quiet">Voiding cancels this invoice. Reverse any payments first. This cannot be undone from the invoice workspace.</p>
+                    {!selectedInvoiceCanVoid && (
+                      <div className="finance-warning-box">
+                        <strong>Payments must be reversed first</strong>
+                        <span>This invoice still has an active payment or amount paid. Reverse those payments, then void the invoice.</span>
+                      </div>
+                    )}
+                    <label className="wide-field">
+                      <span>Void reason (optional)</span>
+                      <textarea value={voidReason} onChange={(event) => setVoidReason(event.target.value)} placeholder="Why is this invoice being voided?" />
+                    </label>
+                    <div className="finance-actions-row">
+                      <Button variant="secondary" onClick={() => setVoidDialogOpen(false)} disabled={saving}>Cancel</Button>
+                      <Button onClick={() => void voidSelectedInvoice()} disabled={saving || !selectedInvoiceCanVoid}>Void invoice</Button>
+                    </div>
+                  </section>
+                </div>
+              )}
 
               {confirmReviewOpen && (
                 <div className="modal-backdrop" role="presentation" onClick={() => setConfirmReviewOpen(false)}>

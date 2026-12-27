@@ -85,6 +85,11 @@ type InlinePatientFormState = {
   guardian_phone: string
 }
 
+function getFriendlyBookingError(message: string) {
+  if (message.includes('BOOKING_CONFLICT')) return 'This therapist already has another booking during that time slot.'
+  return message
+}
+
 const bookingStatuses = ['draft', 'scheduled', 'confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show', 'rescheduled']
 const blockingBookingStatuses = ['scheduled', 'confirmed', 'checked_in', 'in_progress']
 const bookingTypes = ['standard', 'assessment', 'review', 'group', 'admin', 'other']
@@ -1792,7 +1797,7 @@ export function BookingsPage() {
           .single()
 
     if (bookingResult.error) {
-      setSaveError(bookingResult.error.message)
+      setSaveError(getFriendlyBookingError(bookingResult.error.message))
       setSaving(false)
       return
     }
@@ -1813,14 +1818,12 @@ export function BookingsPage() {
       if (proceduresChanged) {
         const existingProcedureIds = existingProcedures.map((procedure) => procedure.id)
         if (existingProcedureIds.length > 0) {
-          const archiveResult = await supabase
-            .from('booking_procedures')
-            .update({ deleted_at: new Date().toISOString(), updated_by_profile_id: profile?.id ?? null })
-            .in('id', existingProcedureIds)
-            .eq('tenant_id', activeTenant.id)
+          const archiveResult = await supabase.rpc('soft_delete_booking_procedures', {
+            p_booking_procedure_ids: existingProcedureIds,
+          })
 
           if (archiveResult.error) {
-            setSaveError(archiveResult.error.message)
+            setSaveError(getFriendlyBookingError(archiveResult.error.message))
             setSaving(false)
             return
           }
@@ -1857,7 +1860,7 @@ export function BookingsPage() {
         if (procedurePayloads.length > 0) {
           const proceduresResult = await supabase.from('booking_procedures').insert(procedurePayloads).select()
           if (proceduresResult.error) {
-            setSaveError(proceduresResult.error.message)
+            setSaveError(getFriendlyBookingError(proceduresResult.error.message))
             setSaving(false)
             return
           }
@@ -1867,16 +1870,12 @@ export function BookingsPage() {
     }
 
     if (canReadInternalNotes && selectedBookingNote && !formState.internal_admin_note.trim()) {
-      const archiveNoteResult = await supabase
-        .from('booking_notes')
-        .update({ deleted_at: new Date().toISOString(), updated_by_profile_id: profile?.id ?? null })
-        .eq('id', selectedBookingNote.id)
-        .eq('tenant_id', activeTenant.id)
-        .select()
-        .single()
+      const archiveNoteResult = await supabase.rpc('soft_delete_booking_note', {
+        p_booking_note_id: selectedBookingNote.id,
+      })
 
       if (archiveNoteResult.error) {
-        setSaveError(archiveNoteResult.error.message)
+        setSaveError(getFriendlyBookingError(archiveNoteResult.error.message))
         setSaving(false)
         return
       }
@@ -1911,7 +1910,7 @@ export function BookingsPage() {
             .single()
 
       if (noteResult.error) {
-        setSaveError(noteResult.error.message)
+        setSaveError(getFriendlyBookingError(noteResult.error.message))
         setSaving(false)
         return
       }
@@ -2034,7 +2033,7 @@ export function BookingsPage() {
       .single()
 
     if (result.error) {
-      setSaveError(result.error.message)
+      setSaveError(getFriendlyBookingError(result.error.message))
       setSaving(false)
       return
     }
