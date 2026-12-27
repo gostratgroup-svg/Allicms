@@ -14850,6 +14850,15 @@ export type Database = {
           reset_credentials: boolean
         }[]
       }
+      resolve_invoice_review: {
+        Args: { p_invoice_id: string }
+        Returns: {
+          invoice_id: string
+          invoice_status: string
+          resolved_review: boolean
+          review_required_reason: string | null
+        }[]
+      }
       retire_assessment_definition_version: {
         Args: {
           retirement_reason_input?: string
@@ -14982,6 +14991,26 @@ export type Database = {
           signature_statement_input?: string
           target_clinical_assessment_id: string
         }
+        Returns: string
+      }
+      soft_delete_booking_note: {
+        Args: { p_booking_note_id: string }
+        Returns: string
+      }
+      soft_delete_booking_procedure: {
+        Args: { p_booking_procedure_id: string }
+        Returns: string
+      }
+      soft_delete_booking_procedures: {
+        Args: { p_booking_procedure_ids: string[] }
+        Returns: number
+      }
+      soft_delete_invoice_line: {
+        Args: { p_change_reason?: string; p_invoice_line_id: string }
+        Returns: string
+      }
+      soft_delete_session_procedure: {
+        Args: { p_session_procedure_id: string }
         Returns: string
       }
       sign_clinical_note_version: {
@@ -15259,6 +15288,14 @@ export type Database = {
           challenge_status: string
           patient_link_id: string
           verified: boolean
+        }[]
+      }
+      void_invoice: {
+        Args: { p_invoice_id: string; p_reason?: string }
+        Returns: {
+          invoice_id: string
+          invoice_status: string
+          voided_invoice: boolean
         }[]
       }
     }

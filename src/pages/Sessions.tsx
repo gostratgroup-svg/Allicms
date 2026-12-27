@@ -1113,13 +1113,12 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
         setSuccessMessage('No delivered procedure changes to save.')
         return
       }
-      await Promise.all(removedProcedures.map((procedure) => (
-        supabaseClient
-          .from('session_procedures')
-          .update({ deleted_at: new Date().toISOString(), updated_by_profile_id: profile?.id ?? null })
-          .eq('id', procedure.id)
-          .eq('tenant_id', activeTenant.id)
-      )))
+      for (const procedure of removedProcedures) {
+        const archiveResult = await supabaseClient.rpc('soft_delete_session_procedure', {
+          p_session_procedure_id: procedure.id,
+        })
+        if (archiveResult.error) throw new Error(archiveResult.error.message)
+      }
 
       for (const draft of procedureDrafts) {
         const quantity = Number(draft.quantity)
