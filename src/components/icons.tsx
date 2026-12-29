@@ -85,6 +85,28 @@ export function EyeIcon({ className, size = 18 }: FinanceIconProps) {
   )
 }
 
+export function EyeOffIcon({ className, size = 18 }: FinanceIconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2.7 2.7 0 0 0 3.8 3.8" />
+      <path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.1 0 9.5 6 9.5 6a16.8 16.8 0 0 1-3.2 3.8" />
+      <path d="M6.1 6.1C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.4 0 2.7-.3 3.8-.8" />
+    </svg>
+  )
+}
+
 export function CloseIcon({ className, size = 16 }: FinanceIconProps) {
   return (
     <svg

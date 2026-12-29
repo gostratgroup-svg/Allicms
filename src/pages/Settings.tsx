@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { PasswordInput } from '../components/PasswordInput'
 import { Button, Card, StatusBadge } from '../components/ui'
 import {
   getFriendlyPasswordUpdateError,
@@ -93,8 +94,7 @@ function PasswordSecuritySection() {
       <form className="settings-password-form" onSubmit={handleSubmit}>
         <label>
           <span>Current password</span>
-          <input
-            type="password"
+          <PasswordInput
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
             autoComplete="current-password"
@@ -104,8 +104,7 @@ function PasswordSecuritySection() {
 
         <label>
           <span>New password</span>
-          <input
-            type="password"
+          <PasswordInput
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
             autoComplete="new-password"
@@ -115,8 +114,7 @@ function PasswordSecuritySection() {
 
         <label>
           <span>Confirm new password</span>
-          <input
-            type="password"
+          <PasswordInput
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}
             autoComplete="new-password"
