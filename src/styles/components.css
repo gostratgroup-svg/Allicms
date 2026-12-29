@@ -2,6 +2,46 @@
   grid-column: 1 / -1;
 }
 
+.password-input {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.password-input input[type="password"],
+.password-input input[type="text"] {
+  width: 100%;
+  padding-right: 46px;
+}
+
+.password-input-toggle {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--indigo);
+  background: transparent;
+}
+
+.password-input-toggle:hover {
+  color: var(--coral);
+  background: var(--cloud);
+}
+
+.password-input-toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.password-input-toggle svg {
+  display: block;
+}
+
 .account-patient-list {
   display: grid;
   gap: 6px;

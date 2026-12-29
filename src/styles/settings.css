@@ -128,6 +128,11 @@
   box-shadow: 0 0 0 4px rgba(252, 132, 76, 0.16);
 }
 
+.settings-password-form .password-input input[type="password"],
+.settings-password-form .password-input input[type="text"] {
+  padding-right: 46px;
+}
+
 .settings-password-form .ui-button {
   justify-self: start;
   min-height: 44px;
