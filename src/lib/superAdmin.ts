@@ -38,6 +38,18 @@ export type SuperAdminStaffMember = {
   last_sign_in_at: string | null
 }
 
+export type SuperAdminPlatformUser = {
+  membership_id: string
+  profile_id: string
+  full_name: string
+  email: string | null
+  role: string
+  role_label: string
+  practice_name: string
+  tenant_id: string | null
+  is_active: boolean
+}
+
 export type SuperAdminAuditLog = {
   id: string
   action: string
@@ -164,6 +176,97 @@ export async function listSuperAdminTenants() {
   const { data, error } = await client.rpc('super_admin_list_tenants')
   if (error) throw new Error(readErrorMessage(error, 'Practices could not be loaded.'))
   return (data ?? []) as SuperAdminTenantSummary[]
+}
+
+type PlatformMembershipRow = {
+  id: string
+  role: string
+  is_active: boolean
+  tenant_id: string
+  profile_id: string
+  profile: {
+    id: string
+    first_name: string | null
+    last_name: string | null
+    email: string | null
+  } | null
+  tenant: {
+    id: string
+    practice_name: string
+  } | null
+}
+
+type SuperAdminProfileRow = {
+  id: string
+  first_name: string | null
+  last_name: string | null
+  email: string | null
+}
+
+function profileDisplayName(profile: { first_name?: string | null; last_name?: string | null; email?: string | null } | null) {
+  const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+  return fullName || profile?.email || 'Unnamed user'
+}
+
+function roleLabel(role: string) {
+  if (role === 'super_admin') return 'Super Admin'
+  return staffRoleOptions.find((option) => option.value === role)?.label ?? role
+}
+
+export async function listSuperAdminUsers() {
+  const client = requireClient()
+  const [{ data: membershipRows, error: membershipError }, { data: superAdminRows, error: superAdminError }] = await Promise.all([
+    client
+      .from('tenant_users')
+      .select(`
+        id,
+        role,
+        is_active,
+        tenant_id,
+        profile_id,
+        profile:profiles ( id, first_name, last_name, email ),
+        tenant:tenants ( id, practice_name )
+      `)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false }),
+    client
+      .from('profiles')
+      .select('id, first_name, last_name, email')
+      .eq('is_super_admin', true)
+      .is('deleted_at', null),
+  ])
+
+  if (membershipError) throw new Error(readErrorMessage(membershipError, 'Platform users could not be loaded.'))
+  if (superAdminError) throw new Error(readErrorMessage(superAdminError, 'Super Admin users could not be loaded.'))
+
+  const memberships = ((membershipRows ?? []) as PlatformMembershipRow[]).map((row) => ({
+    membership_id: row.id,
+    profile_id: row.profile_id,
+    full_name: profileDisplayName(row.profile),
+    email: row.profile?.email ?? null,
+    role: row.role,
+    role_label: roleLabel(row.role),
+    practice_name: row.tenant?.practice_name ?? 'Practice unavailable',
+    tenant_id: row.tenant_id,
+    is_active: row.is_active,
+  }))
+
+  const memberProfileIds = new Set(memberships.map((row) => row.profile_id))
+  const platformOnlyUsers = ((superAdminRows ?? []) as SuperAdminProfileRow[])
+    .filter((profile) => !memberProfileIds.has(profile.id))
+    .map((profile) => ({
+      membership_id: `super-admin-${profile.id}`,
+      profile_id: profile.id,
+      full_name: profileDisplayName(profile),
+      email: profile.email,
+      role: 'super_admin',
+      role_label: 'Super Admin',
+      practice_name: 'AlliDesk Platform',
+      tenant_id: null,
+      is_active: true,
+    }))
+
+  return [...platformOnlyUsers, ...memberships].sort((left, right) => left.full_name.localeCompare(right.full_name))
 }
 
 export async function getSuperAdminTenantDetail(tenantId: string) {
