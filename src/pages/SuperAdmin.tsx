@@ -115,6 +115,7 @@ export function SuperAdminPage() {
           <div className="super-admin-practice-list" role="table" aria-label="Practices">
             <div className="super-admin-practice-list-head" role="row">
               <span>Practice</span>
+              <span>Plan</span>
               <span>Status</span>
               <span>Staff</span>
               <span>Patients</span>
@@ -128,6 +129,7 @@ export function SuperAdminPage() {
                     <strong>{tenant.practice_name}</strong>
                     <span>{tenant.trading_name || tenant.plan_name || tenant.tenant_code}</span>
                   </div>
+                  <span>{tenant.plan_name || 'No plan'}</span>
                   <StatusBadge tone={statusTone(tenant.tenant_status)}>{tenant.tenant_status}</StatusBadge>
                   <span>{tenant.staff_active_count} active</span>
                   <span>{tenant.active_patients_count}</span>

@@ -1895,6 +1895,22 @@ function App() {
                 <strong>Tickets</strong>
               </span>
             </NavLink>
+            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/plans">
+              <span className="nav-icon" aria-hidden="true">
+                <NavIcon icon="platform-subscriptions" />
+              </span>
+              <span className="nav-copy">
+                <strong>Plans</strong>
+              </span>
+            </NavLink>
+            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/health">
+              <span className="nav-icon" aria-hidden="true">
+                <NavIcon icon="platform-health" />
+              </span>
+              <span className="nav-copy">
+                <strong>Health</strong>
+              </span>
+            </NavLink>
           </>
         ) : (
           visibleAppRoutes.map((item) => item.path === '/practice' ? (

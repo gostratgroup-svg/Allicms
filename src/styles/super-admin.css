@@ -841,7 +841,7 @@
 
 .super-admin-practice-list-head,
 .super-admin-practice-row {
-  grid-template-columns: minmax(180px, 1.6fr) 110px 90px 90px minmax(110px, 0.8fr);
+  grid-template-columns: minmax(160px, 1.5fr) 90px 100px 80px 80px minmax(110px, 0.8fr);
 }
 
 .super-admin-user-list-head,
@@ -904,6 +904,136 @@
 
 .super-admin-empty-card h3 {
   font-size: 1.05rem;
+}
+
+.super-admin-plan-list,
+.super-admin-plan-practice-list,
+.super-admin-health-issue-list,
+.super-admin-health-metrics {
+  display: grid;
+  gap: 10px;
+}
+
+.super-admin-plan-card,
+.super-admin-plan-practice-row,
+.super-admin-health-issue {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfbfe;
+}
+
+.super-admin-plan-card {
+  grid-template-columns: minmax(160px, 1.4fr) 110px minmax(120px, 0.9fr) 90px auto auto;
+}
+
+.super-admin-plan-practice-row {
+  grid-template-columns: minmax(0, 1fr) 220px;
+}
+
+.super-admin-plan-card > div,
+.super-admin-plan-practice-row > div,
+.super-admin-health-issue > div,
+.super-admin-health-banner > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.super-admin-plan-card span,
+.super-admin-plan-practice-row span,
+.super-admin-health-issue span,
+.super-admin-health-metrics span,
+.super-admin-health-banner span,
+.super-admin-section-heading p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.super-admin-plan-practice-row a,
+.super-admin-health-issue {
+  color: inherit;
+  text-decoration: none;
+}
+
+.super-admin-plan-practice-row a {
+  color: var(--indigo);
+  font-weight: 800;
+}
+
+.super-admin-plan-practice-row label {
+  display: grid;
+  gap: 6px;
+}
+
+.super-admin-health-banner {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.super-admin-health-banner p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.super-admin-health-banner h3,
+.super-admin-section-heading h3 {
+  margin: 0;
+  color: var(--indigo);
+}
+
+.super-admin-health-banner.all-good {
+  background: var(--color-success-bg);
+}
+
+.super-admin-health-banner.needs-attention {
+  background: #fff7f3;
+}
+
+.super-admin-health-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.super-admin-health-metrics .ui-card {
+  display: grid;
+  gap: 6px;
+}
+
+.super-admin-health-metrics strong {
+  color: var(--indigo);
+  font-size: 1.4rem;
+}
+
+.super-admin-health-issue {
+  grid-template-columns: minmax(0, 1.4fr) 140px auto;
+}
+
+.super-admin-health-issue:hover {
+  border-color: rgba(153, 153, 237, 0.72);
+  background: var(--lilac);
+}
+
+.super-admin-form-wide {
+  grid-column: 1 / -1;
+}
+
+.super-admin-checkbox {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.super-admin-checkbox span {
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .super-admin-console-hero,
@@ -1093,7 +1223,11 @@
   }
 
 .super-admin-practice-row,
-  .super-admin-user-row {
+  .super-admin-user-row,
+  .super-admin-plan-card,
+  .super-admin-plan-practice-row,
+  .super-admin-health-issue,
+  .super-admin-health-metrics {
     grid-template-columns: 1fr;
     gap: 8px;
   }
