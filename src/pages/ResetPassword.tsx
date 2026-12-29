@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { PasswordInput } from '../components/PasswordInput'
 import { supabase } from '../lib/supabase'
 import {
   getFriendlyPasswordUpdateError,
@@ -139,8 +140,7 @@ export default function ResetPassword() {
 
             <label>
               <span>New password</span>
-              <input
-                type="password"
+              <PasswordInput
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="new-password"
@@ -150,8 +150,7 @@ export default function ResetPassword() {
 
             <label>
               <span>Confirm new password</span>
-              <input
-                type="password"
+              <PasswordInput
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}
                 autoComplete="new-password"

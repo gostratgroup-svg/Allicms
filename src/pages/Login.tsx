@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { PasswordInput } from '../components/PasswordInput'
 import {
   GENERIC_PASSWORD_RESET_CONFIRMATION,
   getFriendlyPasswordUpdateError,
@@ -11,7 +12,7 @@ function getFriendlyAuthError(message: string) {
   const normalisedMessage = message.toLowerCase()
 
   if (normalisedMessage.includes('invalid login credentials')) {
-    return 'The email or password does not look right. Please check the details and try again.'
+    return 'Incorrect email or password. Check your password, or use Forgot Password to reset it.'
   }
 
   if (normalisedMessage.includes('email not confirmed')) {
@@ -169,8 +170,7 @@ export default function Login() {
 
             <label>
               <span>Password</span>
-              <input
-                type="password"
+              <PasswordInput
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
