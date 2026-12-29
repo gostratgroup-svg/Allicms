@@ -332,7 +332,7 @@ export async function getSuperAdminTenantDetail(tenantId: string) {
 
 export async function createSuperAdminTenant(input: CreateTenantInput) {
   const client = looseClient()
-  const { data, error } = await client.rpc('super_admin_create_tenant', {
+  const { data, error } = await client.rpc('super_admin_create_tenant_onboarding', {
     p_practice_name: input.practice_name,
     p_trading_name: input.trading_name || undefined,
     p_primary_contact_name: input.primary_contact_name || undefined,

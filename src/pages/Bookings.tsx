@@ -969,8 +969,8 @@ export function BookingsPage() {
       setSuccessMessage('')
       const priceGate = onboardingClient()
       if (priceGate && tenantId) {
-        const gate = await priceGate.rpc('tenant_has_active_price_list_items', { target_tenant_id: tenantId })
-        if (!gate.error) setBookingsLocked(gate.data !== true)
+        const gate = await priceGate.rpc('practice_bookings_locked', { target_tenant_id: tenantId })
+        if (!gate.error) setBookingsLocked(gate.data === true)
       }
 
       const [

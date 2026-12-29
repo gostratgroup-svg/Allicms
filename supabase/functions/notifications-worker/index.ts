@@ -811,16 +811,18 @@ async function ensureInvoicePdfAttachment(supabase: SupabaseClient, tenantId: st
   }>(supabase, 'invoices', invoiceId, tenantId, 'id, invoice_number, draft_reference, invoice_date, due_date, invoice_status, payment_status, currency_code, subtotal_amount, tax_total, total_amount, amount_paid, balance_due')
   if (!invoice) throw new Error('invoice_pdf_invoice_missing')
 
-  const [issuerResult, partyResult, linesResult] = await Promise.all([
+  const [issuerResult, partyResult, linesResult, vatResult] = await Promise.all([
     supabase.from('invoice_issuer_snapshots').select('*').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).limit(1).maybeSingle(),
     supabase.from('invoice_party_snapshots').select('*').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).limit(1).maybeSingle(),
     supabase.from('invoice_lines').select('procedure_name, procedure_code, description, service_date, quantity, unit_price, line_total, currency_code, icd10_code, line_order').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).order('line_order'),
+    supabase.from('billing_settings').select('vat_registered').eq('tenant_id', tenantId).is('deleted_at', null).limit(1).maybeSingle(),
   ])
   const firstError = [issuerResult.error, partyResult.error, linesResult.error].find(Boolean)
   if (firstError) throw new Error(firstError.message)
+  const vatRegistered = !vatResult.error && Boolean((vatResult.data as { vat_registered?: boolean } | null)?.vat_registered)
 
   const definition = buildInvoicePdfDefinition({
-    invoice,
+    invoice: { ...invoice, vat_registered: vatRegistered },
     issuer: (issuerResult.data as InvoicePdfIssuer | null) ?? null,
     party: (partyResult.data as InvoicePdfParty | null) ?? null,
     lines: ((linesResult.data ?? []) as InvoicePdfLine[]),

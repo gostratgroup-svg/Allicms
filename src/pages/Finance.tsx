@@ -631,7 +631,7 @@ function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
         </div>
         <dl>
           <div><dt>Subtotal</dt><dd>{formatMoney(invoice.subtotal_amount, invoice.currency_code)}</dd></div>
-          <div><dt>VAT</dt><dd>{formatMoney(invoice.tax_total, invoice.currency_code)}</dd></div>
+          <div><dt>Tax</dt><dd>{formatMoney(invoice.tax_total, invoice.currency_code)}</dd></div>
           <div><dt>Paid</dt><dd>{formatMoney(invoice.amount_paid, invoice.currency_code)}</dd></div>
           <div><dt>Balance due</dt><dd>{formatMoney(invoice.balance_due, invoice.currency_code)}</dd></div>
         </dl>
@@ -698,7 +698,7 @@ function validateLineDraft(draft: LineDraft) {
   if (unitPrice < 0) return 'Unit price cannot be negative.'
   if (discount < 0) return 'Discount cannot be negative.'
   if (adjustment < 0) return 'Adjustment cannot be negative.'
-  if (taxRate < 0 || taxRate > 100) return 'VAT rate must be between 0 and 100.'
+  if (taxRate < 0 || taxRate > 100) return 'Tax rate must be between 0 and 100.'
   if (order <= 0) return 'Line order must be greater than zero.'
   if (discount > quantity * unitPrice + adjustment) return 'Discount cannot be larger than the line amount.'
   if (draft.id && !draft.change_reason.trim()) return 'Change reason is required when editing a draft invoice line.'
@@ -2673,7 +2673,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                         <label><span>Unit price</span><input type="number" min="0" step="0.01" value={draft.unit_price} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'unit_price', event.target.value)} /></label>
                         <label><span>Discount</span><input type="number" min="0" step="0.01" value={draft.discount_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'discount_amount', event.target.value)} /></label>
                         <label><span>Adjustment</span><input type="number" step="0.01" value={draft.adjustment_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'adjustment_amount', event.target.value)} /></label>
-                        <label><span>VAT %</span><input type="number" min="0" step="0.01" value={draft.tax_rate} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'tax_rate', event.target.value)} /></label>
+                        <label><span>Tax %</span><input type="number" min="0" step="0.01" value={draft.tax_rate} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'tax_rate', event.target.value)} /></label>
                         <label><span>Order</span><input type="number" min="1" value={draft.line_order} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'line_order', event.target.value)} /></label>
                         <label className="wide-field"><span>Description</span><textarea value={draft.description} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'description', event.target.value)} /></label>
                         <label className="wide-field"><span>Change reason</span><input value={draft.change_reason} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'change_reason', event.target.value)} /></label>
@@ -2829,7 +2829,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                   <div><span>Discount</span><strong>{formatMoney(selectedInvoice.discount_total, selectedInvoice.currency_code)}</strong></div>
                   <div><span>Adjustment</span><strong>{formatMoney(selectedInvoice.adjustment_total, selectedInvoice.currency_code)}</strong></div>
                   <div><span>Taxable</span><strong>{formatMoney(selectedInvoice.taxable_amount, selectedInvoice.currency_code)}</strong></div>
-                  <div><span>VAT</span><strong>{formatMoney(selectedInvoice.tax_total, selectedInvoice.currency_code)}</strong></div>
+                  <div><span>Tax</span><strong>{formatMoney(selectedInvoice.tax_total, selectedInvoice.currency_code)}</strong></div>
                   <div><span>Rounding</span><strong>{formatMoney(selectedInvoice.rounding_adjustment, selectedInvoice.currency_code)}</strong></div>
                   <div><span>Total</span><strong>{formatMoney(selectedInvoice.total_amount, selectedInvoice.currency_code)}</strong></div>
                   <div><span>Paid</span><strong>{formatMoney(selectedInvoice.amount_paid, selectedInvoice.currency_code)}</strong></div>

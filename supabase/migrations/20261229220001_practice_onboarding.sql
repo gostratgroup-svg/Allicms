@@ -14,6 +14,12 @@
 --
 -- Email queue writes are best-effort. If the notification tables or functions
 -- are missing, practice creation still succeeds and the invite can be resent later.
+--
+-- Backward compatible with live main:
+--   the existing 9-argument super_admin_create_tenant is not dropped or replaced.
+--   bookings and therapist auto-create apply only to practices created by
+--   super_admin_create_tenant_onboarding.
+--   VAT stays off until a practice saves the new VAT setting.
 
 alter table public.billing_settings
   add column if not exists vat_registered boolean not null default false,
@@ -124,36 +130,8 @@ create trigger practice_staff_invites_set_updated_at
 before update on public.practice_staff_invites
 for each row execute function public.set_updated_at();
 
--- Existing practices are already operating. Do not force them through the new checklist.
-insert into public.practice_onboarding (
-  tenant_id,
-  admin_email,
-  admin_name,
-  details_completed_at,
-  branding_saved_at,
-  banking_saved_at,
-  vat_saved_at,
-  prices_ready_at,
-  therapist_step_done_at,
-  staff_step_done_at,
-  setup_completed_at
-)
-select
-  t.id,
-  coalesce(nullif(btrim(t.primary_contact_email), ''), 'existing-practice@invalid.local'),
-  t.primary_contact_name,
-  now(),
-  now(),
-  now(),
-  now(),
-  now(),
-  now(),
-  now(),
-  now()
-from public.tenants t
-where t.deleted_at is null
-  and coalesce(nullif(btrim(t.primary_contact_email), ''), 'existing-practice@invalid.local') ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
-on conflict (tenant_id) do nothing;
+-- Existing practices are left untouched. A practice_onboarding row is created
+-- only when the new Super Admin onboarding path creates a practice.
 
 create or replace function public.hash_onboarding_token(raw_token text)
 returns text
@@ -176,7 +154,7 @@ begin
   if cleaned ~ '^https://[A-Za-z0-9.-]+(?::[0-9]+)?$' then
     return cleaned;
   end if;
-  return 'https://app.allidesk.co.za';
+  raise exception 'A valid https app origin is required';
 end;
 $$;
 
@@ -380,7 +358,7 @@ as $$
 declare
   tenant_row public.tenants%rowtype;
   raw_token text;
-  resolved_origin text := public.normalise_app_origin(origin_input);
+  resolved_origin text;
 begin
   select * into tenant_row
   from public.tenants
@@ -394,6 +372,8 @@ begin
   if tenant_row.primary_contact_email is null or btrim(tenant_row.primary_contact_email) = '' then
     raise exception 'Contact email is required so the practice admin can finish setup';
   end if;
+
+  resolved_origin := public.normalise_app_origin(origin_input);
 
   insert into public.practice_onboarding (
     tenant_id, admin_email, admin_name, admin_phone, app_origin, invited_at
@@ -435,10 +415,9 @@ begin
 end;
 $$;
 
--- Recreate practice creation so the primary contact is invited as the main admin.
-drop function if exists public.super_admin_create_tenant(text, text, text, text, text, text, text, text, text);
-
-create or replace function public.super_admin_create_tenant(
+-- Live main keeps calling the existing 9-argument super_admin_create_tenant.
+-- This separate function is only used by the onboarding frontend.
+create or replace function public.super_admin_create_tenant_onboarding(
   p_practice_name text,
   p_trading_name text default null,
   p_primary_contact_name text default null,
@@ -1094,6 +1073,14 @@ begin
     return new;
   end if;
 
+  -- Existing practices keep the current therapist invite behaviour.
+  if not exists (
+    select 1 from public.practice_onboarding
+    where tenant_id = new.tenant_id
+  ) then
+    return new;
+  end if;
+
   if exists (
     select 1 from public.therapist_profiles
     where tenant_id = new.tenant_id
@@ -1123,6 +1110,22 @@ after insert or update of role, is_active, deleted_at
 on public.tenant_users
 for each row execute function public.ensure_therapist_profile_for_membership();
 
+create or replace function public.practice_bookings_locked(target_tenant_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.practice_onboarding
+    where tenant_id = target_tenant_id
+      and setup_completed_at is null
+  )
+  and not public.tenant_has_active_price_list_items(target_tenant_id);
+$$;
+
 create or replace function public.guard_booking_requires_price_list()
 returns trigger
 language plpgsql
@@ -1131,6 +1134,16 @@ set search_path = public, pg_temp
 as $$
 begin
   if new.deleted_at is not null then
+    return new;
+  end if;
+
+  -- Only practices created through the new onboarding path are locked.
+  if not exists (
+    select 1
+    from public.practice_onboarding
+    where tenant_id = new.tenant_id
+      and setup_completed_at is null
+  ) then
     return new;
   end if;
 
@@ -1167,10 +1180,9 @@ begin
     and deleted_at is null
   limit 1;
 
+  -- Practices that have not saved the new VAT setting keep the current zero tax rate.
   if settings_row.id is not null and settings_row.vat_registered and settings_row.vat_configured_at is not null then
     new.tax_rate := settings_row.vat_percentage;
-  else
-    new.tax_rate := 0;
   end if;
 
   return new;
@@ -1449,7 +1461,9 @@ revoke all on function public.rotate_practice_onboarding_reminder_token(uuid) fr
 revoke all on function public.complete_practice_staff_invite(text, uuid) from public, anon, authenticated;
 revoke all on function public.seed_practice_onboarding_email_templates(uuid) from public, anon, authenticated;
 
-grant execute on function public.super_admin_create_tenant(text, text, text, text, text, text, text, text, text, text) to authenticated, service_role;
+grant execute on function public.super_admin_create_tenant_onboarding(text, text, text, text, text, text, text, text, text, text) to authenticated, service_role;
+grant execute on function public.claim_notification_outbox_events(text, integer) to service_role;
+grant execute on function public.claim_notification_scheduled_jobs(text, integer) to service_role;
 grant execute on function public.super_admin_resend_practice_invite(uuid, text) to authenticated, service_role;
 grant execute on function public.super_admin_list_practice_onboarding() to authenticated, service_role;
 grant execute on function public.get_practice_onboarding_invite(text) to anon, authenticated, service_role;
@@ -1459,12 +1473,15 @@ grant execute on function public.mark_practice_setup_step(text) to authenticated
 grant execute on function public.save_practice_vat_setting(boolean, numeric) to authenticated, service_role;
 grant execute on function public.create_practice_staff_invite(text, text, text) to authenticated, service_role;
 grant execute on function public.tenant_has_active_price_list_items(uuid) to authenticated, service_role;
+grant execute on function public.practice_bookings_locked(uuid) to authenticated, service_role;
 grant execute on function public.complete_practice_onboarding_details(text, uuid, jsonb) to service_role;
 grant execute on function public.rotate_practice_onboarding_reminder_token(uuid) to service_role;
 grant execute on function public.complete_practice_staff_invite(text, uuid) to service_role;
 grant execute on function public.practice_onboarding_status(uuid) to authenticated, service_role;
 
-revoke all on function public.super_admin_create_tenant(text, text, text, text, text, text, text, text, text, text) from public, anon;
+revoke all on function public.super_admin_create_tenant_onboarding(text, text, text, text, text, text, text, text, text, text) from public, anon;
+revoke all on function public.claim_notification_outbox_events(text, integer) from public, anon, authenticated;
+revoke all on function public.claim_notification_scheduled_jobs(text, integer) from public, anon, authenticated;
 revoke all on function public.super_admin_resend_practice_invite(uuid, text) from public, anon;
 revoke all on function public.get_practice_onboarding_invite(text) from public;
 revoke all on function public.get_practice_staff_invite(text) from public;
