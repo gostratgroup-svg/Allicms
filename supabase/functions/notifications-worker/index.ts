@@ -155,6 +155,7 @@ Deno.serve(async (request) => {
         const delivered = await deliverRequest(supabase, communicationRequest, dryRun)
         if (delivered === 'sent') summary.sent += 1
         if (delivered === 'dry_run') summary.dry_run_marked += 1
+        if (delivered === 'skipped') summary.skipped += 1
       } catch (error) {
         summary.failed += 1
         await failRequest(supabase, communicationRequest, safeError(error))
@@ -552,9 +553,9 @@ async function insertRequest(supabase: SupabaseClient, input: {
   relatedPatientLinkId: string | null
   replyTo: string | null
 }): Promise<'queued' | 'blocked' | 'skipped'> {
-  const blocked = !input.enabled || !input.recipient.email
-  const status = !input.enabled ? 'cancelled' : input.recipient.email ? 'ready' : 'blocked'
-  const lastError = !input.enabled ? 'disabled_by_practice' : input.recipient.email ? null : 'missing_recipient_email'
+  const missingRecipient = !input.recipient.email
+  const status = !input.enabled || missingRecipient ? 'cancelled' : 'ready'
+  const lastError = !input.enabled ? 'disabled_by_practice' : missingRecipient ? 'missing_recipient_email' : null
   const { error } = await supabase.from('communication_requests').insert({
     tenant_id: input.tenantId,
     recipient_type: input.recipient.recipientType,
@@ -572,15 +573,14 @@ async function insertRequest(supabase: SupabaseClient, input: {
     related_patient_link_id: input.relatedPatientLinkId,
     subject: input.subject,
     status,
-    delivery_status: blocked ? null : 'pending',
+    delivery_status: status === 'ready' ? 'pending' : null,
     last_error: lastError,
     error_summary: lastError,
     idempotency_key: input.idempotencyKey,
   })
 
   if (error && error.code !== '23505') throw new Error(error.message)
-  if (!input.enabled) return 'skipped'
-  if (!input.recipient.email) return 'blocked'
+  if (!input.enabled || missingRecipient) return 'skipped'
   return 'queued'
 }
 
@@ -610,7 +610,19 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
     merge,
   })
   const to = request.recipient_email?.trim() ?? ''
-  if (!to) throw new Error('missing_recipient_email')
+  if (!to) {
+    const { error: skipError } = await supabase.from('communication_requests').update({
+      status: 'cancelled',
+      delivery_status: null,
+      last_error: 'missing_recipient_email',
+      error_summary: 'missing_recipient_email',
+      completed_at: new Date().toISOString(),
+      locked_at: null,
+      locked_by: null,
+    }).eq('id', request.id).eq('status', 'processing')
+    if (skipError) throw new Error(skipError.message)
+    return 'skipped' as const
+  }
 
   let providerMessageId: string | null = null
   if (dryRun) {

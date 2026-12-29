@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  BOOKING_EMAIL_REQUIRED_MESSAGE,
-  bookingEmailProblem,
+  PATIENT_EMAIL_HELPER_TEXT,
   resolveInvoiceRecipient,
   resolveNotificationRecipient,
 } from './bookingContact.ts'
@@ -18,18 +17,16 @@ import {
   reminderSendAt,
 } from './templates.ts'
 
-test('adult bookings require the patient email', () => {
-  const problem = bookingEmailProblem(
-    { email: '', patientType: 'adult' },
-    [{ email: 'guardian@example.com', isBillingContact: true, relationship: 'parent_guardian' }],
-  )
-  assert.equal(problem, BOOKING_EMAIL_REQUIRED_MESSAGE)
+test('patient email is optional and the helper text encourages confirmations', () => {
+  assert.match(PATIENT_EMAIL_HELPER_TEXT, /optional/i)
+  assert.match(PATIENT_EMAIL_HELPER_TEXT, /confirmations and reminders/i)
+  assert.equal(resolveNotificationRecipient({ email: '', patientType: 'adult' }, []).email, null)
 })
 
 test('a child can use a guardian or billing email', () => {
-  assert.equal(bookingEmailProblem({ email: '  ', patientType: 'child' }, [{ email: 'parent@example.com', relationship: 'parent_guardian' }]), '')
-  assert.equal(bookingEmailProblem({ email: null, patientType: 'teen' }, [{ email: 'accounts@example.com', isBillingContact: true }]), '')
-  assert.equal(bookingEmailProblem({ email: null, patientType: 'child' }, [{ email: 'friend@example.com', relationship: 'friend' }]), BOOKING_EMAIL_REQUIRED_MESSAGE)
+  assert.equal(resolveNotificationRecipient({ email: '  ', patientType: 'child' }, [{ id: 'party-1', email: 'parent@example.com', relationship: 'parent_guardian' }]).email, 'parent@example.com')
+  assert.equal(resolveNotificationRecipient({ email: null, patientType: 'teen' }, [{ id: 'party-2', email: 'accounts@example.com', isBillingContact: true }]).email, 'accounts@example.com')
+  assert.equal(resolveNotificationRecipient({ email: null, patientType: 'child' }, [{ email: 'friend@example.com', relationship: 'friend' }]).email, null)
 })
 
 test('booking mail goes to the patient, and a child falls back to the guardian', () => {

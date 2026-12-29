@@ -1,5 +1,5 @@
-export const BOOKING_EMAIL_REQUIRED_MESSAGE =
-  'An email address is required before this appointment can be booked. For a child or teen, a parent, guardian, or billing contact email is enough.'
+export const PATIENT_EMAIL_HELPER_TEXT =
+  'Email is optional. Add it so the practice can send appointment confirmations and reminders. For a child or teen, a parent or guardian email can be used instead.'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -35,12 +35,6 @@ export function isGuardianBillingContact(contact: BookingContactEmail) {
 
 export function usableContactEmail(contact: BookingContactEmail) {
   return isValidEmailAddress(contact.email) && isGuardianBillingContact(contact)
-}
-
-export function bookingEmailProblem(patient: BookingEmailPatient, contacts: BookingContactEmail[]) {
-  if (isValidEmailAddress(patient.email)) return ''
-  if (isChildOrTeen(patient.patientType) && contacts.some(usableContactEmail)) return ''
-  return BOOKING_EMAIL_REQUIRED_MESSAGE
 }
 
 export function resolveNotificationRecipient(patient: BookingEmailPatient, contacts: BookingContactEmail[]) {

@@ -1304,6 +1304,17 @@ body:has(.practice-session-panel) .topbar-notice {
   padding: 12px;
 }
 
+.booking-email-helper {
+  margin: 0 0 12px;
+  color: #3d4a63;
+  background: #f4f7fb;
+  border: 1px solid #d7e0ee;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
 .booking-inline-patient {
   padding: 14px;
   border: 1px solid rgba(255, 126, 69, 0.45);

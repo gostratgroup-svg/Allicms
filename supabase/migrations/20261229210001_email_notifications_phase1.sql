@@ -7,6 +7,8 @@
 -- It extends the existing communication_requests queue and workflow outbox.
 -- Notification events use idempotency keys that start with email-v1:, so the
 -- worker does not claim the older pending outbox rows.
+-- Patient email is optional. This migration does not block a booking when no
+-- email address is stored. The worker skips those messages.
 
 alter table public.communication_requests
   add column if not exists provider_message_id text,
@@ -268,66 +270,10 @@ select public.seed_tenant_email_notification_defaults(id)
 from public.tenants
 where deleted_at is null;
 
-create or replace function public.enforce_booking_recipient_email()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  patient_email text;
-  patient_kind text;
-begin
-  if NEW.deleted_at is not null or NEW.booking_status not in ('scheduled', 'confirmed') then
-    return NEW;
-  end if;
-
-  if TG_OP = 'UPDATE'
-    and OLD.booking_status is not distinct from NEW.booking_status
-    and OLD.start_at is not distinct from NEW.start_at
-    and OLD.patient_id is not distinct from NEW.patient_id then
-    return NEW;
-  end if;
-
-  select p.email, p.patient_type
-  into patient_email, patient_kind
-  from public.patients p
-  where p.id = NEW.patient_id
-    and p.tenant_id = NEW.tenant_id
-    and p.deleted_at is null;
-
-  if patient_email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
-    return NEW;
-  end if;
-
-  if patient_kind in ('child', 'teen') and exists (
-    select 1
-    from public.responsible_parties rp
-    where rp.patient_id = NEW.patient_id
-      and rp.tenant_id = NEW.tenant_id
-      and rp.deleted_at is null
-      and rp.email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
-      and (
-        rp.is_billing_contact
-        or rp.is_primary
-        or coalesce(rp.relationship_to_patient, '') ~* '(guardian|parent|mother|father|caregiver)'
-      )
-  ) then
-    return NEW;
-  end if;
-
-  raise exception 'An email address is required before this appointment can be booked. For a child or teen, a parent, guardian, or billing contact email is enough.'
-    using errcode = '23514';
-end;
-$$;
-
+-- Email is optional. Drop the earlier required-email guard if a preview database
+-- already created it. Bookings stay allowed when no recipient email exists.
 drop trigger if exists bookings_require_recipient_email on public.bookings;
-create trigger bookings_require_recipient_email
-before insert or update of booking_status, start_at, patient_id
-on public.bookings
-for each row execute function public.enforce_booking_recipient_email();
-
-revoke all on function public.enforce_booking_recipient_email() from public, anon, authenticated, service_role;
+drop function if exists public.enforce_booking_recipient_email();
 
 create or replace function public.enqueue_booking_email_notifications()
 returns trigger
@@ -744,11 +690,11 @@ grant execute on function public.claim_email_communication_requests(text, intege
 comment on table public.communication_requests is 'Outbound communication queue. The notifications worker sends ready email rows through Resend, or marks them dry_run when RESEND_API_KEY is absent.';
 
 -- pg_cron and pg_net let the database call the worker every five minutes.
+-- Both extensions are available on Supabase plans, including the free plan.
 -- The scheduled command does nothing until both Vault secrets exist:
 -- notifications_worker_url and notifications_worker_secret.
--- See docs/email-notifications.md. This block is safe to apply only after
--- those extensions are available; on a project without them it records a notice
--- and leaves the tables in place.
+-- See docs/email-notifications.md. If an extension cannot be created, this
+-- block records a notice and leaves the tables in place.
 do $extensions$
 begin
   begin
