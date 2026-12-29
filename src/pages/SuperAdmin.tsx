@@ -20,6 +20,20 @@ function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger
   return 'neutral'
 }
 
+function practiceHealth(tenant: SuperAdminTenantSummary): { label: string; tone: 'success' | 'warning' | 'danger' } {
+  if (tenant.failed_queue_count > 0) {
+    return { label: `${tenant.failed_queue_count} failed`, tone: 'danger' }
+  }
+  if (tenant.pending_queue_count > 0) {
+    return { label: `${tenant.pending_queue_count} pending`, tone: 'warning' }
+  }
+  const readyCount = setupReadyCount(tenant)
+  if (readyCount < 3) {
+    return { label: `Setup ${readyCount}/3`, tone: 'warning' }
+  }
+  return { label: 'Healthy', tone: 'success' }
+}
+
 export function SuperAdminPage() {
   const [tenants, setTenants] = useState<SuperAdminTenantSummary[]>([])
   const [query, setQuery] = useState('')
@@ -59,27 +73,29 @@ export function SuperAdminPage() {
 
   return (
     <div className="super-admin-console">
-      <Card className="super-admin-console-hero">
+      <header className="super-admin-page-header">
         <div>
-          <p>Platform support</p>
+          <p>Platform</p>
           <h2>Practices</h2>
-          <span>Overview of AlliDesk practices, setup readiness, staff access, and operational health. Patient records stay with each practice.</span>
+          <span>Scan each practice, then open it for setup, staff, and health details. Patient records stay with the practice.</span>
         </div>
         <Button onClick={() => setCreateOpen(true)}>New Practice</Button>
-      </Card>
+      </header>
 
-      <div className="page-toolbar super-admin-console-toolbar">
-        <SearchBar label="Search practices" value={query} placeholder="Search by name, plan, or status" onChange={setQuery} />
-        <label className="super-admin-filter">
-          <span>Status</span>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="all">All statuses</option>
-            {tenantStatusOptions.map((option) => (
-              <option value={option.value} key={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <Card className="super-admin-toolbar-card">
+        <div className="super-admin-console-toolbar">
+          <SearchBar label="Search practices" value={query} placeholder="Search by name, plan, or status" onChange={setQuery} />
+          <label className="super-admin-filter">
+            <span>Status</span>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <option value="all">All statuses</option>
+              {tenantStatusOptions.map((option) => (
+                <option value={option.value} key={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </Card>
 
       {loading && <LoadingState title="Loading practices" description="Checking Super Admin access and loading the practice overview." />}
       {!loading && error && (
@@ -95,34 +111,34 @@ export function SuperAdminPage() {
         </Card>
       )}
       {!loading && !error && filteredTenants.length > 0 && (
-        <div className="super-admin-tenant-grid">
-          {filteredTenants.map((tenant) => {
-            const readyCount = setupReadyCount(tenant)
-            return (
-              <Link className="super-admin-tenant-card" to={`/super-admin/tenants/${tenant.tenant_id}`} key={tenant.tenant_id}>
-                <div className="super-admin-tenant-card-top">
+        <Card className="super-admin-list-card">
+          <div className="super-admin-practice-list" role="table" aria-label="Practices">
+            <div className="super-admin-practice-list-head" role="row">
+              <span>Practice</span>
+              <span>Plan</span>
+              <span>Status</span>
+              <span>Staff</span>
+              <span>Patients</span>
+              <span>Health</span>
+            </div>
+            {filteredTenants.map((tenant) => {
+              const health = practiceHealth(tenant)
+              return (
+                <Link className="super-admin-practice-row" to={`/super-admin/tenants/${tenant.tenant_id}`} key={tenant.tenant_id} role="row">
                   <div>
                     <strong>{tenant.practice_name}</strong>
-                    <span>{tenant.trading_name || tenant.tenant_code}</span>
+                    <span>{tenant.trading_name || tenant.plan_name || tenant.tenant_code}</span>
                   </div>
+                  <span>{tenant.plan_name || 'No plan'}</span>
                   <StatusBadge tone={statusTone(tenant.tenant_status)}>{tenant.tenant_status}</StatusBadge>
-                </div>
-                <dl>
-                  <div><dt>Plan</dt><dd>{tenant.plan_name || 'No plan'}</dd></div>
-                  <div><dt>Staff</dt><dd>{tenant.staff_active_count} active / {tenant.staff_total_count}</dd></div>
-                  <div><dt>Setup</dt><dd>{readyCount}/3 ready</dd></div>
-                  <div><dt>Health</dt><dd>{tenant.failed_queue_count} failed · {tenant.pending_queue_count} pending</dd></div>
-                </dl>
-                <ul className="super-admin-setup-flags">
-                  <li className={tenant.has_practice_email ? 'ready' : ''}>Practice email</li>
-                  <li className={tenant.has_price_list ? 'ready' : ''}>Services</li>
-                  <li className={tenant.has_billing_settings ? 'ready' : ''}>Billing</li>
-                </ul>
-                <small>{tenant.active_patients_count} active patients · {tenant.bookings_count} bookings</small>
-              </Link>
-            )
-          })}
-        </div>
+                  <span>{tenant.staff_active_count} active</span>
+                  <span>{tenant.active_patients_count}</span>
+                  <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
+                </Link>
+              )
+            })}
+          </div>
+        </Card>
       )}
 
       {createOpen && (

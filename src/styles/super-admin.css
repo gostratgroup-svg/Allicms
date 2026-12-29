@@ -1,9 +1,11 @@
+.main-nav.platform-nav a,
 .main-nav.platform-nav button {
   align-items: center;
   min-height: 40px;
   padding: 7px 10px;
 }
 
+.main-nav.platform-nav a:last-child,
 .main-nav.platform-nav button:last-child {
   margin-top: 0;
 }
@@ -748,8 +750,330 @@
 
 .super-admin-console {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
+}
+
+.super-admin-console .ui-card {
+  padding: 18px 20px;
+}
+
+.super-admin-page-header {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.super-admin-page-header > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.super-admin-page-header p,
+.super-admin-page-header span,
+.super-admin-empty-kicker {
+  margin: 0;
+  color: var(--muted);
+}
+
+.super-admin-page-header p,
+.super-admin-empty-kicker {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.super-admin-page-header h2,
+.super-admin-empty-card h3 {
+  margin: 0;
+  color: var(--indigo);
+}
+
+.super-admin-page-header span,
+.super-admin-empty-card p {
+  max-width: 720px;
+  line-height: 1.45;
+}
+
+.super-admin-toolbar-card,
+.super-admin-list-card,
+.super-admin-empty-card {
+  display: grid;
+  gap: 12px;
+}
+
+.super-admin-console-toolbar {
+  align-items: end;
+}
+
+.super-admin-console-toolbar .ui-search-bar {
+  flex: 1 1 280px;
+}
+
+.super-admin-console-toolbar .ui-search-bar input,
+.super-admin-filter select {
+  width: 100%;
+}
+
+.super-admin-filter {
+  min-width: 180px;
+}
+
+.super-admin-practice-list,
+.super-admin-user-list {
+  display: grid;
+  gap: 8px;
+}
+
+.super-admin-practice-list-head,
+.super-admin-practice-row,
+.super-admin-user-list-head,
+.super-admin-user-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.super-admin-practice-list-head,
+.super-admin-practice-row {
+  grid-template-columns: minmax(160px, 1.5fr) 90px 100px 80px 80px minmax(110px, 0.8fr);
+}
+
+.super-admin-user-list-head,
+.super-admin-user-row {
+  grid-template-columns: minmax(140px, 1.1fr) minmax(180px, 1.3fr) 110px minmax(150px, 1.1fr) 100px;
+}
+
+.super-admin-practice-list-head,
+.super-admin-user-list-head {
+  padding: 0 12px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.super-admin-practice-row,
+.super-admin-user-row {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfbfe;
+  color: inherit;
+  text-decoration: none;
+}
+
+.super-admin-practice-row:hover {
+  border-color: rgba(153, 153, 237, 0.72);
+  background: var(--lilac);
+}
+
+.super-admin-practice-row > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.super-admin-practice-row strong,
+.super-admin-user-row strong,
+.super-admin-practice-row span,
+.super-admin-user-row span,
+.super-admin-user-row a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.super-admin-practice-row span,
+.super-admin-user-row span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.super-admin-user-row a {
+  color: var(--indigo);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.super-admin-empty-card h3 {
+  font-size: 1.05rem;
+}
+
+.super-admin-plan-list,
+.super-admin-plan-practice-list,
+.super-admin-health-issue-list,
+.super-admin-health-metrics {
+  display: grid;
+  gap: 10px;
+}
+
+.super-admin-plan-card,
+.super-admin-plan-practice-row,
+.super-admin-health-issue {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfbfe;
+}
+
+.super-admin-plan-card {
+  grid-template-columns: minmax(160px, 1.4fr) 110px minmax(120px, 0.9fr) 90px auto auto;
+}
+
+.super-admin-plan-practice-row {
+  grid-template-columns: minmax(0, 1fr) 220px;
+}
+
+.super-admin-plan-card > div,
+.super-admin-plan-practice-row > div,
+.super-admin-health-issue > div,
+.super-admin-health-banner > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.super-admin-plan-card span,
+.super-admin-plan-practice-row span,
+.super-admin-health-issue span,
+.super-admin-health-metrics span,
+.super-admin-health-banner span,
+.super-admin-section-heading p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.super-admin-plan-practice-row a,
+.super-admin-health-issue {
+  color: inherit;
+  text-decoration: none;
+}
+
+.super-admin-plan-practice-row a {
+  color: var(--indigo);
+  font-weight: 800;
+}
+
+.super-admin-plan-practice-row label {
+  display: grid;
+  gap: 6px;
+}
+
+.super-admin-health-banner {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.super-admin-health-banner p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.super-admin-health-banner h3,
+.super-admin-section-heading h3 {
+  margin: 0;
+  color: var(--indigo);
+}
+
+.super-admin-health-banner.all-good {
+  background: var(--color-success-bg);
+}
+
+.super-admin-health-banner.needs-attention {
+  background: #fff7f3;
+}
+
+.super-admin-health-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.super-admin-health-metrics .ui-card {
+  display: grid;
+  gap: 6px;
+}
+
+.super-admin-health-metrics strong {
+  color: var(--indigo);
+  font-size: 1.4rem;
+}
+
+.super-admin-health-practice {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfbfe;
+  color: inherit;
+  text-decoration: none;
+}
+
+.super-admin-health-practice:hover {
+  border-color: rgba(153, 153, 237, 0.72);
+  background: var(--lilac);
+}
+
+.super-admin-health-practice-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.super-admin-health-practice ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.super-admin-health-practice li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.super-admin-health-practice li span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.super-admin-health-practice li strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.super-admin-form-wide {
+  grid-column: 1 / -1;
+}
+
+.super-admin-checkbox {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.super-admin-checkbox span {
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .super-admin-console-hero,
@@ -932,7 +1256,19 @@
   .super-admin-form-grid,
   .super-admin-tenant-card dl,
   .super-admin-detail-list,
-  .super-admin-setup-flags {
+  .super-admin-setup-flags,
+  .super-admin-practice-list-head,
+  .super-admin-user-list-head {
+    display: none;
+  }
+
+.super-admin-practice-row,
+  .super-admin-user-row,
+  .super-admin-plan-card,
+  .super-admin-plan-practice-row,
+  .super-admin-health-issue,
+  .super-admin-health-metrics {
     grid-template-columns: 1fr;
+    gap: 8px;
   }
 }

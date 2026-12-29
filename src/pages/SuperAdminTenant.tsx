@@ -65,7 +65,7 @@ export function SuperAdminTenantPage() {
       <div className="super-admin-detail-nav">
         <Link to="/super-admin">Back to practices</Link>
       </div>
-      <Card className="super-admin-console-hero">
+      <header className="super-admin-page-header">
         <div>
           <p>Practice support</p>
           <h2>{detail.tenant.practice_name}</h2>
@@ -74,7 +74,7 @@ export function SuperAdminTenantPage() {
         <StatusBadge tone={detail.tenant.tenant_status === 'active' ? 'success' : detail.tenant.tenant_status === 'trial' ? 'info' : 'warning'}>
           {detail.tenant.tenant_status}
         </StatusBadge>
-      </Card>
+      </header>
 
       <div className="segmented super-admin-tabs" role="tablist" aria-label="Practice support sections">
         <button type="button" className={tab === 'setup' ? 'active' : ''} onClick={() => setTab('setup')}>Setup & health</button>

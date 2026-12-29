@@ -227,6 +227,12 @@
   position: relative;
 }
 
+.sidebar .user-account-menu {
+  width: 100%;
+  margin-top: auto;
+  flex: 0 0 auto;
+}
+
 .user-account-menu summary {
   min-height: 42px;
   display: flex;
@@ -240,13 +246,35 @@
   list-style: none;
 }
 
+.sidebar .user-account-menu summary {
+  width: 100%;
+}
+
 .user-account-menu summary::-webkit-details-marker {
   display: none;
+}
+
+.user-account-menu summary::marker {
+  content: '';
 }
 
 .user-account-menu summary:hover {
   border-color: rgba(153, 153, 237, 0.72);
   box-shadow: 0 6px 18px rgba(34, 22, 114, 0.08);
+}
+
+.user-account-chevron {
+  width: 0;
+  height: 0;
+  margin-left: auto;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--indigo);
+  flex: 0 0 auto;
+}
+
+.user-account-menu[open] .user-account-chevron {
+  transform: rotate(180deg);
 }
 
 .user-account-avatar {
@@ -263,9 +291,11 @@
 
 .user-account-popover {
   position: absolute;
-  z-index: 30;
-  top: calc(100% + 8px);
-  right: 0;
+  z-index: 50;
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
   width: min(280px, calc(100vw - 28px));
   display: grid;
   gap: 8px;

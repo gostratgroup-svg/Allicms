@@ -1868,12 +1868,47 @@ function App() {
       <nav className={`main-nav ${isResolvedSuperAdmin ? 'platform-nav' : ''}`} aria-label={isResolvedSuperAdmin ? 'Platform navigation' : 'Main navigation'}>
         {isResolvedSuperAdmin ? (
           <>
-            <NavLink className={({ isActive }) => (isActive || isSuperAdminRoute ? 'active' : '')} to="/super-admin">
+            <NavLink
+              className={() => (location.pathname === '/super-admin' || location.pathname.startsWith('/super-admin/tenants/') ? 'active' : '')}
+              to="/super-admin"
+            >
               <span className="nav-icon" aria-hidden="true">
                 <NavIcon icon="platform-tenants" />
               </span>
               <span className="nav-copy">
-                <strong>Super Admin</strong>
+                <strong>Practices</strong>
+              </span>
+            </NavLink>
+            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/users">
+              <span className="nav-icon" aria-hidden="true">
+                <NavIcon icon="person" />
+              </span>
+              <span className="nav-copy">
+                <strong>Users</strong>
+              </span>
+            </NavLink>
+            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/tickets">
+              <span className="nav-icon" aria-hidden="true">
+                <NavIcon icon="platform-support" />
+              </span>
+              <span className="nav-copy">
+                <strong>Tickets</strong>
+              </span>
+            </NavLink>
+            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/plans">
+              <span className="nav-icon" aria-hidden="true">
+                <NavIcon icon="platform-subscriptions" />
+              </span>
+              <span className="nav-copy">
+                <strong>Plans</strong>
+              </span>
+            </NavLink>
+            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/health">
+              <span className="nav-icon" aria-hidden="true">
+                <NavIcon icon="platform-health" />
+              </span>
+              <span className="nav-copy">
+                <strong>Health</strong>
               </span>
             </NavLink>
           </>
@@ -1911,6 +1946,14 @@ function App() {
           ))
         )}
       </nav>
+
+      <UserAccountMenu
+        displayName={identityDisplayName}
+        email={user?.email}
+        roleLabel={resolvedRoleLabel}
+        workspaceName={identityContextLabel}
+        onLogout={() => void signOut()}
+      />
     </Sidebar>
   )
 
@@ -1924,13 +1967,6 @@ function App() {
           <TopbarNotice
             notice={topNotice}
             onDismiss={() => setTopNotice(null)}
-          />
-          <UserAccountMenu
-            displayName={identityDisplayName}
-            email={user?.email}
-            roleLabel={resolvedRoleLabel}
-            workspaceName={identityContextLabel}
-            onLogout={() => void signOut()}
           />
           {canSwitchTenant && (
             <label className="tenant-switcher" aria-label="Switch active tenant">

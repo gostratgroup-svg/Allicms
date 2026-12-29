@@ -28,6 +28,7 @@ export function UserAccountMenu({ displayName, email, roleLabel, workspaceName, 
           <strong>{displayName}</strong>
           <small>{roleLabel}</small>
         </span>
+        <span className="user-account-chevron" aria-hidden="true" />
       </summary>
 
       <div className="user-account-popover" role="menu">

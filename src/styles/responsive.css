@@ -61,6 +61,18 @@
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
+  .sidebar .user-account-menu,
+  .sidebar .user-account-menu summary {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .sidebar .main-nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
   .sidebar .main-nav.platform-nav a,
   .sidebar .main-nav.platform-nav button {
     flex: 0 0 auto;
@@ -113,7 +125,8 @@
     overflow: visible;
   }
 
-  .user-account-summary {
+  .user-account-summary,
+  .user-account-chevron {
     display: none;
   }
 
@@ -154,8 +167,8 @@
   .sidebar .main-nav button,
   .sidebar .main-nav .practice-nav-section,
   .sidebar .main-nav .practice-nav-toggle {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 0 0 auto;
+    min-width: 68px;
     width: auto;
   }
 
