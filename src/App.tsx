@@ -1911,6 +1911,14 @@ function App() {
           ))
         )}
       </nav>
+
+      <UserAccountMenu
+        displayName={identityDisplayName}
+        email={user?.email}
+        roleLabel={resolvedRoleLabel}
+        workspaceName={identityContextLabel}
+        onLogout={() => void signOut()}
+      />
     </Sidebar>
   )
 
@@ -1924,13 +1932,6 @@ function App() {
           <TopbarNotice
             notice={topNotice}
             onDismiss={() => setTopNotice(null)}
-          />
-          <UserAccountMenu
-            displayName={identityDisplayName}
-            email={user?.email}
-            roleLabel={resolvedRoleLabel}
-            workspaceName={identityContextLabel}
-            onLogout={() => void signOut()}
           />
           {canSwitchTenant && (
             <label className="tenant-switcher" aria-label="Switch active tenant">

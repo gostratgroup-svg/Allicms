@@ -113,7 +113,8 @@
     overflow: visible;
   }
 
-  .user-account-summary {
+  .user-account-summary,
+  .user-account-chevron {
     display: none;
   }
 
