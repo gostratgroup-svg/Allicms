@@ -8,6 +8,7 @@ import { Button, Card, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database, Json } from '../lib/database.types'
+import { PriceListImportPanel } from './PriceListImportPanel'
 
 type PriceListRow = Database['public']['Tables']['price_lists']['Row']
 type PriceListInsert = Database['public']['Tables']['price_lists']['Insert']
@@ -480,6 +481,7 @@ export function FinancePriceListsPage() {
 
   return (
     <div className="finance-price-lists-page">
+      {canEditPriceLists && <PriceListImportPanel onImported={() => window.location.reload()} />}
       <div className={`practice-locations-layout${!isCreatingPriceList && !selectedPriceList ? ' is-list-only' : ''}`}>
         <Card className="practice-locations-list-card">
           <div className="practice-locations-list-header">

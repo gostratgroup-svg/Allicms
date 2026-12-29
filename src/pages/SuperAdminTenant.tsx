@@ -3,12 +3,15 @@ import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
+import { onboardingStatusLabel } from '../lib/onboardingClient'
 import {
   formatAuditAction,
   formatStaffName,
   formatWhen,
   getSuperAdminTenantDetail,
   inviteSuperAdminUser,
+  listPracticeOnboarding,
+  resendPracticeInvite,
   planOptions,
   sendSuperAdminPasswordReset,
   staffRoleOptions,
@@ -28,13 +31,17 @@ export function SuperAdminTenantPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [onboardingStatus, setOnboardingStatus] = useState('setup_done')
+  const [resending, setResending] = useState(false)
 
   const loadDetail = async () => {
     if (!tenantId) return
     setLoading(true)
     setError('')
     try {
-      setDetail(await getSuperAdminTenantDetail(tenantId))
+      const [nextDetail, onboardingRows] = await Promise.all([getSuperAdminTenantDetail(tenantId), listPracticeOnboarding()])
+      setDetail(nextDetail)
+      setOnboardingStatus(onboardingRows.find((row) => row.tenant_id === tenantId)?.onboarding_status ?? 'setup_done')
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Practice support details could not be loaded.')
     } finally {
@@ -74,6 +81,22 @@ export function SuperAdminTenantPage() {
         <StatusBadge tone={detail.tenant.tenant_status === 'active' ? 'success' : detail.tenant.tenant_status === 'trial' ? 'info' : 'warning'}>
           {detail.tenant.tenant_status}
         </StatusBadge>
+        <StatusBadge tone={onboardingStatus === 'setup_done' ? 'success' : 'warning'}>{onboardingStatusLabel(onboardingStatus)}</StatusBadge>
+        {onboardingStatus === 'invited' && (
+          <Button
+            variant="secondary"
+            disabled={resending}
+            onClick={() => {
+              setResending(true)
+              void resendPracticeInvite(detail.tenant.id)
+                .then(() => showSuccessNotice('A new invite link was queued for the practice admin.'))
+                .catch((resendError: unknown) => showErrorNotice(resendError instanceof Error ? resendError.message : 'The invite could not be resent.'))
+                .finally(() => setResending(false))
+            }}
+          >
+            {resending ? 'Resending…' : 'Resend link'}
+          </Button>
+        )}
       </header>
 
       <div className="segmented super-admin-tabs" role="tablist" aria-label="Practice support sections">

@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import App from '../App'
 import Login from '../pages/Login'
+import { PracticeSetupChecklist } from '../pages/PracticeSetupChecklist'
+import { onboardingClient } from '../lib/onboardingClient'
 import { useAuth } from './AuthContext'
 
 export default function AppModeGuard() {
@@ -78,6 +81,37 @@ export default function AppModeGuard() {
         message="Your tenant membership was found, but the tenant shell could not be loaded yet."
       />
     )
+  }
+
+  if (activeRole === 'admin') {
+    return <PracticeSetupGate />
+  }
+
+  return <App />
+}
+
+function PracticeSetupGate() {
+  const [checking, setChecking] = useState(true)
+  const [required, setRequired] = useState(false)
+
+  useEffect(() => {
+    const client = onboardingClient()
+    if (!client) {
+      setChecking(false)
+      return
+    }
+    void client.rpc('get_practice_setup_checklist').then(({ data, error }) => {
+      setRequired(!error && Boolean((data as { required?: boolean } | null)?.required))
+      setChecking(false)
+    })
+  }, [])
+
+  if (checking) {
+    return <IdentityLoading />
+  }
+
+  if (required) {
+    return <PracticeSetupChecklist onFinished={() => setRequired(false)} />
   }
 
   return <App />

@@ -13,6 +13,7 @@ export type InvoicePdfInvoice = {
   total_amount: number | string
   amount_paid: number | string
   balance_due: number | string
+  vat_registered?: boolean
 }
 
 export type InvoicePdfLine = {
@@ -194,7 +195,7 @@ export function buildInvoicePdfDefinition(input: {
     },
     totals: [
       ['Subtotal', formatInvoicePdfMoney(input.invoice.subtotal_amount, input.invoice.currency_code)],
-      ['Tax', formatInvoicePdfMoney(input.invoice.tax_total, input.invoice.currency_code)],
+      [input.invoice.vat_registered ? 'VAT' : 'Tax', formatInvoicePdfMoney(input.invoice.tax_total, input.invoice.currency_code)],
       ['Total', formatInvoicePdfMoney(input.invoice.total_amount, input.invoice.currency_code)],
       ['Paid', formatInvoicePdfMoney(input.invoice.amount_paid, input.invoice.currency_code)],
       ['Balance', formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code)],

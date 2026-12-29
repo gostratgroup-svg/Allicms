@@ -1,5 +1,11 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Json } from './database.types'
+
+function looseClient() {
+  const client = requireClient()
+  return client as unknown as SupabaseClient
+}
 
 export type SuperAdminTenantSummary = {
   tenant_id: string
@@ -325,8 +331,8 @@ export async function getSuperAdminTenantDetail(tenantId: string) {
 }
 
 export async function createSuperAdminTenant(input: CreateTenantInput) {
-  const client = requireClient()
-  const { data, error } = await client.rpc('super_admin_create_tenant', {
+  const client = looseClient()
+  const { data, error } = await client.rpc('super_admin_create_tenant_onboarding', {
     p_practice_name: input.practice_name,
     p_trading_name: input.trading_name || undefined,
     p_primary_contact_name: input.primary_contact_name || undefined,
@@ -336,9 +342,35 @@ export async function createSuperAdminTenant(input: CreateTenantInput) {
     p_tenant_status: input.tenant_status || 'trial',
     p_time_zone: 'Africa/Johannesburg',
     p_country: 'South Africa',
+    p_app_origin: typeof window === 'undefined' ? 'https://app.allidesk.co.za' : window.location.origin,
   })
   if (error) throw new Error(readErrorMessage(error, 'The practice could not be created.'))
   return data as string
+}
+
+export type PracticeOnboardingSummary = {
+  tenant_id: string
+  onboarding_status: string
+  admin_email: string | null
+  invited_at: string | null
+  details_completed_at: string | null
+  setup_completed_at: string | null
+}
+
+export async function listPracticeOnboarding() {
+  const client = looseClient()
+  const { data, error } = await client.rpc('super_admin_list_practice_onboarding')
+  if (error) return [] as PracticeOnboardingSummary[]
+  return (data ?? []) as PracticeOnboardingSummary[]
+}
+
+export async function resendPracticeInvite(tenantId: string) {
+  const client = looseClient()
+  const { error } = await client.rpc('super_admin_resend_practice_invite', {
+    p_tenant_id: tenantId,
+    p_app_origin: typeof window === 'undefined' ? 'https://app.allidesk.co.za' : window.location.origin,
+  })
+  if (error) throw new Error(readErrorMessage(error, 'The invite could not be resent.'))
 }
 
 export async function listSuperAdminPlans() {

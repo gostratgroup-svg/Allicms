@@ -10,6 +10,9 @@ export const EMAIL_KINDS = [
   'statement_available',
   'payment_due',
   'patient_link_verification',
+  'practice_onboarding_invite',
+  'practice_onboarding_reminder',
+  'practice_staff_invite',
 ] as const
 
 export type EmailKind = (typeof EMAIL_KINDS)[number]
@@ -31,6 +34,9 @@ export const VISIBLE_MERGE_KEYS = [
   'statement_label',
   'verification_code',
   'code_expires_at',
+  'contact_name',
+  'onboarding_url',
+  'staff_role',
 ] as const
 
 export type VisibleMergeKey = (typeof VISIBLE_MERGE_KEYS)[number]
@@ -148,6 +154,49 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '{{patient_link_url}}',
     ].join('\n'),
   },
+  practice_onboarding_invite: {
+    templateKey: 'practice_onboarding_invite',
+    subject: 'Finish setting up your AlliDesk practice',
+    automationTriggerKey: 'practice_onboarding_invited',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      '{{practice_name}} has been created on AlliDesk.',
+      '',
+      'Open this link to confirm the practice details and choose your admin password:',
+      '{{onboarding_url}}',
+      '',
+      'This link stays valid until the practice details are finished. It can be used once.',
+    ].join('\n'),
+  },
+  practice_onboarding_reminder: {
+    templateKey: 'practice_onboarding_reminder',
+    subject: 'Reminder: finish your AlliDesk practice details',
+    automationTriggerKey: 'practice_onboarding_reminder',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      '{{practice_name}} is still waiting for its practice details.',
+      '',
+      'Open this link to finish them and choose your admin password:',
+      '{{onboarding_url}}',
+      '',
+      'This latest link stays valid until the details are finished.',
+    ].join('\n'),
+  },
+  practice_staff_invite: {
+    templateKey: 'practice_staff_invite',
+    subject: 'You have been invited to AlliDesk',
+    automationTriggerKey: 'practice_staff_invited',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      'You have been invited to {{practice_name}} on AlliDesk as {{staff_role}}.',
+      '',
+      'Open this link to choose your password:',
+      '{{onboarding_url}}',
+    ].join('\n'),
+  },
   patient_link_verification: {
     templateKey: 'patient_link_verification',
     subject: 'Your Patient Link verification code',
@@ -171,6 +220,9 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'invoice_available') return 'invoice_available'
   if (kind === 'statement_available') return 'statement_available'
   if (kind === 'patient_link_verification') return 'patient_link_verification'
+  if (kind === 'practice_onboarding_invite') return 'practice_onboarding_invite'
+  if (kind === 'practice_onboarding_reminder') return 'practice_onboarding_reminder'
+  if (kind === 'practice_staff_invite') return 'practice_staff_invite'
   return 'payment_due'
 }
 
@@ -194,6 +246,9 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'statement_available') return 'Statement ready'
   if (kind === 'payment_due') return 'Payment reminder'
   if (kind === 'patient_link_verification') return 'Verification code'
+  if (kind === 'practice_onboarding_invite') return 'Finish practice details'
+  if (kind === 'practice_onboarding_reminder') return 'Practice details reminder'
+  if (kind === 'practice_staff_invite') return 'Practice invitation'
   return 'Appointment booked'
 }
 

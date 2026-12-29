@@ -5,12 +5,14 @@ import { Button, Card, ModalCloseButton, SearchBar, StatusBadge } from '../compo
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import {
   createSuperAdminTenant,
+  listPracticeOnboarding,
   listSuperAdminTenants,
   planOptions,
   setupReadyCount,
   tenantStatusOptions,
   type SuperAdminTenantSummary,
 } from '../lib/superAdmin'
+import { onboardingStatusLabel as formatOnboardingStatus } from '../lib/onboardingClient'
 
 function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {
   if (status === 'active') return 'success'
@@ -41,12 +43,15 @@ export function SuperAdminPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
+  const [onboardingByTenant, setOnboardingByTenant] = useState<Record<string, string>>({})
 
   const loadTenants = async () => {
     setLoading(true)
     setError('')
     try {
-      setTenants(await listSuperAdminTenants())
+      const [nextTenants, onboardingRows] = await Promise.all([listSuperAdminTenants(), listPracticeOnboarding()])
+      setTenants(nextTenants)
+      setOnboardingByTenant(Object.fromEntries(onboardingRows.map((row) => [row.tenant_id, row.onboarding_status])))
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Practices could not be loaded.')
     } finally {
@@ -119,6 +124,7 @@ export function SuperAdminPage() {
               <span>Status</span>
               <span>Staff</span>
               <span>Patients</span>
+              <span>Onboarding</span>
               <span>Health</span>
             </div>
             {filteredTenants.map((tenant) => {
@@ -133,6 +139,9 @@ export function SuperAdminPage() {
                   <StatusBadge tone={statusTone(tenant.tenant_status)}>{tenant.tenant_status}</StatusBadge>
                   <span>{tenant.staff_active_count} active</span>
                   <span>{tenant.active_patients_count}</span>
+                  <StatusBadge tone={onboardingByTenant[tenant.tenant_id] === 'setup_done' || !onboardingByTenant[tenant.tenant_id] ? 'success' : 'warning'}>
+                    {formatOnboardingStatus(onboardingByTenant[tenant.tenant_id])}
+                  </StatusBadge>
                   <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
                 </Link>
               )
@@ -169,6 +178,10 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
       showErrorNotice('Enter the practice name.')
       return
     }
+    if (!contactEmail.trim()) {
+      showErrorNotice('Enter the contact email. The practice admin uses it to finish setup.')
+      return
+    }
     setSaving(true)
     try {
       await createSuperAdminTenant({
@@ -180,7 +193,7 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
         plan_code: planCode,
         tenant_status: 'trial',
       })
-      showSuccessNotice('Practice created with default setup, billing settings, and Johannesburg timezone.')
+      showSuccessNotice('Practice created. The primary contact is the main admin and will receive a link to finish the practice details.')
       await onCreated()
     } catch (createError) {
       showErrorNotice(createError instanceof Error ? createError.message : 'The practice could not be created.')
@@ -214,8 +227,8 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
               <input value={contactName} onChange={(event) => setContactName(event.target.value)} />
             </label>
             <label>
-              <span>Contact email</span>
-              <input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} />
+              <span>Contact email *</span>
+              <input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} required />
             </label>
             <label>
               <span>Contact phone</span>
@@ -229,7 +242,7 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
                 ))}
               </select>
             </label>
-            <p className="super-admin-privacy-note">This creates practice setup only. Super Admin cannot open patient notes, diagnoses, ID numbers, or other patient records from this screen. Use fictional details while testing.</p>
+            <p className="super-admin-privacy-note">This creates the practice and invites the primary contact as the main admin. Super Admin cannot fill in the practice details form. Use fictional details while testing.</p>
           </div>
           <div className="modal-footer">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>

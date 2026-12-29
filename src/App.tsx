@@ -5872,6 +5872,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-onboarding', title: 'Practice onboarding', version: '0.9.2', summary: 'New practices receive an invite to finish their details, then complete branding, banking, VAT, and price lists on first login.', releaseDate: '2026-12-29', visibleToRoles: 'Admin' },
     { id: 'update-email-2', title: 'Patient Link codes and invoice emails', version: '0.9.1', summary: 'Patient Link can email a verification code, and issued invoices can be emailed with the PDF attached.', releaseDate: '2026-12-29', visibleToRoles: 'Admin, Finance, Receptionist' },
     { id: 'update-email-1', title: 'Booking emails', version: '0.9.0', summary: 'Appointment confirmations, changes, cancellations, and reminders can be queued. Patient email stays optional and is encouraged for those messages.', releaseDate: '2026-12-29', visibleToRoles: 'Admin, Therapist, Receptionist' },
     { id: 'update-0', title: 'Password recovery', version: '0.8.0', summary: 'Added Forgot Password, reset-password, and signed-in Change Password. Database security hardening is included as a migration file only.', releaseDate: '2026-12-24', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },

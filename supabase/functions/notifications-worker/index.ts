@@ -24,6 +24,8 @@ const NOTIFICATION_EVENT_TYPES = [
   'booking_cancelled',
   'invoice_issued',
   'statement_available',
+  'practice_onboarding_invited',
+  'practice_staff_invited',
 ] as const
 
 const NOTIFICATION_JOB_TYPES = [
@@ -31,6 +33,7 @@ const NOTIFICATION_JOB_TYPES = [
   'payment_due',
   'invoice_available',
   'statement_available',
+  'practice_onboarding_reminder',
 ] as const
 
 type OutboxEvent = {
@@ -42,6 +45,7 @@ type OutboxEvent = {
   invoice_id: string | null
   patient_id: string | null
   attempt_count: number
+  payload?: Record<string, unknown> | null
 }
 
 type ScheduledJob = {
@@ -86,11 +90,6 @@ Deno.serve(async (request) => {
     return json({ error: 'method_not_allowed' }, 405)
   }
 
-  const workerSecret = Deno.env.get('NOTIFICATIONS_WORKER_SECRET') ?? ''
-  if (!workerSecret || !authorized(request, workerSecret)) {
-    return json({ error: 'unauthorized' }, 401)
-  }
-
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
   if (!supabaseUrl || !serviceRoleKey) {
@@ -100,8 +99,13 @@ Deno.serve(async (request) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+  const secrets = await loadWorkerSecrets(supabase)
+  if (!secrets.workerSecret || !authorized(request, secrets.workerSecret)) {
+    return json({ error: 'unauthorized' }, 401)
+  }
+
   const workerId = `notifications-worker:${crypto.randomUUID()}`
-  const dryRun = !(Deno.env.get('RESEND_API_KEY') ?? '').trim()
+  const dryRun = !secrets.resendApiKey
   const summary: WorkerSummary = {
     dry_run: dryRun,
     events_claimed: 0,
@@ -157,7 +161,7 @@ Deno.serve(async (request) => {
     summary.requests_claimed = requests.length
     for (const communicationRequest of requests) {
       try {
-        const delivered = await deliverRequest(supabase, communicationRequest, dryRun)
+        const delivered = await deliverRequest(supabase, communicationRequest, dryRun, secrets.resendApiKey)
         if (delivered === 'sent') summary.sent += 1
         if (delivered === 'dry_run') summary.dry_run_marked += 1
         if (delivered === 'skipped') summary.skipped += 1
@@ -178,7 +182,36 @@ Deno.serve(async (request) => {
 function authorized(request: Request, secret: string) {
   const header = request.headers.get('Authorization') ?? ''
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
-  return token.length === secret.length && token === secret
+  return secretsMatch(token, secret)
+}
+
+function secretsMatch(left: string, right: string) {
+  const encoder = new TextEncoder()
+  const leftBytes = encoder.encode(left)
+  const rightBytes = encoder.encode(right)
+  const length = Math.max(leftBytes.length, rightBytes.length)
+  let diff = leftBytes.length === rightBytes.length ? 0 : 1
+  for (let index = 0; index < length; index += 1) {
+    diff |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0)
+  }
+  return diff === 0
+}
+
+async function loadWorkerSecrets(supabase: SupabaseClient) {
+  const envResend = (Deno.env.get('RESEND_API_KEY') ?? '').trim()
+  const envWorkerSecret = (Deno.env.get('NOTIFICATIONS_WORKER_SECRET') ?? '').trim()
+  if (envResend && envWorkerSecret) {
+    return { resendApiKey: envResend, workerSecret: envWorkerSecret }
+  }
+
+  const vault = await supabase.rpc('get_notifications_worker_secrets')
+  const row = Array.isArray(vault.data) ? vault.data[0] : vault.data
+  const vaultResend = typeof row?.resend_api_key === 'string' ? row.resend_api_key.trim() : ''
+  const vaultWorkerSecret = typeof row?.worker_secret === 'string' ? row.worker_secret.trim() : ''
+  return {
+    resendApiKey: envResend || vaultResend,
+    workerSecret: envWorkerSecret || vaultWorkerSecret,
+  }
 }
 
 async function claimRows<T>(supabase: SupabaseClient, fn: string, workerId: string) {
@@ -188,6 +221,9 @@ async function claimRows<T>(supabase: SupabaseClient, fn: string, workerId: stri
 }
 
 async function prepareEvent(supabase: SupabaseClient, event: OutboxEvent): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (event.event_type === 'practice_onboarding_invited' || event.event_type === 'practice_staff_invited') {
+    return preparePracticeEmail(supabase, event.tenant_id, event.event_type === 'practice_staff_invited' ? 'practice_staff_invite' : 'practice_onboarding_invite', event.idempotency_key, event.payload ?? {})
+  }
   if (event.event_type === 'invoice_issued') return prepareInvoice(supabase, event.tenant_id, event.invoice_id, 'invoice_available', event.idempotency_key)
   if (event.event_type === 'statement_available') return prepareStatement(supabase, event)
   if (!event.booking_id) return 'skipped'
@@ -225,6 +261,10 @@ async function prepareJob(supabase: SupabaseClient, job: ScheduledJob): Promise<
     return outcome
   }
 
+  if (job.job_type === 'practice_onboarding_reminder') {
+    return prepareOnboardingReminder(supabase, job)
+  }
+
   if (job.job_type === 'statement_available') {
     await finishJob(supabase, job.id, '', 'completed', null)
     return 'skipped'
@@ -232,6 +272,85 @@ async function prepareJob(supabase: SupabaseClient, job: ScheduledJob): Promise<
 
   await finishJob(supabase, job.id, '', 'cancelled', 'unsupported_job')
   return 'skipped'
+}
+
+function payloadText(payload: Record<string, unknown>, key: string) {
+  const value = payload[key]
+  return typeof value === 'string' ? value : ''
+}
+
+async function preparePracticeEmail(
+  supabase: SupabaseClient,
+  tenantId: string,
+  kind: EmailKind,
+  idempotencyKey: string,
+  payload: Record<string, unknown>,
+): Promise<'queued' | 'blocked' | 'skipped'> {
+  const recipientEmail = payloadText(payload, 'recipient_email').trim().toLowerCase()
+  const practiceName = payloadText(payload, 'practice_name') || 'Your practice'
+  const rendered = renderBrandedEmail({
+    kind,
+    practiceName,
+    merge: {
+      contact_name: payloadText(payload, 'contact_name') || 'there',
+      practice_name: practiceName,
+      onboarding_url: payloadText(payload, 'onboarding_url'),
+      staff_role: payloadText(payload, 'staff_role'),
+    },
+  })
+
+  const missingRecipient = !recipientEmail.includes('@')
+  const status = missingRecipient ? 'cancelled' : 'ready'
+  const { error } = await supabase.from('communication_requests').insert({
+    tenant_id: tenantId,
+    recipient_type: 'tenant_admin',
+    recipient_email: missingRecipient ? null : recipientEmail,
+    channel: 'email',
+    template_key: templateKeyForKind(kind),
+    template_version: 'email-v1',
+    approved_merge_fields: { ...rendered.merge, email_kind: kind, reply_to: '' },
+    subject: rendered.subject,
+    status,
+    delivery_status: status === 'ready' ? 'pending' : null,
+    last_error: missingRecipient ? 'missing_recipient_email' : null,
+    error_summary: missingRecipient ? 'missing_recipient_email' : null,
+    idempotency_key: `request:${kind}:${idempotencyKey}`,
+  })
+  if (error && error.code !== '23505') throw new Error(error.message)
+  return missingRecipient ? 'skipped' : 'queued'
+}
+
+async function prepareOnboardingReminder(supabase: SupabaseClient, job: ScheduledJob): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (job.target_entity_type !== 'practice_onboarding' || !job.target_entity_id) {
+    await finishJob(supabase, job.id, '', 'cancelled', 'missing_onboarding')
+    return 'skipped'
+  }
+
+  const rotated = await supabase.rpc('rotate_practice_onboarding_reminder_token', {
+    target_onboarding_id: job.target_entity_id,
+  })
+  if (rotated.error) throw new Error(rotated.error.message)
+  const payload = (rotated.data ?? {}) as Record<string, unknown>
+  if (payload.ok !== true) {
+    await finishJob(supabase, job.id, '', 'cancelled', 'details_already_finished')
+    return 'skipped'
+  }
+
+  const outcome = await preparePracticeEmail(
+    supabase,
+    job.tenant_id,
+    'practice_onboarding_reminder',
+    job.idempotency_key,
+    payload,
+  )
+  const stamp = job.idempotency_key.endsWith(':24h')
+    ? 'reminder_24h_queued_at'
+    : job.idempotency_key.endsWith(':3d')
+      ? 'reminder_3d_queued_at'
+      : 'reminder_7d_queued_at'
+  await supabase.from('practice_onboarding').update({ [stamp]: new Date().toISOString() }).eq('id', job.target_entity_id)
+  await finishJob(supabase, job.id, '', 'completed', null)
+  return outcome
 }
 
 async function prepareBooking(
@@ -589,7 +708,7 @@ async function insertRequest(supabase: SupabaseClient, input: {
   return 'queued'
 }
 
-async function deliverRequest(supabase: SupabaseClient, request: CommunicationRequest, dryRun: boolean) {
+async function deliverRequest(supabase: SupabaseClient, request: CommunicationRequest, dryRun: boolean, resendApiKey: string) {
   const merge = recordOfStrings(request.approved_merge_fields)
   const kind = (merge.email_kind || 'booking_confirmed') as EmailKind
   const practiceName = merge.practice_name || 'Your practice'
@@ -647,7 +766,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
       attachment: attachment ? { filename: attachment.filename, bytes: attachment.bytes.byteLength } : null,
     }))
   } else {
-    providerMessageId = await sendWithResend({
+    providerMessageId = await sendWithResend(resendApiKey, {
       from: fromHeader(practiceName),
       to,
       replyTo: merge.reply_to || null,
@@ -721,16 +840,18 @@ async function ensureInvoicePdfAttachment(supabase: SupabaseClient, tenantId: st
   }>(supabase, 'invoices', invoiceId, tenantId, 'id, invoice_number, draft_reference, invoice_date, due_date, invoice_status, payment_status, currency_code, subtotal_amount, tax_total, total_amount, amount_paid, balance_due')
   if (!invoice) throw new Error('invoice_pdf_invoice_missing')
 
-  const [issuerResult, partyResult, linesResult] = await Promise.all([
+  const [issuerResult, partyResult, linesResult, vatResult] = await Promise.all([
     supabase.from('invoice_issuer_snapshots').select('*').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).limit(1).maybeSingle(),
     supabase.from('invoice_party_snapshots').select('*').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).limit(1).maybeSingle(),
     supabase.from('invoice_lines').select('procedure_name, procedure_code, description, service_date, quantity, unit_price, line_total, currency_code, icd10_code, line_order').eq('tenant_id', tenantId).eq('invoice_id', invoiceId).is('deleted_at', null).order('line_order'),
+    supabase.from('billing_settings').select('vat_registered').eq('tenant_id', tenantId).is('deleted_at', null).limit(1).maybeSingle(),
   ])
   const firstError = [issuerResult.error, partyResult.error, linesResult.error].find(Boolean)
   if (firstError) throw new Error(firstError.message)
+  const vatRegistered = !vatResult.error && Boolean((vatResult.data as { vat_registered?: boolean } | null)?.vat_registered)
 
   const definition = buildInvoicePdfDefinition({
-    invoice,
+    invoice: { ...invoice, vat_registered: vatRegistered },
     issuer: (issuerResult.data as InvoicePdfIssuer | null) ?? null,
     party: (partyResult.data as InvoicePdfParty | null) ?? null,
     lines: ((linesResult.data ?? []) as InvoicePdfLine[]),
@@ -762,8 +883,7 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary)
 }
 
-async function sendWithResend(message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; attachment?: InvoicePdfAttachment | null }) {
-  const apiKey = Deno.env.get('RESEND_API_KEY') ?? ''
+async function sendWithResend(apiKey: string, message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; attachment?: InvoicePdfAttachment | null }) {
   let response: Response
   try {
     response = await fetch('https://api.resend.com/emails', {

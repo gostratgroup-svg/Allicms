@@ -71,5 +71,29 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
   assert.match(pdf, /INV-1001/)
   assert.match(pdf, /Example Practice/)
   assert.match(pdf, /Follow-up session/)
+  assert.match(pdf, /\(TAX\)/)
+  assert.doesNotMatch(pdf, /\(VAT\)/)
+  assert.equal(definition.totals.some((row) => row[0] === 'Tax'), true)
   assert.equal(safePdfFilename('invoice-INV-1001'), 'invoice-inv-1001.pdf')
+
+  const vatDefinition = buildInvoicePdfDefinition({
+    invoice: {
+      invoice_number: 'INV-1001',
+      invoice_date: '2026-07-01',
+      due_date: '2026-07-08',
+      invoice_status: 'awaiting_payment',
+      payment_status: 'unpaid',
+      currency_code: 'ZAR',
+      subtotal_amount: 850,
+      tax_total: 127.5,
+      total_amount: 977.5,
+      amount_paid: 0,
+      balance_due: 977.5,
+      vat_registered: true,
+    },
+    issuer: null,
+    party: null,
+    lines: [],
+  })
+  assert.equal(vatDefinition.totals.some((row) => row[0] === 'VAT'), true)
 })

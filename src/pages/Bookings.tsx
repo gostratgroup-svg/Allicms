@@ -10,6 +10,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { PATIENT_EMAIL_HELPER_TEXT, isValidEmailAddress } from '../lib/notifications/bookingContact'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
+import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
 import { SessionsPage } from './Sessions'
 
@@ -745,6 +746,7 @@ export function BookingsPage() {
   const [formState, setFormState] = useState<BookingFormState>(emptyBookingForm)
   const [procedureSelections, setProcedureSelections] = useState<ProcedureSelection[]>([])
   const [loading, setLoading] = useState(true)
+  const [bookingsLocked, setBookingsLocked] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -965,6 +967,11 @@ export function BookingsPage() {
       setLoadError('')
       setSaveError('')
       setSuccessMessage('')
+      const priceGate = onboardingClient()
+      if (priceGate && tenantId) {
+        const gate = await priceGate.rpc('practice_bookings_locked', { target_tenant_id: tenantId })
+        if (!gate.error) setBookingsLocked(gate.data === true)
+      }
 
       const [
         patientsResult,
@@ -2075,6 +2082,15 @@ export function BookingsPage() {
         title="Bookings unavailable"
         description={loadError}
         actions={!isSupabaseConfigured ? undefined : <Button variant="secondary" onClick={() => window.location.reload()}>Retry</Button>}
+      />
+    )
+  }
+
+  if (bookingsLocked) {
+    return (
+      <ErrorState
+        title="Bookings are locked"
+        description="Add at least one active price list with items before booking appointments."
       />
     )
   }
