@@ -49,7 +49,8 @@ Deno.serve(async (request) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  const dryRun = !(Deno.env.get('RESEND_API_KEY') ?? '').trim()
+  const resendApiKey = await loadResendApiKey(supabase)
+  const dryRun = !resendApiKey
   const verificationCode = sixDigitCode()
   const ipHash = await sha256Hex(clientIp(request))
 
@@ -110,7 +111,7 @@ Deno.serve(async (request) => {
         expires_at: challenge.expires_at,
       }))
     } else {
-      await sendWithResend({
+      await sendWithResend(resendApiKey, {
         from: fromHeader(practice.practiceName),
         to: destination.email,
         replyTo: practice.replyTo,
@@ -242,8 +243,15 @@ function formatExpiry(value: string, timeZone: string) {
   }).format(parsed)
 }
 
-async function sendWithResend(message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string }) {
-  const apiKey = Deno.env.get('RESEND_API_KEY') ?? ''
+async function loadResendApiKey(supabase: ReturnType<typeof createClient>) {
+  const envKey = (Deno.env.get('RESEND_API_KEY') ?? '').trim()
+  if (envKey) return envKey
+  const vault = await supabase.rpc('get_notifications_worker_secrets')
+  const row = Array.isArray(vault.data) ? vault.data[0] : vault.data
+  return typeof row?.resend_api_key === 'string' ? row.resend_api_key.trim() : ''
+}
+
+async function sendWithResend(apiKey: string, message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string }) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {

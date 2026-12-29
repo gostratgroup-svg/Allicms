@@ -90,11 +90,6 @@ Deno.serve(async (request) => {
     return json({ error: 'method_not_allowed' }, 405)
   }
 
-  const workerSecret = Deno.env.get('NOTIFICATIONS_WORKER_SECRET') ?? ''
-  if (!workerSecret || !authorized(request, workerSecret)) {
-    return json({ error: 'unauthorized' }, 401)
-  }
-
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
   if (!supabaseUrl || !serviceRoleKey) {
@@ -104,8 +99,13 @@ Deno.serve(async (request) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+  const secrets = await loadWorkerSecrets(supabase)
+  if (!secrets.workerSecret || !authorized(request, secrets.workerSecret)) {
+    return json({ error: 'unauthorized' }, 401)
+  }
+
   const workerId = `notifications-worker:${crypto.randomUUID()}`
-  const dryRun = !(Deno.env.get('RESEND_API_KEY') ?? '').trim()
+  const dryRun = !secrets.resendApiKey
   const summary: WorkerSummary = {
     dry_run: dryRun,
     events_claimed: 0,
@@ -161,7 +161,7 @@ Deno.serve(async (request) => {
     summary.requests_claimed = requests.length
     for (const communicationRequest of requests) {
       try {
-        const delivered = await deliverRequest(supabase, communicationRequest, dryRun)
+        const delivered = await deliverRequest(supabase, communicationRequest, dryRun, secrets.resendApiKey)
         if (delivered === 'sent') summary.sent += 1
         if (delivered === 'dry_run') summary.dry_run_marked += 1
         if (delivered === 'skipped') summary.skipped += 1
@@ -182,7 +182,36 @@ Deno.serve(async (request) => {
 function authorized(request: Request, secret: string) {
   const header = request.headers.get('Authorization') ?? ''
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
-  return token.length === secret.length && token === secret
+  return secretsMatch(token, secret)
+}
+
+function secretsMatch(left: string, right: string) {
+  const encoder = new TextEncoder()
+  const leftBytes = encoder.encode(left)
+  const rightBytes = encoder.encode(right)
+  const length = Math.max(leftBytes.length, rightBytes.length)
+  let diff = leftBytes.length === rightBytes.length ? 0 : 1
+  for (let index = 0; index < length; index += 1) {
+    diff |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0)
+  }
+  return diff === 0
+}
+
+async function loadWorkerSecrets(supabase: SupabaseClient) {
+  const envResend = (Deno.env.get('RESEND_API_KEY') ?? '').trim()
+  const envWorkerSecret = (Deno.env.get('NOTIFICATIONS_WORKER_SECRET') ?? '').trim()
+  if (envResend && envWorkerSecret) {
+    return { resendApiKey: envResend, workerSecret: envWorkerSecret }
+  }
+
+  const vault = await supabase.rpc('get_notifications_worker_secrets')
+  const row = Array.isArray(vault.data) ? vault.data[0] : vault.data
+  const vaultResend = typeof row?.resend_api_key === 'string' ? row.resend_api_key.trim() : ''
+  const vaultWorkerSecret = typeof row?.worker_secret === 'string' ? row.worker_secret.trim() : ''
+  return {
+    resendApiKey: envResend || vaultResend,
+    workerSecret: envWorkerSecret || vaultWorkerSecret,
+  }
 }
 
 async function claimRows<T>(supabase: SupabaseClient, fn: string, workerId: string) {
@@ -679,7 +708,7 @@ async function insertRequest(supabase: SupabaseClient, input: {
   return 'queued'
 }
 
-async function deliverRequest(supabase: SupabaseClient, request: CommunicationRequest, dryRun: boolean) {
+async function deliverRequest(supabase: SupabaseClient, request: CommunicationRequest, dryRun: boolean, resendApiKey: string) {
   const merge = recordOfStrings(request.approved_merge_fields)
   const kind = (merge.email_kind || 'booking_confirmed') as EmailKind
   const practiceName = merge.practice_name || 'Your practice'
@@ -737,7 +766,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
       attachment: attachment ? { filename: attachment.filename, bytes: attachment.bytes.byteLength } : null,
     }))
   } else {
-    providerMessageId = await sendWithResend({
+    providerMessageId = await sendWithResend(resendApiKey, {
       from: fromHeader(practiceName),
       to,
       replyTo: merge.reply_to || null,
@@ -854,8 +883,7 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary)
 }
 
-async function sendWithResend(message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; attachment?: InvoicePdfAttachment | null }) {
-  const apiKey = Deno.env.get('RESEND_API_KEY') ?? ''
+async function sendWithResend(apiKey: string, message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; attachment?: InvoicePdfAttachment | null }) {
   let response: Response
   try {
     response = await fetch('https://api.resend.com/emails', {
