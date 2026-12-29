@@ -80,7 +80,23 @@ export type SuperAdminHealthIssue = {
   severity: 'danger' | 'warning'
   category: string
   summary: string
+  count: number
 }
+
+export type SuperAdminHealthPractice = {
+  tenant_id: string
+  practice_name: string
+  severity: 'danger' | 'warning'
+  issues: SuperAdminHealthIssue[]
+}
+
+export type SuperAdminQueueSignal = {
+  tenant_id: string
+  failed_count: number
+  stuck_count: number
+}
+
+export const STUCK_PENDING_HOURS = 24
 
 export type SuperAdminAuditLog = {
   id: string
@@ -393,69 +409,96 @@ export function formatPlanLimits(plan: Pick<SuperAdminPlan, 'user_min' | 'user_m
   return `${plan.user_min}+ users`
 }
 
-export function buildSuperAdminHealthIssues(
+function isOlderThanStuckThreshold(value: string | null | undefined, now: number) {
+  if (!value) return false
+  const timestamp = new Date(value).getTime()
+  return !Number.isNaN(timestamp) && now - timestamp >= STUCK_PENDING_HOURS * 60 * 60 * 1000
+}
+
+export async function listSuperAdminQueueSignals() {
+  const client = requireClient()
+  const [{ data: workflowRows, error: workflowError }, { data: communicationRows, error: communicationError }] = await Promise.all([
+    client
+      .from('workflow_event_outbox')
+      .select('tenant_id, processing_status, available_at, created_at, locked_at')
+      .is('deleted_at', null)
+      .in('processing_status', ['pending', 'scheduled', 'processing', 'failed', 'dead_lettered']),
+    client
+      .from('communication_requests')
+      .select('tenant_id, status, scheduled_send_at, created_at, locked_at')
+      .is('deleted_at', null)
+      .in('status', ['draft', 'ready', 'scheduled', 'processing', 'failed']),
+  ])
+
+  if (workflowError) throw new Error(readErrorMessage(workflowError, 'Workflow health could not be loaded.'))
+  if (communicationError) throw new Error(readErrorMessage(communicationError, 'Notification health could not be loaded.'))
+
+  const now = Date.now()
+  const signals = new Map<string, SuperAdminQueueSignal>()
+  const bump = (tenantId: string, field: 'failed_count' | 'stuck_count') => {
+    const current = signals.get(tenantId) ?? { tenant_id: tenantId, failed_count: 0, stuck_count: 0 }
+    current[field] += 1
+    signals.set(tenantId, current)
+  }
+
+  for (const row of workflowRows ?? []) {
+    if (row.processing_status === 'failed' || row.processing_status === 'dead_lettered') {
+      bump(row.tenant_id, 'failed_count')
+      continue
+    }
+    const stuckFrom = row.processing_status === 'processing' ? row.locked_at || row.available_at || row.created_at : row.available_at || row.created_at
+    if (isOlderThanStuckThreshold(stuckFrom, now)) bump(row.tenant_id, 'stuck_count')
+  }
+
+  for (const row of communicationRows ?? []) {
+    if (row.status === 'failed') {
+      bump(row.tenant_id, 'failed_count')
+      continue
+    }
+    const stuckFrom = row.status === 'processing'
+      ? row.locked_at || row.scheduled_send_at || row.created_at
+      : row.scheduled_send_at || row.created_at
+    if (isOlderThanStuckThreshold(stuckFrom, now)) bump(row.tenant_id, 'stuck_count')
+  }
+
+  return [...signals.values()]
+}
+
+export function buildSuperAdminHealthPractices(
   tenants: SuperAdminTenantSummary[],
-  users: SuperAdminPlatformUser[],
-): SuperAdminHealthIssue[] {
-  const issues: SuperAdminHealthIssue[] = []
+  queueSignals: SuperAdminQueueSignal[],
+): SuperAdminHealthPractice[] {
+  const signalsByTenant = new Map(queueSignals.map((signal) => [signal.tenant_id, signal]))
+  const practices: SuperAdminHealthPractice[] = []
 
   for (const tenant of tenants) {
-    if (tenant.failed_queue_count > 0) {
+    const issues: SuperAdminHealthIssue[] = []
+    const signal = signalsByTenant.get(tenant.tenant_id)
+    const failedCount = signal?.failed_count ?? tenant.failed_queue_count
+    const stuckCount = signal?.stuck_count ?? 0
+    const isLivePractice = tenant.tenant_status === 'active'
+
+    if (failedCount > 0) {
       issues.push({
         id: `${tenant.tenant_id}-failed`,
         tenant_id: tenant.tenant_id,
         practice_name: tenant.practice_name,
         severity: 'danger',
-        category: 'Failed queue',
-        summary: `${tenant.failed_queue_count} failed notification or workflow event${tenant.failed_queue_count === 1 ? '' : 's'}`,
-      })
-    }
-    if (tenant.pending_queue_count > 0) {
-      issues.push({
-        id: `${tenant.tenant_id}-pending`,
-        tenant_id: tenant.tenant_id,
-        practice_name: tenant.practice_name,
-        severity: 'warning',
-        category: 'Pending queue',
-        summary: `${tenant.pending_queue_count} pending or stuck event${tenant.pending_queue_count === 1 ? '' : 's'}`,
+        category: 'Failed sends or jobs',
+        summary: `${failedCount} failed send${failedCount === 1 ? '' : 's'} or job${failedCount === 1 ? '' : 's'}`,
+        count: failedCount,
       })
     }
 
-    const missingSetup = [
-      !tenant.has_practice_email ? 'practice email' : null,
-      !tenant.has_price_list ? 'services' : null,
-      !tenant.has_billing_settings ? 'billing' : null,
-    ].filter(Boolean)
-    if (missingSetup.length > 0) {
-      issues.push({
-        id: `${tenant.tenant_id}-setup`,
-        tenant_id: tenant.tenant_id,
-        practice_name: tenant.practice_name,
-        severity: 'warning',
-        category: 'Incomplete setup',
-        summary: `Missing ${missingSetup.join(', ')}`,
-      })
-    }
-
-    if (tenant.staff_active_count === 0) {
+    if (tenant.staff_active_count === 0 && tenant.tenant_status !== 'cancelled' && tenant.tenant_status !== 'archived') {
       issues.push({
         id: `${tenant.tenant_id}-staff`,
         tenant_id: tenant.tenant_id,
         practice_name: tenant.practice_name,
         severity: 'danger',
-        category: 'Staff access',
-        summary: 'No active staff can sign in to this practice',
-      })
-    }
-
-    if (!tenant.plan_code) {
-      issues.push({
-        id: `${tenant.tenant_id}-plan`,
-        tenant_id: tenant.tenant_id,
-        practice_name: tenant.practice_name,
-        severity: 'warning',
-        category: 'Plan',
-        summary: 'No plan is assigned',
+        category: 'Cannot operate',
+        summary: 'No active staff can sign in',
+        count: 1,
       })
     }
 
@@ -464,9 +507,22 @@ export function buildSuperAdminHealthIssues(
         id: `${tenant.tenant_id}-suspended`,
         tenant_id: tenant.tenant_id,
         practice_name: tenant.practice_name,
-        severity: 'warning',
-        category: 'Practice status',
+        severity: 'danger',
+        category: 'Cannot operate',
         summary: 'Practice is suspended',
+        count: 1,
+      })
+    }
+
+    if (stuckCount > 0) {
+      issues.push({
+        id: `${tenant.tenant_id}-stuck`,
+        tenant_id: tenant.tenant_id,
+        practice_name: tenant.practice_name,
+        severity: 'warning',
+        category: 'Stuck queue',
+        summary: `${stuckCount} event${stuckCount === 1 ? '' : 's'} pending for more than ${STUCK_PENDING_HOURS} hours`,
+        count: stuckCount,
       })
     }
 
@@ -478,32 +534,52 @@ export function buildSuperAdminHealthIssues(
           tenant_id: tenant.tenant_id,
           practice_name: tenant.practice_name,
           severity: 'warning',
-          category: 'Trial',
+          category: 'Expired trial',
           summary: 'Trial end date has passed',
+          count: 1,
         })
       }
     }
-  }
 
-  const inactiveByTenant = new Map<string, { name: string; count: number }>()
-  for (const user of users) {
-    if (!user.tenant_id || user.is_active) continue
-    const current = inactiveByTenant.get(user.tenant_id) ?? { name: user.practice_name, count: 0 }
-    current.count += 1
-    inactiveByTenant.set(user.tenant_id, current)
-  }
-  for (const [tenantId, value] of inactiveByTenant) {
-    issues.push({
-      id: `${tenantId}-inactive`,
-      tenant_id: tenantId,
-      practice_name: value.name,
-      severity: 'warning',
-      category: 'Staff access',
-      summary: `${value.count} inactive staff account${value.count === 1 ? '' : 's'}`,
+    if (isLivePractice && !tenant.plan_code) {
+      issues.push({
+        id: `${tenant.tenant_id}-plan`,
+        tenant_id: tenant.tenant_id,
+        practice_name: tenant.practice_name,
+        severity: 'warning',
+        category: 'No plan',
+        summary: 'Live practice has no plan assigned',
+        count: 1,
+      })
+    }
+
+    if (isLivePractice && (!tenant.has_billing_settings || !tenant.has_price_list)) {
+      const missing = [
+        !tenant.has_price_list ? 'services' : null,
+        !tenant.has_billing_settings ? 'billing settings' : null,
+      ].filter(Boolean)
+      issues.push({
+        id: `${tenant.tenant_id}-setup`,
+        tenant_id: tenant.tenant_id,
+        practice_name: tenant.practice_name,
+        severity: 'warning',
+        category: 'Blocked setup',
+        summary: `Live practice is missing ${missing.join(' and ')}`,
+        count: missing.length,
+      })
+    }
+
+    if (issues.length === 0) continue
+
+    practices.push({
+      tenant_id: tenant.tenant_id,
+      practice_name: tenant.practice_name,
+      severity: issues.some((issue) => issue.severity === 'danger') ? 'danger' : 'warning',
+      issues,
     })
   }
 
-  return issues.sort((left, right) => {
+  return practices.sort((left, right) => {
     if (left.severity !== right.severity) return left.severity === 'danger' ? -1 : 1
     return left.practice_name.localeCompare(right.practice_name)
   })

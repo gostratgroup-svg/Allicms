@@ -3,16 +3,17 @@ import { Link } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card, StatusBadge } from '../components/ui'
 import {
-  buildSuperAdminHealthIssues,
+  buildSuperAdminHealthPractices,
+  listSuperAdminQueueSignals,
   listSuperAdminTenants,
-  listSuperAdminUsers,
-  type SuperAdminHealthIssue,
+  STUCK_PENDING_HOURS,
+  type SuperAdminHealthPractice,
   type SuperAdminTenantSummary,
 } from '../lib/superAdmin'
 
 export function SuperAdminHealthPage() {
   const [tenants, setTenants] = useState<SuperAdminTenantSummary[]>([])
-  const [issues, setIssues] = useState<SuperAdminHealthIssue[]>([])
+  const [practices, setPractices] = useState<SuperAdminHealthPractice[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -20,9 +21,9 @@ export function SuperAdminHealthPage() {
     setLoading(true)
     setError('')
     try {
-      const [nextTenants, nextUsers] = await Promise.all([listSuperAdminTenants(), listSuperAdminUsers()])
+      const [nextTenants, nextSignals] = await Promise.all([listSuperAdminTenants(), listSuperAdminQueueSignals()])
       setTenants(nextTenants)
-      setIssues(buildSuperAdminHealthIssues(nextTenants, nextUsers))
+      setPractices(buildSuperAdminHealthPractices(nextTenants, nextSignals))
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Platform health could not be loaded.')
     } finally {
@@ -34,15 +35,19 @@ export function SuperAdminHealthPage() {
     void loadHealth()
   }, [])
 
-  const counts = useMemo(() => ({
-    practices: tenants.length,
-    failed: tenants.reduce((total, tenant) => total + tenant.failed_queue_count, 0),
-    pending: tenants.reduce((total, tenant) => total + tenant.pending_queue_count, 0),
-    setup: tenants.filter((tenant) => !tenant.has_practice_email || !tenant.has_price_list || !tenant.has_billing_settings).length,
-    issues: issues.length,
-  }), [issues.length, tenants])
+  const counts = useMemo(() => {
+    const issues = practices.flatMap((practice) => practice.issues)
+    return {
+      practices: tenants.length,
+      attention: practices.length,
+      critical: practices.filter((practice) => practice.severity === 'danger').length,
+      failed: issues.filter((issue) => issue.category === 'Failed sends or jobs').reduce((total, issue) => total + issue.count, 0),
+      stuck: issues.filter((issue) => issue.category === 'Stuck queue').reduce((total, issue) => total + issue.count, 0),
+      issues: issues.length,
+    }
+  }, [practices, tenants.length])
 
-  const needsAttention = issues.length > 0
+  const needsAttention = practices.length > 0
 
   return (
     <div className="super-admin-console">
@@ -50,7 +55,7 @@ export function SuperAdminHealthPage() {
         <div>
           <p>Platform</p>
           <h2>Platform Health</h2>
-          <span>See whether any practice has failed work, stuck queues, incomplete setup, or staff access problems.</span>
+          <span>Only shows problems that need a Super Admin to act. Normal pending work and minor setup gaps are left out.</span>
         </div>
       </header>
 
@@ -68,11 +73,15 @@ export function SuperAdminHealthPage() {
           <Card className={`super-admin-health-banner ${needsAttention ? 'needs-attention' : 'all-good'}`}>
             <div>
               <p>{needsAttention ? 'Needs attention' : 'All good'}</p>
-              <h3>{needsAttention ? `${counts.issues} issue${counts.issues === 1 ? '' : 's'} across the platform` : 'No platform issues found'}</h3>
+              <h3>
+                {needsAttention
+                  ? `${counts.attention} practice${counts.attention === 1 ? '' : 's'} need attention`
+                  : 'No platform issues found'}
+              </h3>
               <span>
                 {needsAttention
-                  ? 'Open a practice from the list below to review setup, staff, and queue health.'
-                  : 'Practices have no failed queues, pending queues, setup gaps, or staff access problems in the current records.'}
+                  ? `${counts.issues} actionable issue${counts.issues === 1 ? '' : 's'}, with critical practices listed first.`
+                  : 'No failed jobs, stuck queues, blocked practices, expired trials, or live practices without a plan.'}
               </span>
             </div>
             <StatusBadge tone={needsAttention ? 'warning' : 'success'}>{needsAttention ? 'Needs attention' : 'All good'}</StatusBadge>
@@ -80,28 +89,34 @@ export function SuperAdminHealthPage() {
 
           <div className="super-admin-health-metrics">
             <Card><span>Practices</span><strong>{counts.practices}</strong></Card>
-            <Card><span>Failed events</span><strong>{counts.failed}</strong></Card>
-            <Card><span>Pending events</span><strong>{counts.pending}</strong></Card>
-            <Card><span>Incomplete setup</span><strong>{counts.setup}</strong></Card>
+            <Card><span>Need attention</span><strong>{counts.attention}</strong></Card>
+            <Card><span>Failed sends or jobs</span><strong>{counts.failed}</strong></Card>
+            <Card><span>Stuck over {STUCK_PENDING_HOURS}h</span><strong>{counts.stuck}</strong></Card>
           </div>
 
           <Card className="super-admin-list-card">
             <div className="super-admin-section-heading">
               <div>
                 <h3>Issues</h3>
-                <p>Each item links to the affected practice.</p>
+                <p>One group per practice. Open a practice to act.</p>
               </div>
             </div>
-            {issues.length === 0 && <p className="super-admin-empty">Nothing needs attention right now.</p>}
+            {practices.length === 0 && <p className="super-admin-empty">Nothing needs attention right now.</p>}
             <div className="super-admin-health-issue-list">
-              {issues.map((issue) => (
-                <Link className="super-admin-health-issue" to={`/super-admin/tenants/${issue.tenant_id}`} key={issue.id}>
-                  <div>
-                    <strong>{issue.practice_name}</strong>
-                    <span>{issue.summary}</span>
+              {practices.map((practice) => (
+                <Link className="super-admin-health-practice" to={`/super-admin/tenants/${practice.tenant_id}`} key={practice.tenant_id}>
+                  <div className="super-admin-health-practice-top">
+                    <strong>{practice.practice_name}</strong>
+                    <StatusBadge tone={practice.severity}>{practice.severity === 'danger' ? 'Critical' : 'Watch'}</StatusBadge>
                   </div>
-                  <span>{issue.category}</span>
-                  <StatusBadge tone={issue.severity}>{issue.severity === 'danger' ? 'Urgent' : 'Watch'}</StatusBadge>
+                  <ul>
+                    {practice.issues.map((issue) => (
+                      <li key={issue.id}>
+                        <span>{issue.category}</span>
+                        <strong>{issue.summary}</strong>
+                      </li>
+                    ))}
+                  </ul>
                 </Link>
               ))}
             </div>
