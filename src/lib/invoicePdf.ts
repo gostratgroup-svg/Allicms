@@ -194,7 +194,7 @@ export function buildInvoicePdfDefinition(input: {
     },
     totals: [
       ['Subtotal', formatInvoicePdfMoney(input.invoice.subtotal_amount, input.invoice.currency_code)],
-      ['Tax', formatInvoicePdfMoney(input.invoice.tax_total, input.invoice.currency_code)],
+      ['VAT', formatInvoicePdfMoney(input.invoice.tax_total, input.invoice.currency_code)],
       ['Total', formatInvoicePdfMoney(input.invoice.total_amount, input.invoice.currency_code)],
       ['Paid', formatInvoicePdfMoney(input.invoice.amount_paid, input.invoice.currency_code)],
       ['Balance', formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code)],

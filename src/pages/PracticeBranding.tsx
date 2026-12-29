@@ -710,7 +710,7 @@ function InvoiceBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEF
       </div>
       <div className="practice-brand-invoice-summary">
         <div><span>Payment details</span>{bankDetails.map((detail, index) => index === 0 ? <strong key={detail}>{detail}</strong> : <small key={detail}>{detail}</small>)}<small>Reference: INV-000124</small></div>
-        <dl><div><dt>Subtotal</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div><div><dt>Tax</dt><dd>R0.00</dd></div><div><dt>Total due</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div></dl>
+        <dl><div><dt>Subtotal</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div><div><dt>VAT</dt><dd>R0.00</dd></div><div><dt>Total due</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div></dl>
       </div>
       <footer>
         <div className="practice-brand-invoice-terms"><strong>Terms &amp; notes</strong><span>Payment is due within 7 days. Please use the invoice number as your payment reference.</span></div>

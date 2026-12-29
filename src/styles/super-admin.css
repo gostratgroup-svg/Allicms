@@ -841,7 +841,7 @@
 
 .super-admin-practice-list-head,
 .super-admin-practice-row {
-  grid-template-columns: minmax(160px, 1.5fr) 90px 100px 80px 80px minmax(110px, 0.8fr);
+  grid-template-columns: minmax(160px, 1.4fr) 90px 100px 80px 80px minmax(110px, 0.8fr) minmax(110px, 0.8fr);
 }
 
 .super-admin-user-list-head,

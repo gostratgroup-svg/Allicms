@@ -24,6 +24,8 @@ const NOTIFICATION_EVENT_TYPES = [
   'booking_cancelled',
   'invoice_issued',
   'statement_available',
+  'practice_onboarding_invited',
+  'practice_staff_invited',
 ] as const
 
 const NOTIFICATION_JOB_TYPES = [
@@ -31,6 +33,7 @@ const NOTIFICATION_JOB_TYPES = [
   'payment_due',
   'invoice_available',
   'statement_available',
+  'practice_onboarding_reminder',
 ] as const
 
 type OutboxEvent = {
@@ -42,6 +45,7 @@ type OutboxEvent = {
   invoice_id: string | null
   patient_id: string | null
   attempt_count: number
+  payload?: Record<string, unknown> | null
 }
 
 type ScheduledJob = {
@@ -188,6 +192,9 @@ async function claimRows<T>(supabase: SupabaseClient, fn: string, workerId: stri
 }
 
 async function prepareEvent(supabase: SupabaseClient, event: OutboxEvent): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (event.event_type === 'practice_onboarding_invited' || event.event_type === 'practice_staff_invited') {
+    return preparePracticeEmail(supabase, event.tenant_id, event.event_type === 'practice_staff_invited' ? 'practice_staff_invite' : 'practice_onboarding_invite', event.idempotency_key, event.payload ?? {})
+  }
   if (event.event_type === 'invoice_issued') return prepareInvoice(supabase, event.tenant_id, event.invoice_id, 'invoice_available', event.idempotency_key)
   if (event.event_type === 'statement_available') return prepareStatement(supabase, event)
   if (!event.booking_id) return 'skipped'
@@ -225,6 +232,10 @@ async function prepareJob(supabase: SupabaseClient, job: ScheduledJob): Promise<
     return outcome
   }
 
+  if (job.job_type === 'practice_onboarding_reminder') {
+    return prepareOnboardingReminder(supabase, job)
+  }
+
   if (job.job_type === 'statement_available') {
     await finishJob(supabase, job.id, '', 'completed', null)
     return 'skipped'
@@ -232,6 +243,85 @@ async function prepareJob(supabase: SupabaseClient, job: ScheduledJob): Promise<
 
   await finishJob(supabase, job.id, '', 'cancelled', 'unsupported_job')
   return 'skipped'
+}
+
+function payloadText(payload: Record<string, unknown>, key: string) {
+  const value = payload[key]
+  return typeof value === 'string' ? value : ''
+}
+
+async function preparePracticeEmail(
+  supabase: SupabaseClient,
+  tenantId: string,
+  kind: EmailKind,
+  idempotencyKey: string,
+  payload: Record<string, unknown>,
+): Promise<'queued' | 'blocked' | 'skipped'> {
+  const recipientEmail = payloadText(payload, 'recipient_email').trim().toLowerCase()
+  const practiceName = payloadText(payload, 'practice_name') || 'Your practice'
+  const rendered = renderBrandedEmail({
+    kind,
+    practiceName,
+    merge: {
+      contact_name: payloadText(payload, 'contact_name') || 'there',
+      practice_name: practiceName,
+      onboarding_url: payloadText(payload, 'onboarding_url'),
+      staff_role: payloadText(payload, 'staff_role'),
+    },
+  })
+
+  const missingRecipient = !recipientEmail.includes('@')
+  const status = missingRecipient ? 'cancelled' : 'ready'
+  const { error } = await supabase.from('communication_requests').insert({
+    tenant_id: tenantId,
+    recipient_type: 'tenant_admin',
+    recipient_email: missingRecipient ? null : recipientEmail,
+    channel: 'email',
+    template_key: templateKeyForKind(kind),
+    template_version: 'email-v1',
+    approved_merge_fields: { ...rendered.merge, email_kind: kind, reply_to: '' },
+    subject: rendered.subject,
+    status,
+    delivery_status: status === 'ready' ? 'pending' : null,
+    last_error: missingRecipient ? 'missing_recipient_email' : null,
+    error_summary: missingRecipient ? 'missing_recipient_email' : null,
+    idempotency_key: `request:${kind}:${idempotencyKey}`,
+  })
+  if (error && error.code !== '23505') throw new Error(error.message)
+  return missingRecipient ? 'skipped' : 'queued'
+}
+
+async function prepareOnboardingReminder(supabase: SupabaseClient, job: ScheduledJob): Promise<'queued' | 'blocked' | 'skipped'> {
+  if (job.target_entity_type !== 'practice_onboarding' || !job.target_entity_id) {
+    await finishJob(supabase, job.id, '', 'cancelled', 'missing_onboarding')
+    return 'skipped'
+  }
+
+  const rotated = await supabase.rpc('rotate_practice_onboarding_reminder_token', {
+    target_onboarding_id: job.target_entity_id,
+  })
+  if (rotated.error) throw new Error(rotated.error.message)
+  const payload = (rotated.data ?? {}) as Record<string, unknown>
+  if (payload.ok !== true) {
+    await finishJob(supabase, job.id, '', 'cancelled', 'details_already_finished')
+    return 'skipped'
+  }
+
+  const outcome = await preparePracticeEmail(
+    supabase,
+    job.tenant_id,
+    'practice_onboarding_reminder',
+    job.idempotency_key,
+    payload,
+  )
+  const stamp = job.idempotency_key.endsWith(':24h')
+    ? 'reminder_24h_queued_at'
+    : job.idempotency_key.endsWith(':3d')
+      ? 'reminder_3d_queued_at'
+      : 'reminder_7d_queued_at'
+  await supabase.from('practice_onboarding').update({ [stamp]: new Date().toISOString() }).eq('id', job.target_entity_id)
+  await finishJob(supabase, job.id, '', 'completed', null)
+  return outcome
 }
 
 async function prepareBooking(

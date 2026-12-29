@@ -24,12 +24,20 @@ function cleanLine(value: string) {
   return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
 }
 
+function cleanMergeValue(key: string, value: string) {
+  if (key === 'onboarding_url') {
+    const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 500)
+    return /^https:\/\/[A-Za-z0-9.-]+(?::\d+)?\/(onboarding|staff-invite)\/[0-9a-f]{64}$/.test(cleaned) ? cleaned : ''
+  }
+  return cleanLine(value)
+}
+
 export function safeMergeFields(input: Record<string, string | null | undefined>) {
   const safe: Partial<Record<VisibleMergeKey, string>> = {}
   for (const key of VISIBLE_MERGE_KEYS) {
     const value = input[key]
     if (typeof value !== 'string') continue
-    const cleaned = cleanLine(value)
+    const cleaned = cleanMergeValue(key, value)
     if (cleaned) safe[key] = cleaned
   }
   return safe

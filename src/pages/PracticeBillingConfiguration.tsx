@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom'
 import { FinancePriceListsPage } from './FinancePriceLists'
 import { PracticeBankingPage } from './PracticeBanking'
 import { PracticeBillingPage } from './PracticeBilling'
+import { PracticeVatSettings } from './PracticeSetupChecklist'
 
 type BillingSection = 'bank-accounts' | 'billing' | 'services-pricing'
 
@@ -49,7 +50,12 @@ export function PracticeBillingConfigurationPage() {
       </div>
 
       {activeSection === 'bank-accounts' && <PracticeBankingPage />}
-      {activeSection === 'billing' && <PracticeBillingPage />}
+      {activeSection === 'billing' && (
+        <>
+          <PracticeBillingPage />
+          <PracticeVatSettings />
+        </>
+      )}
       {activeSection === 'services-pricing' && <FinancePriceListsPage />}
     </div>
   )
