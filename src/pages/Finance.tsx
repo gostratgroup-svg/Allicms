@@ -139,9 +139,10 @@ type PaymentForm = {
 
 const editableStatuses = ['draft', 'review_required', 'ready_to_confirm']
 const confirmableStatuses = ['draft', 'ready_to_confirm']
-const voidableStatuses = ['draft', 'review_required', 'ready_to_confirm', 'confirmed', 'issued', 'awaiting_payment', 'overdue']
+const voidableStatuses = ['draft', 'review_required', 'ready_to_confirm', 'confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'overdue']
 const immutableStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'cancelled', 'voided', 'written_off']
 const officialInvoiceStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'written_off']
+const listedInvoiceStatuses = [...officialInvoiceStatuses, 'draft', 'review_required', 'ready_to_confirm']
 const paymentStatusOptions = ['all', 'recorded', 'unallocated', 'partially_allocated', 'allocated', 'reversed']
 const paymentMethodOptions = ['cash', 'eft', 'card', 'online', 'medical_aid', 'account_credit', 'other']
 const shareableInvoiceStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue']
@@ -917,7 +918,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
     const customEnd = customInvoiceEnd ? new Date(`${customInvoiceEnd}T23:59:59.999`) : null
 
     return invoices.filter((invoice) => {
-      if (!officialInvoiceStatuses.includes(invoice.invoice_status)) return false
+      if (!listedInvoiceStatuses.includes(invoice.invoice_status)) return false
       if (invoicePatientFilter !== 'all' && invoice.patient_id !== invoicePatientFilter) return false
       if (invoicePaymentFilter !== 'all' && getInvoicePaymentNotice(invoice) !== invoicePaymentFilter) return false
       const invoiceTime = new Date(invoice.confirmed_at ?? `${invoice.invoice_date}T00:00:00`)
@@ -2647,7 +2648,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                   </button>
                 )
               }) : (
-                <EmptyState title="No official invoices found" description="Adjust the patient or date filter to view confirmed invoices." />
+                <EmptyState title="No invoices found" description="Adjust the patient or date filter to view draft or confirmed invoices." />
               )}
             </div>
           </section>
@@ -2670,6 +2671,14 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 <Button variant="secondary" onClick={generateInvoicePdf} disabled={saving || Boolean(documentActionId) || !canManageFinance || !['issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue'].includes(selectedInvoice.invoice_status)}>
                   {documentActionId === `invoice:${selectedInvoice.id}` ? 'Generating...' : 'Generate PDF'}
                 </Button>
+                {canManageFinance && selectedInvoice.invoice_status === 'review_required' && (
+                  <Button variant="secondary" onClick={() => void markInvoiceReadyToConfirm()} disabled={saving}>
+                    Mark Ready to Confirm
+                  </Button>
+                )}
+                {selectedIsEditable && confirmableStatuses.includes(selectedInvoice.invoice_status) && (
+                  <Button onClick={() => setConfirmReviewOpen(true)} disabled={saving}>Review and confirm</Button>
+                )}
                 {canManageFinance && voidableStatuses.includes(selectedInvoice.invoice_status) && (
                   <Button variant="secondary" onClick={() => setVoidDialogOpen(true)} disabled={saving || !selectedInvoiceCanVoid}>
                     Void Invoice
@@ -2701,6 +2710,161 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 </div>
               )}
               <OfficialInvoicePreview detail={selectedInvoiceDetail} />
+              {selectedInvoice.invoice_status === 'review_required' && (
+                <div className="finance-warning-box">
+                  <strong>Review required</strong>
+                  <span>{selectedInvoice.review_required_reason ?? 'Billing or banking details still need review before this invoice can be confirmed.'}</span>
+                </div>
+              )}
+              {selectedIsEditable && (
+                <>
+              <Card className="finance-panel">
+                <div className="finance-panel-header">
+                  <div>
+                    <p>Draft review</p>
+                    <h3>Recipient, issuer and terms</h3>
+                  </div>
+                </div>
+                <div className="invoice-edit-grid">
+                  <label><span>Due date</span><input type="date" value={invoiceForm.due_date} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, due_date: event.target.value }))} /></label>
+                  <label><span>Payment terms days</span><input type="number" min="0" value={invoiceForm.payment_terms_days} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, payment_terms_days: event.target.value }))} /></label>
+                  <label><span>Patient snapshot</span><input value={invoiceForm.patient_full_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, patient_full_name: event.target.value }))} /></label>
+                  <label><span>Responsible party snapshot</span><input value={invoiceForm.responsible_party_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, responsible_party_name: event.target.value }))} /></label>
+                  <label><span>Relationship</span><input value={invoiceForm.relationship_to_patient} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, relationship_to_patient: event.target.value }))} /></label>
+                  <label><span>Billing email</span><input type="email" value={invoiceForm.billing_email} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_email: event.target.value }))} /></label>
+                  <label><span>Billing phone</span><input value={invoiceForm.billing_phone} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_phone: event.target.value }))} /></label>
+                  <label><span>Organisation</span><input value={invoiceForm.organisation_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, organisation_name: event.target.value }))} /></label>
+                  <label className="wide-field"><span>Billing address snapshot</span><textarea value={invoiceForm.billing_address} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_address: event.target.value }))} /></label>
+                  <label><span>Practice display</span><input value={invoiceForm.practice_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_name: event.target.value }))} /></label>
+                  <label><span>Practice email</span><input type="email" value={invoiceForm.practice_email} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_email: event.target.value }))} /></label>
+                  <label><span>Practice phone</span><input value={invoiceForm.practice_phone} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_phone: event.target.value }))} /></label>
+                  <label><span>Therapist name</span><input value={invoiceForm.therapist_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, therapist_name: event.target.value }))} /></label>
+                  <label><span>Therapist practice number</span><input value={invoiceForm.therapist_practice_number} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, therapist_practice_number: event.target.value }))} /></label>
+                  <label className="wide-field"><span>Payment instructions</span><textarea value={invoiceForm.payment_instructions} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, payment_instructions: event.target.value }))} /></label>
+                  <label className="wide-field"><span>Invoice notes</span><textarea value={invoiceForm.invoice_notes} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, invoice_notes: event.target.value }))} /></label>
+                  <label className="wide-field"><span>Draft edit reason</span><input value={invoiceForm.manual_edit_reason} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, manual_edit_reason: event.target.value }))} /></label>
+                </div>
+                <div className="finance-actions-row">
+                  <Button variant="secondary" onClick={saveInvoiceDraft} disabled={saving}>Save draft details</Button>
+                  {selectedInvoice.invoice_status === 'review_required' && (
+                    <Button variant="secondary" onClick={() => void markInvoiceReadyToConfirm()} disabled={saving}>Mark Ready to Confirm</Button>
+                  )}
+                  <Button onClick={() => setConfirmReviewOpen(true)} disabled={saving || !confirmableStatuses.includes(selectedInvoice.invoice_status)}>Review and confirm</Button>
+                  {canManageFinance && (
+                    <Button variant="secondary" onClick={() => setVoidDialogOpen(true)} disabled={saving || !selectedInvoiceCanVoid}>Void Invoice</Button>
+                  )}
+                </div>
+                {selectedIsEditable && confirmationBlocker && selectedInvoice.invoice_status !== 'review_required' && (
+                  <div className="finance-warning-box">
+                    <strong>Before confirmation</strong>
+                    <span>{confirmationBlocker}</span>
+                  </div>
+                )}
+              </Card>
+
+              <Card className="finance-panel">
+                <div className="finance-panel-header">
+                  <div>
+                    <p>Invoice lines</p>
+                    <h3>Delivered procedures and invoice-only adjustments</h3>
+                  </div>
+                  {selectedIsEditable && <Button variant="secondary" onClick={addManualLine}>Add line</Button>}
+                </div>
+                <div className="invoice-line-list">
+                  {lineDrafts.length ? lineDrafts.map((draft, index) => (
+                    <article key={draft.id ?? `new-${index}`} className="invoice-line-editor">
+                      <div className="invoice-line-fields">
+                        <label><span>Procedure</span><input value={draft.procedure_name} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'procedure_name', event.target.value)} /></label>
+                        <label><span>Code</span><input value={draft.procedure_code} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'procedure_code', event.target.value)} /></label>
+                        <label><span>Service date</span><input type="date" value={draft.service_date} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'service_date', event.target.value)} /></label>
+                        <label><span>ICD-10</span><input value={draft.icd10_code} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'icd10_code', event.target.value)} /></label>
+                        <label><span>Qty</span><input type="number" min="0.01" step="0.01" value={draft.quantity} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'quantity', event.target.value)} /></label>
+                        <label><span>Unit price</span><input type="number" min="0" step="0.01" value={draft.unit_price} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'unit_price', event.target.value)} /></label>
+                        <label><span>Discount</span><input type="number" min="0" step="0.01" value={draft.discount_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'discount_amount', event.target.value)} /></label>
+                        <label><span>Adjustment</span><input type="number" step="0.01" value={draft.adjustment_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'adjustment_amount', event.target.value)} /></label>
+                        <label><span>Tax %</span><input type="number" min="0" step="0.01" value={draft.tax_rate} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'tax_rate', event.target.value)} /></label>
+                        <label><span>Order</span><input type="number" min="1" value={draft.line_order} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'line_order', event.target.value)} /></label>
+                        <label className="wide-field"><span>Description</span><textarea value={draft.description} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'description', event.target.value)} /></label>
+                        <label className="wide-field"><span>Change reason</span><input value={draft.change_reason} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'change_reason', event.target.value)} /></label>
+                      </div>
+                      <div className="invoice-line-actions">
+                        <strong>{formatMoney(selectedInvoiceDetail.lines.find((line) => line.id === draft.id)?.line_total ?? getLinePreviewTotal(draft), selectedInvoice.currency_code)}</strong>
+                        {selectedIsEditable && (
+                          <>
+                            <Button variant="secondary" onClick={() => saveLineDraft(draft)} disabled={saving}>Save line</Button>
+                            <Button variant="ghost" onClick={() => removeLineDraft(draft)} disabled={saving}>Remove</Button>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  )) : (
+                    <EmptyState title="No invoice lines" description="Draft invoices require at least one invoice line before confirmation." />
+                  )}
+                </div>
+              </Card>
+                </>
+              )}
+
+              {voidDialogOpen && selectedInvoice && (
+                <div className="modal-backdrop" role="presentation" onClick={() => setVoidDialogOpen(false)}>
+                  <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-void-title" onClick={(event) => event.stopPropagation()}>
+                    <ModalCloseButton label="Close invoice void confirmation" onClick={() => setVoidDialogOpen(false)} />
+                    <p>Void invoice</p>
+                    <h2 id="invoice-void-title">{getInvoiceDisplay(selectedInvoice)}</h2>
+                    <p className="quiet">Voiding cancels this invoice. Reverse any payments first. This cannot be undone from the invoice workspace.</p>
+                    {!selectedInvoiceCanVoid && (
+                      <div className="finance-warning-box">
+                        <strong>Payments must be reversed first</strong>
+                        <span>This invoice still has an active payment or amount paid. Reverse those payments, then void the invoice.</span>
+                      </div>
+                    )}
+                    <label className="wide-field">
+                      <span>Void reason (optional)</span>
+                      <textarea value={voidReason} onChange={(event) => setVoidReason(event.target.value)} placeholder="Why is this invoice being voided?" />
+                    </label>
+                    <div className="finance-actions-row">
+                      <Button variant="secondary" onClick={() => setVoidDialogOpen(false)} disabled={saving}>Cancel</Button>
+                      <Button onClick={() => void voidSelectedInvoice()} disabled={saving || !selectedInvoiceCanVoid}>Confirm void</Button>
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {confirmReviewOpen && (
+                <div className="modal-backdrop" role="presentation" onClick={() => setConfirmReviewOpen(false)}>
+                  <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-confirm-title" onClick={(event) => event.stopPropagation()}>
+                    <ModalCloseButton label="Close invoice confirmation" onClick={() => setConfirmReviewOpen(false)} />
+                    <p>Confirm invoice</p>
+                    <h2 id="invoice-confirm-title">{getInvoiceDisplay(selectedInvoice)}</h2>
+                    <div className="invoice-confirm-summary">
+                      <div><span>Recipient</span><strong>{invoiceForm.responsible_party_name || invoiceForm.patient_full_name}</strong></div>
+                      <div><span>Issuer</span><strong>{invoiceForm.practice_name || invoiceForm.therapist_name || 'Not set'}</strong></div>
+                      <div><span>Lines</span><strong>{selectedInvoiceDetail.lines.length}</strong></div>
+                      <div><span>Total</span><strong>{formatMoney(selectedInvoice.total_amount, selectedInvoice.currency_code)}</strong></div>
+                      <div><span>Due date</span><strong>{formatDate(invoiceForm.due_date)}</strong></div>
+                      <div><span>Status</span><strong>{formatLabel(selectedInvoice.invoice_status)}</strong></div>
+                    </div>
+                    {confirmationBlocker && (
+                      <div className="finance-warning-box">
+                        <strong>Not ready yet</strong>
+                        <span>{confirmationBlocker}</span>
+                      </div>
+                    )}
+                    {selectedInvoice.reconciliation_required && (
+                      <div className="finance-warning-box">
+                        <strong>Reconciliation required</strong>
+                        <span>{selectedInvoice.reconciliation_reason ?? 'Review the reopened session before confirming this invoice.'}</span>
+                      </div>
+                    )}
+                    <p className="quiet">Confirmation allocates the official invoice number. Issue the invoice before generating the PDF or recording payment.</p>
+                    <div className="finance-actions-row">
+                      <Button variant="secondary" onClick={() => setConfirmReviewOpen(false)} disabled={saving}>Cancel</Button>
+                      <Button onClick={confirmInvoice} disabled={saving || Boolean(confirmationBlocker) || selectedInvoice.reconciliation_required}>Confirm invoice</Button>
+                    </div>
+                  </section>
+                </div>
+              )}
+
               {showInvoiceTechnicalDetails && (
                 <>
               <Card className="finance-panel invoice-detail-panel">
@@ -2758,100 +2922,6 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 <div className="finance-trace-note">
                   <strong>Traceability boundary</strong>
                   <span>Session procedures remain the delivered-care source. Invoice line edits change this invoice snapshot only and never rewrite the source session.</span>
-                </div>
-              </Card>
-
-              <Card className="finance-panel">
-                <div className="finance-panel-header">
-                  <div>
-                    <p>Draft review</p>
-                    <h3>Recipient, issuer and terms</h3>
-                  </div>
-                  {!selectedIsEditable && <StatusBadge tone="neutral">Read only</StatusBadge>}
-                </div>
-                <div className="invoice-edit-grid">
-                  <label><span>Due date</span><input type="date" value={invoiceForm.due_date} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, due_date: event.target.value }))} /></label>
-                  <label><span>Payment terms days</span><input type="number" min="0" value={invoiceForm.payment_terms_days} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, payment_terms_days: event.target.value }))} /></label>
-                  <label><span>Patient snapshot</span><input value={invoiceForm.patient_full_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, patient_full_name: event.target.value }))} /></label>
-                  <label><span>Responsible party snapshot</span><input value={invoiceForm.responsible_party_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, responsible_party_name: event.target.value }))} /></label>
-                  <label><span>Relationship</span><input value={invoiceForm.relationship_to_patient} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, relationship_to_patient: event.target.value }))} /></label>
-                  <label><span>Billing email</span><input type="email" value={invoiceForm.billing_email} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_email: event.target.value }))} /></label>
-                  <label><span>Billing phone</span><input value={invoiceForm.billing_phone} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_phone: event.target.value }))} /></label>
-                  <label><span>Organisation</span><input value={invoiceForm.organisation_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, organisation_name: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Billing address snapshot</span><textarea value={invoiceForm.billing_address} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_address: event.target.value }))} /></label>
-                  <label><span>Practice display</span><input value={invoiceForm.practice_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_name: event.target.value }))} /></label>
-                  <label><span>Practice email</span><input type="email" value={invoiceForm.practice_email} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_email: event.target.value }))} /></label>
-                  <label><span>Practice phone</span><input value={invoiceForm.practice_phone} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_phone: event.target.value }))} /></label>
-                  <label><span>Therapist name</span><input value={invoiceForm.therapist_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, therapist_name: event.target.value }))} /></label>
-                  <label><span>Therapist practice number</span><input value={invoiceForm.therapist_practice_number} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, therapist_practice_number: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Payment instructions</span><textarea value={invoiceForm.payment_instructions} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, payment_instructions: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Invoice notes</span><textarea value={invoiceForm.invoice_notes} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, invoice_notes: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Draft edit reason</span><input value={invoiceForm.manual_edit_reason} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, manual_edit_reason: event.target.value }))} /></label>
-                </div>
-                {selectedIsEditable && (
-                  <div className="finance-actions-row">
-                    <Button variant="secondary" onClick={saveInvoiceDraft} disabled={saving}>Save draft details</Button>
-                    {selectedInvoice.invoice_status === 'review_required' && (
-                      <Button variant="secondary" onClick={() => void markInvoiceReadyToConfirm()} disabled={saving}>Mark Ready to Confirm</Button>
-                    )}
-                    <Button onClick={() => setConfirmReviewOpen(true)} disabled={saving || !confirmableStatuses.includes(selectedInvoice.invoice_status)}>Review and confirm</Button>
-                    {canManageFinance && (
-                      <Button variant="secondary" onClick={() => setVoidDialogOpen(true)} disabled={saving || !selectedInvoiceCanVoid}>Void Invoice</Button>
-                    )}
-                  </div>
-                )}
-                {selectedInvoice.invoice_status === 'review_required' && (
-                  <div className="finance-warning-box">
-                    <strong>Review required</strong>
-                    <span>{selectedInvoice.review_required_reason ?? 'Billing or banking details still need review before this invoice can be confirmed.'}</span>
-                  </div>
-                )}
-                {selectedIsEditable && confirmationBlocker && selectedInvoice.invoice_status !== 'review_required' && (
-                  <div className="finance-warning-box">
-                    <strong>Before confirmation</strong>
-                    <span>{confirmationBlocker}</span>
-                  </div>
-                )}
-              </Card>
-
-              <Card className="finance-panel">
-                <div className="finance-panel-header">
-                  <div>
-                    <p>Invoice lines</p>
-                    <h3>Delivered procedures and invoice-only adjustments</h3>
-                  </div>
-                  {selectedIsEditable && <Button variant="secondary" onClick={addManualLine}>Add line</Button>}
-                </div>
-                <div className="invoice-line-list">
-                  {lineDrafts.length ? lineDrafts.map((draft, index) => (
-                    <article key={draft.id ?? `new-${index}`} className="invoice-line-editor">
-                      <div className="invoice-line-fields">
-                        <label><span>Procedure</span><input value={draft.procedure_name} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'procedure_name', event.target.value)} /></label>
-                        <label><span>Code</span><input value={draft.procedure_code} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'procedure_code', event.target.value)} /></label>
-                        <label><span>Service date</span><input type="date" value={draft.service_date} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'service_date', event.target.value)} /></label>
-                        <label><span>ICD-10</span><input value={draft.icd10_code} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'icd10_code', event.target.value)} /></label>
-                        <label><span>Qty</span><input type="number" min="0.01" step="0.01" value={draft.quantity} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'quantity', event.target.value)} /></label>
-                        <label><span>Unit price</span><input type="number" min="0" step="0.01" value={draft.unit_price} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'unit_price', event.target.value)} /></label>
-                        <label><span>Discount</span><input type="number" min="0" step="0.01" value={draft.discount_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'discount_amount', event.target.value)} /></label>
-                        <label><span>Adjustment</span><input type="number" step="0.01" value={draft.adjustment_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'adjustment_amount', event.target.value)} /></label>
-                        <label><span>Tax %</span><input type="number" min="0" step="0.01" value={draft.tax_rate} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'tax_rate', event.target.value)} /></label>
-                        <label><span>Order</span><input type="number" min="1" value={draft.line_order} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'line_order', event.target.value)} /></label>
-                        <label className="wide-field"><span>Description</span><textarea value={draft.description} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'description', event.target.value)} /></label>
-                        <label className="wide-field"><span>Change reason</span><input value={draft.change_reason} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'change_reason', event.target.value)} /></label>
-                      </div>
-                      <div className="invoice-line-actions">
-                        <strong>{formatMoney(selectedInvoiceDetail.lines.find((line) => line.id === draft.id)?.line_total ?? getLinePreviewTotal(draft), selectedInvoice.currency_code)}</strong>
-                        {selectedIsEditable && (
-                          <>
-                            <Button variant="secondary" onClick={() => saveLineDraft(draft)} disabled={saving}>Save line</Button>
-                            <Button variant="ghost" onClick={() => removeLineDraft(draft)} disabled={saving}>Remove</Button>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  )) : (
-                    <EmptyState title="No invoice lines" description="Draft invoices require at least one invoice line before confirmation." />
-                  )}
                 </div>
               </Card>
 
@@ -2931,66 +3001,6 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                   </div>
                 </Card>
               </div>
-
-              {voidDialogOpen && selectedInvoice && (
-                <div className="modal-backdrop" role="presentation" onClick={() => setVoidDialogOpen(false)}>
-                  <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-void-title" onClick={(event) => event.stopPropagation()}>
-                    <ModalCloseButton label="Close invoice void confirmation" onClick={() => setVoidDialogOpen(false)} />
-                    <p>Void invoice</p>
-                    <h2 id="invoice-void-title">{getInvoiceDisplay(selectedInvoice)}</h2>
-                    <p className="quiet">Voiding cancels this invoice. Reverse any payments first. This cannot be undone from the invoice workspace.</p>
-                    {!selectedInvoiceCanVoid && (
-                      <div className="finance-warning-box">
-                        <strong>Payments must be reversed first</strong>
-                        <span>This invoice still has an active payment or amount paid. Reverse those payments, then void the invoice.</span>
-                      </div>
-                    )}
-                    <label className="wide-field">
-                      <span>Void reason (optional)</span>
-                      <textarea value={voidReason} onChange={(event) => setVoidReason(event.target.value)} placeholder="Why is this invoice being voided?" />
-                    </label>
-                    <div className="finance-actions-row">
-                      <Button variant="secondary" onClick={() => setVoidDialogOpen(false)} disabled={saving}>Cancel</Button>
-                      <Button onClick={() => void voidSelectedInvoice()} disabled={saving || !selectedInvoiceCanVoid}>Void invoice</Button>
-                    </div>
-                  </section>
-                </div>
-              )}
-
-              {confirmReviewOpen && (
-                <div className="modal-backdrop" role="presentation" onClick={() => setConfirmReviewOpen(false)}>
-                  <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-confirm-title" onClick={(event) => event.stopPropagation()}>
-                    <ModalCloseButton label="Close invoice confirmation" onClick={() => setConfirmReviewOpen(false)} />
-                    <p>Confirm invoice</p>
-                    <h2 id="invoice-confirm-title">{getInvoiceDisplay(selectedInvoice)}</h2>
-                    <div className="invoice-confirm-summary">
-                      <div><span>Recipient</span><strong>{invoiceForm.responsible_party_name || invoiceForm.patient_full_name}</strong></div>
-                      <div><span>Issuer</span><strong>{invoiceForm.practice_name || invoiceForm.therapist_name || 'Not set'}</strong></div>
-                      <div><span>Lines</span><strong>{selectedInvoiceDetail.lines.length}</strong></div>
-                      <div><span>Total</span><strong>{formatMoney(selectedInvoice.total_amount, selectedInvoice.currency_code)}</strong></div>
-                      <div><span>Due date</span><strong>{formatDate(invoiceForm.due_date)}</strong></div>
-                      <div><span>Status</span><strong>{formatLabel(selectedInvoice.invoice_status)}</strong></div>
-                    </div>
-                    {confirmationBlocker && (
-                      <div className="finance-warning-box">
-                        <strong>Not ready yet</strong>
-                        <span>{confirmationBlocker}</span>
-                      </div>
-                    )}
-                    {selectedInvoice.reconciliation_required && (
-                      <div className="finance-warning-box">
-                        <strong>Reconciliation required</strong>
-                        <span>{selectedInvoice.reconciliation_reason ?? 'Review the reopened session before confirming this invoice.'}</span>
-                      </div>
-                    )}
-                    <p className="quiet">Confirmation allocates the official invoice number. Issue the invoice before generating the PDF or recording payment.</p>
-                    <div className="finance-actions-row">
-                      <Button variant="secondary" onClick={() => setConfirmReviewOpen(false)} disabled={saving}>Cancel</Button>
-                      <Button onClick={confirmInvoice} disabled={saving || Boolean(confirmationBlocker) || selectedInvoice.reconciliation_required}>Confirm invoice</Button>
-                    </div>
-                  </section>
-                </div>
-              )}
                 </>
               )}
             </>
