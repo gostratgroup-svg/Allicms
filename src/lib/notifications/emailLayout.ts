@@ -2,6 +2,7 @@ import {
   EMAIL_TEMPLATE_DEFAULTS,
   VISIBLE_MERGE_KEYS,
   headingForKind,
+  isPracticeFacingKind,
   subjectForKind,
   templateKeyForKind,
   type EmailKind,
@@ -10,6 +11,10 @@ import {
 
 const BRAND_NAVY = '#23176F'
 const BRAND_ORANGE = '#FF8247'
+
+export const DEFAULT_ALLIDESK_EMAIL_LOGO_URL = 'https://allidesk.co.za/email/allidesk-logo.png'
+export const ALLIDESK_EMAIL_LOGO_WIDTH = 160
+export const ALLIDESK_EMAIL_LOGO_HEIGHT = 41
 
 function escapeHtml(value: string) {
   return value
@@ -22,6 +27,35 @@ function escapeHtml(value: string) {
 
 function cleanLine(value: string) {
   return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
+}
+
+function readOptionalEnv(name: string) {
+  const runtime = globalThis as {
+    Deno?: { env?: { get?: (key: string) => string | undefined } }
+    process?: { env?: Record<string, string | undefined> }
+  }
+  const fromDeno = runtime.Deno?.env?.get?.(name)
+  if (typeof fromDeno === 'string' && fromDeno.trim()) return fromDeno.trim()
+  const fromNode = runtime.process?.env?.[name]
+  if (typeof fromNode === 'string' && fromNode.trim()) return fromNode.trim()
+  return ''
+}
+
+function safeHttpsUrl(value: string) {
+  const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 500)
+  return /^https:\/\/[^\s"'<>]+$/.test(cleaned) ? cleaned : ''
+}
+
+export function allideskEmailLogoUrl() {
+  return safeHttpsUrl(readOptionalEnv('ALLIDESK_EMAIL_LOGO_URL')) || DEFAULT_ALLIDESK_EMAIL_LOGO_URL
+}
+
+function practiceLogoHeaderHtml() {
+  const logoUrl = escapeHtml(allideskEmailLogoUrl())
+  return `<td style="background:${BRAND_NAVY};padding:28px 32px;">
+                <img src="${logoUrl}" alt="AlliDesk" width="${ALLIDESK_EMAIL_LOGO_WIDTH}" height="${ALLIDESK_EMAIL_LOGO_HEIGHT}" style="display:block;width:${ALLIDESK_EMAIL_LOGO_WIDTH}px;height:auto;max-width:${ALLIDESK_EMAIL_LOGO_WIDTH}px;border:0;outline:none;text-decoration:none;color:#ffffff;font-family:Arial,sans-serif;font-size:24px;font-weight:700;letter-spacing:0.04em;">
+                <div style="height:4px;width:56px;background:${BRAND_ORANGE};margin-top:14px;"></div>
+              </td>`
 }
 
 function cleanMergeValue(key: string, value: string) {
@@ -65,7 +99,7 @@ export function renderHtmlBody(body: string) {
   const escaped = escapeHtml(body)
   return escaped
     .split(/\n{2,}/)
-    .map((paragraph) => `<p style="margin:0 0 16px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:${BRAND_NAVY};">${paragraph.replaceAll('\n', '<br>')}</p>`)
+    .map((paragraph) => `<p style="margin:0 0 16px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:${BRAND_NAVY};overflow-wrap:anywhere;word-break:break-word;">${paragraph.replaceAll('\n', '<br>')}</p>`)
     .join('')
 }
 
@@ -96,6 +130,24 @@ export function renderBrandedEmail(input: {
     ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:${BRAND_ORANGE};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:15px;font-weight:700;padding:12px 18px;border-radius:6px;">Open Patient Link</a></p>`
     : ''
 
+  const practiceFacing = isPracticeFacingKind(input.kind)
+  const headerRow = practiceFacing
+    ? `<tr>
+              ${practiceLogoHeaderHtml()}
+            </tr>`
+    : `<tr>
+              <td style="background:${BRAND_NAVY};padding:0;height:10px;font-size:0;line-height:0;">&nbsp;</td>
+            </tr>
+            <tr>
+              <td style="background:${BRAND_ORANGE};padding:0;height:4px;font-size:0;line-height:0;">&nbsp;</td>
+            </tr>`
+  const footerHtml = practiceFacing
+    ? 'This message was sent by AlliDesk.'
+    : `Sent for ${escapeHtml(practiceName)} via AlliDesk. Reply to this email to reach the practice.`
+  const footerText = practiceFacing
+    ? 'This message was sent by AlliDesk.'
+    : `Sent for ${practiceName} via AlliDesk. Reply to this email to reach the practice.`
+
   const html = `<!doctype html>
 <html lang="en">
   <body style="margin:0;padding:0;background:#f4f2fb;">
@@ -103,12 +155,7 @@ export function renderBrandedEmail(input: {
       <tr>
         <td align="center">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;">
-            <tr>
-              <td style="background:${BRAND_NAVY};padding:28px 32px;">
-                <div style="font-family:Arial,sans-serif;font-size:24px;font-weight:700;letter-spacing:0.04em;color:#ffffff;">AlliDesk</div>
-                <div style="height:4px;width:56px;background:${BRAND_ORANGE};margin-top:14px;"></div>
-              </td>
-            </tr>
+            ${headerRow}
             <tr>
               <td style="padding:32px;">
                 <h1 style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:22px;line-height:1.3;color:${BRAND_NAVY};">${escapeHtml(heading)}</h1>
@@ -119,7 +166,7 @@ export function renderBrandedEmail(input: {
             </tr>
             <tr>
               <td style="padding:8px 32px 28px;font-family:Arial,sans-serif;font-size:12px;line-height:1.5;color:#5c5678;">
-                Sent for ${escapeHtml(practiceName)} via AlliDesk. Reply to this email to reach the practice.
+                ${footerHtml}
               </td>
             </tr>
           </table>
@@ -135,7 +182,7 @@ export function renderBrandedEmail(input: {
     '',
     textBody,
     '',
-    `Sent for ${practiceName} via AlliDesk. Reply to this email to reach the practice.`,
+    footerText,
   ].join('\n')
 
   return {

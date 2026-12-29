@@ -6,6 +6,12 @@ Nothing in this change has been applied to the live database, and no real email 
 
 This work stacks on the booking-email pull request. Apply that earlier migration first.
 
+## Practice onboarding and staff emails
+
+Practice onboarding invites, onboarding reminders, and staff invites use the AlliDesk logo in the navy header. The image is the PNG at `https://allidesk.co.za/email/allidesk-logo.png`. Set `ALLIDESK_EMAIL_LOGO_URL` only when that file is hosted somewhere else. If a mailbox blocks images, the alt text still reads AlliDesk. The plain-text part still starts with the AlliDesk name.
+
+Patient emails sent for a practice keep a small "Sent for {practice} via AlliDesk" footer. They do not use the large AlliDesk header.
+
 ## What a practice receives
 
 The From address is always `notifications@allidesk.co.za`. The display name is the practice trading name (then the legal name, then the patient-facing name). Reply-To is `practice_profiles.main_email`, or the booking location `contact_email`, or the main location contact email.
