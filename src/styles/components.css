@@ -351,6 +351,66 @@
   align-items: center;
 }
 
+.password-input {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.password-input > input,
+.login-form .password-input > input,
+.settings-password-form .password-input > input {
+  width: 100%;
+  padding-right: 46px;
+}
+
+.password-input-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--indigo);
+  font-weight: 500;
+  line-height: 1;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.password-input-toggle svg {
+  display: block;
+}
+
+.password-input-toggle:hover {
+  background: var(--lilac);
+  color: var(--indigo);
+}
+
+.password-input-toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+  background: rgba(252, 132, 76, 0.12);
+  color: var(--indigo);
+}
+
+.password-input-toggle[aria-pressed='true'] {
+  color: var(--coral);
+}
+
+.password-input-toggle:active {
+  transform: translateY(-50%);
+}
+
 .ui-icon-action {
   width: 34px;
   height: 34px;

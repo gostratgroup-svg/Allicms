@@ -123,6 +123,10 @@
   outline: none;
 }
 
+.settings-password-form .password-input > input {
+  padding-right: 46px;
+}
+
 .settings-password-form input:focus {
   border-color: var(--coral);
   box-shadow: 0 0 0 4px rgba(252, 132, 76, 0.16);
