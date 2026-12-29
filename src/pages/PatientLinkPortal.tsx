@@ -145,6 +145,10 @@ type PublicVerificationResponse = {
   challenge_id?: string
   expires_at?: string
   delivery_deferred?: boolean
+  delivery_status?: string
+  rate_limited?: boolean
+  retry_after_seconds?: number
+  error?: string
 }
 
 const patientLinkSessionPrefix = 'allidesk.patientLinkSession.'
@@ -446,7 +450,6 @@ function PatientLinkStateShell({ children }: { children: ReactNode }) {
 }
 
 function VerificationPanel({ publicIdentifier, context, onVerified }: { publicIdentifier: string; context: PatientLinkContext; onVerified: (token: string) => void }) {
-  const [deliveryMethod, setDeliveryMethod] = useState('email')
   const [challengeId, setChallengeId] = useState('')
   const [verificationCode, setVerificationCode] = useState('')
   const [status, setStatus] = useState<VerificationStatus>('idle')
@@ -460,24 +463,56 @@ function VerificationPanel({ publicIdentifier, context, onVerified }: { publicId
     setChallengeId('')
     setVerificationCode('')
 
-    const { data, error } = await supabase.rpc('request_patient_link_public_verification', {
-      target_public_identifier: publicIdentifier,
-      delivery_method_input: deliveryMethod,
-      expires_in_minutes: 10,
-    })
-
-    const response = parseJsonObject<PublicVerificationResponse>(data)
-
-    if (error || !response?.requested) {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim()
+    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
+    if (!supabaseUrl || !supabaseAnonKey) {
       setStatus('error')
-      setMessage('If access is available, a verification code will be sent. Please contact the practice if it does not arrive.')
+      setMessage('Patient Link is not configured. Please contact the practice.')
+      return
+    }
+
+    let response: PublicVerificationResponse | null = null
+    let httpStatus = 0
+    try {
+      const result = await fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/patient-link-verification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${supabaseAnonKey}`,
+        },
+        body: JSON.stringify({
+          public_identifier: publicIdentifier,
+          delivery_method: 'email',
+        }),
+      })
+      httpStatus = result.status
+      response = parseJsonObject<PublicVerificationResponse>(await result.json().catch(() => null) as Json)
+    } catch {
+      setStatus('error')
+      setMessage('The verification code could not be sent. Please try again later or contact the practice.')
+      return
+    }
+
+    if (httpStatus === 429 || response?.rate_limited) {
+      const waitSeconds = response?.retry_after_seconds ?? 60
+      setStatus('error')
+      setMessage(waitSeconds >= 3600
+        ? 'Too many verification codes were requested. Please wait up to an hour before trying again.'
+        : `Please wait ${waitSeconds} seconds before requesting another verification code.`)
+      return
+    }
+
+    if (httpStatus >= 400 || !response?.requested) {
+      setStatus('error')
+      setMessage('The verification code could not be sent. Please try again later or contact the practice.')
       return
     }
 
     setChallengeId(response.challenge_id ?? '')
     setExpiresAt(response.expires_at ?? '')
     setStatus('requested')
-    setMessage('If access is available, a verification code will be sent using the selected method. Code delivery remains dependent on the practice communication service.')
+    setMessage('If access is available, a verification code has been sent to the email address on file. Check that inbox, including spam, then enter the code below.')
   }
 
   async function submitVerification(event: FormEvent<HTMLFormElement>) {
@@ -531,14 +566,12 @@ function VerificationPanel({ publicIdentifier, context, onVerified }: { publicId
       <div className="external-patient-link-methods">
         <label>
           <span>Delivery method</span>
-          <select value={deliveryMethod} onChange={(event) => setDeliveryMethod(event.target.value)}>
+          <select value="email" disabled>
             <option value="email">Email</option>
-            <option value="sms">SMS</option>
-            <option value="whatsapp">WhatsApp</option>
           </select>
         </label>
         <Button type="button" onClick={() => void requestChallenge()} disabled={status === 'requesting' || status === 'verifying'}>
-          {status === 'requesting' ? 'Requesting...' : 'Request code'}
+          {status === 'requesting' ? 'Sending...' : 'Email me a code'}
         </Button>
       </div>
 

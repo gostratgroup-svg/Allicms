@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon, TrashIcon } from '../components/icons'
 import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { PATIENT_EMAIL_HELPER_TEXT, isValidEmailAddress } from '../lib/notifications/bookingContact'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import type { Database, Json } from '../lib/database.types'
@@ -1332,7 +1333,7 @@ export function BookingsPage() {
       setInlinePatientError('Patient first name and surname are required.')
       return
     }
-    if (!pendingGuardianPatientId && patientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patientEmail)) {
+    if (!pendingGuardianPatientId && patientEmail && !isValidEmailAddress(patientEmail)) {
       setInlinePatientError('Please enter a valid patient email address.')
       return
     }
@@ -1344,7 +1345,7 @@ export function BookingsPage() {
       setInlinePatientError('Guardian first name and surname are required.')
       return
     }
-    if (includeGuardian && guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
+    if (includeGuardian && guardianEmail && !isValidEmailAddress(guardianEmail)) {
       setInlinePatientError('Please enter a valid guardian email address.')
       return
     }
@@ -2274,6 +2275,7 @@ export function BookingsPage() {
                 {canManageBookings && <Button disabled={saving || savingInlinePatient || inlinePatientOpen || !canEditSelectedBooking} onClick={saveBooking}>{saving ? 'Saving' : selectedBooking ? 'Save Booking' : 'Create Booking'}</Button>}
               </div>
             </div>
+            {selectedPatient && <p className="booking-email-helper">{PATIENT_EMAIL_HELPER_TEXT}</p>}
 
             <div className="settings-form-grid booking-form-grid">
               {inlinePatientOpen && (
@@ -2288,6 +2290,7 @@ export function BookingsPage() {
                     <label><span>Email</span><input type="email" value={inlinePatientForm.email} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('email', event.target.value)} /></label>
                     <label><span>Cellphone</span><input type="tel" value={inlinePatientForm.phone} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('phone', event.target.value)} /></label>
                   </div>
+                  <p className="booking-email-helper">{PATIENT_EMAIL_HELPER_TEXT}</p>
                   <div className="booking-inline-optional-actions">
                     {!includeGuardian && <button className="booking-add-guardian" type="button" disabled={savingInlinePatient} onClick={() => { setIncludeGuardian(true); setIsEditorDirty(true) }}>+ Add Parent / Guardian</button>}
                     {!includePatientNote && <button className="booking-add-guardian" type="button" disabled={savingInlinePatient} onClick={() => { setIncludePatientNote(true); setIsEditorDirty(true) }}>+ Add Note</button>}

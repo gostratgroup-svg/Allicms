@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buildFinancialPdfBytes } from './financePdf.ts'
+import { buildInvoicePdfDefinition, safePdfFilename } from './invoicePdf.ts'
+
+test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
+  const definition = buildInvoicePdfDefinition({
+    invoice: {
+      invoice_number: 'INV-1001',
+      invoice_date: '2026-07-01',
+      due_date: '2026-07-08',
+      invoice_status: 'awaiting_payment',
+      payment_status: 'unpaid',
+      currency_code: 'ZAR',
+      subtotal_amount: 850,
+      tax_total: 0,
+      total_amount: 850,
+      amount_paid: 0,
+      balance_due: 850,
+    },
+    issuer: {
+      practice_trading_name: 'Example Practice',
+      practice_legal_name: 'Example Practice Pty Ltd',
+      practice_email: 'accounts@example.com',
+      practice_phone: '0100000000',
+      practice_website: 'https://example.com',
+      practice_registration_number: 'PR-1',
+      practice_vat_number: null,
+      practice_address: { display: '1 Main Road' },
+      location_name: 'Main rooms',
+      location_address: {},
+      therapist_name: 'Therapist A',
+      therapist_practice_number: 'TP-1',
+      bank_account_holder: 'Example Practice',
+      bank_name: 'Example Bank',
+      bank_account_number: '123456789',
+      bank_branch_code: '000000',
+      bank_account_type: 'cheque',
+      invoice_footer: 'Payment is due by the date shown above.',
+      payment_instructions: null,
+      branding: { primary_colour: '#23176F' },
+      snapshot: {},
+    },
+    party: {
+      responsible_party_name: 'Alex Example',
+      patient_full_name: 'Alex Example',
+      billing_email: 'alex@example.com',
+      billing_phone: '0100000001',
+      billing_address: { display: '2 Side Street' },
+      patient_number: 'P-100',
+      patient_date_of_birth: '2014-01-01',
+      patient_icd10_code: null,
+    },
+    lines: [{
+      procedure_name: 'Follow-up session',
+      procedure_code: 'FU1',
+      description: 'Fictional session',
+      service_date: '2026-07-01',
+      quantity: 1,
+      unit_price: 850,
+      line_total: 850,
+      currency_code: 'ZAR',
+      icd10_code: null,
+    }],
+    generatedAt: '1 Jul 2026, 09:00',
+  })
+
+  const bytes = buildFinancialPdfBytes(definition)
+  const pdf = new TextDecoder().decode(bytes)
+  assert.equal(pdf.startsWith('%PDF-1.4'), true)
+  assert.match(pdf, /INV-1001/)
+  assert.match(pdf, /Example Practice/)
+  assert.match(pdf, /Follow-up session/)
+  assert.equal(safePdfFilename('invoice-INV-1001'), 'invoice-inv-1001.pdf')
+})

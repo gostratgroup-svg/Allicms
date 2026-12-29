@@ -8,6 +8,7 @@ import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { PATIENT_EMAIL_HELPER_TEXT } from '../lib/notifications/bookingContact'
 import type { Database, Json } from '../lib/database.types'
 import { FinancePage } from './Finance'
 
@@ -1575,6 +1576,7 @@ export function PatientsPage() {
                 <span>Email</span>
                 <input type="email" value={patientForm.email} disabled={isPatientReadOnly} onChange={(event) => updatePatientField('email', event.target.value)} />
               </label>
+              <p className="booking-email-helper wide-field">{PATIENT_EMAIL_HELPER_TEXT}</p>
               <label>
                 <span>Active ICD-10</span>
                 <input value={patientForm.active_icd10_code} disabled={isPatientReadOnly} onChange={(event) => updatePatientField('active_icd10_code', event.target.value)} />
