@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.0'
 import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
 import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
+import { loadPracticeEmailBranding } from '../../../src/lib/notifications/practiceEmailBranding.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -86,6 +87,7 @@ Deno.serve(async (request) => {
     }
 
     const practice = await loadPractice(supabase, challenge.tenant_id)
+    const branding = await loadPracticeEmailBranding(supabase, challenge.tenant_id, practice.practiceName)
     const expiresLabel = formatExpiry(challenge.expires_at ?? '', practice.timeZone)
     const rendered = renderBrandedEmail({
       kind: 'patient_link_verification',
@@ -95,6 +97,7 @@ Deno.serve(async (request) => {
         verification_code: verificationCode,
         code_expires_at: expiresLabel,
       },
+      branding,
     })
 
     if (dryRun) {

@@ -17,6 +17,16 @@ export const EMAIL_KINDS = [
 
 export type EmailKind = (typeof EMAIL_KINDS)[number]
 
+export const PRACTICE_FACING_EMAIL_KINDS = [
+  'practice_onboarding_invite',
+  'practice_onboarding_reminder',
+  'practice_staff_invite',
+] as const
+
+export function isPracticeFacingKind(kind: EmailKind) {
+  return (PRACTICE_FACING_EMAIL_KINDS as readonly string[]).includes(kind)
+}
+
 export const VISIBLE_MERGE_KEYS = [
   'patient_preferred_name',
   'practice_name',

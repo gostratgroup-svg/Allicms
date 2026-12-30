@@ -5,7 +5,12 @@ import {
   resolveInvoiceRecipient,
   resolveNotificationRecipient,
 } from './bookingContact.ts'
-import { fromHeader, renderBrandedEmail } from './emailLayout.ts'
+import {
+  DEFAULT_ALLIDESK_EMAIL_LOGO_URL,
+  allideskEmailLogoUrl,
+  fromHeader,
+  renderBrandedEmail,
+} from './emailLayout.ts'
 import {
   appointmentEpoch,
   bookingNotificationKey,
@@ -71,16 +76,21 @@ test('branded email keeps the AlliDesk colours and escapes untrusted text', () =
     },
   })
 
-  assert.match(rendered.html, /AlliDesk/)
+  assert.match(rendered.html, /Example Practice/)
   assert.match(rendered.html, /#23176F/i)
   assert.match(rendered.html, /#FF8247/i)
-  assert.match(rendered.text, /AlliDesk/)
+  assert.match(rendered.text, /^Example Practice\n/)
   assert.match(rendered.text, /Example Practice/)
   assert.match(rendered.html, /&lt;script&gt;/)
   assert.equal(rendered.html.includes('8001015009087'), false)
   assert.equal(rendered.text.includes('123456'), false)
   assert.equal(rendered.text.includes('private note'), false)
   assert.equal(rendered.html.includes('{{'), false)
+  assert.equal(rendered.html.includes('<img'), false)
+  assert.match(rendered.html, /Powered by AlliDesk/)
+  assert.match(rendered.html, /Reply to this email to reach the practice/)
+  assert.match(rendered.text, /Powered by AlliDesk$/)
+  assert.equal(rendered.html.includes('Sent for Example Practice via AlliDesk'), false)
 })
 
 test('reschedule and reminder copy stays non-clinical', () => {
@@ -157,7 +167,11 @@ test('verification emails show the code and expiry without clinical details', ()
 
   assert.match(rendered.subject, /verification code/i)
   assert.match(rendered.html, /#23176F/i)
-  assert.match(rendered.html, /#FF8247/i)
+  assert.match(rendered.html, /Example Practice/)
+  assert.equal(rendered.html.includes('<img'), false)
+  assert.match(rendered.html, /Powered by AlliDesk/)
+  assert.match(rendered.text, /^Example Practice\n/)
+  assert.match(rendered.text, /Powered by AlliDesk$/)
   assert.match(rendered.html, /654321/)
   assert.match(rendered.text, /654321/)
   assert.match(rendered.text, /24 December 2026, 10:15/)
@@ -178,4 +192,141 @@ test('invoice emails mention the attached PDF', () => {
     },
   })
   assert.match(rendered.text, /invoice PDF is attached/)
+  assert.equal(rendered.html.includes('<img'), false)
+  assert.match(rendered.html, /Powered by AlliDesk/)
+})
+
+test('practice onboarding emails show the AlliDesk logo and keep a plain-text version', () => {
+  const token = 'a'.repeat(64)
+  const rendered = renderBrandedEmail({
+    kind: 'practice_onboarding_invite',
+    practiceName: 'Willow Creek Therapy',
+    merge: {
+      contact_name: 'Jordan Hale',
+      practice_name: 'Willow Creek Therapy',
+      onboarding_url: `https://allidesk.co.za/onboarding/${token}`,
+    },
+  })
+
+  assert.equal(rendered.subject, 'Finish setting up your AlliDesk practice')
+  assert.match(rendered.html, /<img src="https:\/\/allidesk\.co\.za\/email\/allidesk-logo\.png" alt="AlliDesk" width="160" height="41"/)
+  assert.match(rendered.html, /alt="AlliDesk"/)
+  assert.match(rendered.html, /Jordan Hale/)
+  assert.match(rendered.html, /Willow Creek Therapy/)
+  assert.match(rendered.html, />Finish setting up</)
+  assert.match(rendered.html, /or copy this link/)
+  assert.match(rendered.html, /https:\/\/allidesk\.co\.za\/onboarding\/a{64}/)
+  assert.match(rendered.text, /^AlliDesk\nFinish practice details/)
+  assert.match(rendered.text, /https:\/\/allidesk\.co\.za\/onboarding\/a{64}/)
+  assert.equal(rendered.text.includes('<img'), false)
+  assert.equal(rendered.html.includes('{{'), false)
+})
+
+test('practice reminder and staff invite emails also use the logo header', () => {
+  const token = 'b'.repeat(64)
+  const reminder = renderBrandedEmail({
+    kind: 'practice_onboarding_reminder',
+    practiceName: 'Willow Creek Therapy',
+    merge: {
+      contact_name: 'Jordan Hale',
+      practice_name: 'Willow Creek Therapy',
+      onboarding_url: `https://allidesk.co.za/onboarding/${token}`,
+    },
+  })
+  const staff = renderBrandedEmail({
+    kind: 'practice_staff_invite',
+    practiceName: 'Willow Creek Therapy',
+    merge: {
+      contact_name: 'Sam Patel',
+      practice_name: 'Willow Creek Therapy',
+      staff_role: 'therapist',
+      onboarding_url: `https://allidesk.co.za/staff-invite/${token}`,
+    },
+  })
+
+  assert.match(reminder.html, /allidesk-logo\.png/)
+  assert.match(reminder.html, />Finish setting up</)
+  assert.match(staff.html, /allidesk-logo\.png/)
+  assert.match(staff.html, />Accept invite</)
+  assert.match(staff.html, /or copy this link/)
+  assert.match(staff.html, /Sam Patel/)
+  assert.match(reminder.text, /AlliDesk/)
+  assert.match(staff.text, /AlliDesk/)
+})
+
+test('email logo url defaults to the public AlliDesk asset and accepts an https override', () => {
+  const runtime = globalThis as { process?: { env?: Record<string, string | undefined> } }
+  const previous = runtime.process?.env?.ALLIDESK_EMAIL_LOGO_URL
+  try {
+    if (runtime.process?.env) delete runtime.process.env.ALLIDESK_EMAIL_LOGO_URL
+    assert.equal(allideskEmailLogoUrl(), DEFAULT_ALLIDESK_EMAIL_LOGO_URL)
+
+    if (runtime.process?.env) runtime.process.env.ALLIDESK_EMAIL_LOGO_URL = 'https://cdn.example.com/allidesk-logo.png'
+    assert.equal(allideskEmailLogoUrl(), 'https://cdn.example.com/allidesk-logo.png')
+    const rendered = renderBrandedEmail({
+      kind: 'practice_onboarding_invite',
+      practiceName: 'Willow Creek Therapy',
+      merge: {
+        contact_name: 'Jordan Hale',
+        practice_name: 'Willow Creek Therapy',
+        onboarding_url: `https://allidesk.co.za/onboarding/${'c'.repeat(64)}`,
+      },
+    })
+    assert.match(rendered.html, /https:\/\/cdn\.example\.com\/allidesk-logo\.png/)
+
+    if (runtime.process?.env) runtime.process.env.ALLIDESK_EMAIL_LOGO_URL = 'javascript:alert(1)'
+    assert.equal(allideskEmailLogoUrl(), DEFAULT_ALLIDESK_EMAIL_LOGO_URL)
+  } finally {
+    if (runtime.process?.env) {
+      if (previous === undefined) delete runtime.process.env.ALLIDESK_EMAIL_LOGO_URL
+      else runtime.process.env.ALLIDESK_EMAIL_LOGO_URL = previous
+    }
+  }
+})
+
+test('patient emails use the practice header, logo, and brand colour when provided', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'booking_confirmed',
+    practiceName: 'Willow Creek Therapy',
+    branding: {
+      headerName: 'Willow Creek Therapy',
+      logoUrl: 'https://cdn.example.com/willow-creek-logo.png',
+      primaryColour: '#0F6E56',
+    },
+    merge: {
+      patient_preferred_name: 'Alex Rivera',
+      practice_name: 'Willow Creek Therapy',
+      appointment_date: 'Wednesday, 14 January 2027',
+      appointment_time: '09:30',
+      therapist_name: 'Morgan Ellis',
+      location_name: 'Main rooms',
+      appointment_mode: 'In person',
+      patient_link_url: 'https://allidesk.co.za/p/willowdemo1',
+    },
+  })
+
+  assert.match(rendered.html, /<img src="https:\/\/cdn\.example\.com\/willow-creek-logo\.png" alt="Willow Creek Therapy"/)
+  assert.match(rendered.html, /#0F6E56/i)
+  assert.equal(rendered.html.includes('allidesk-logo.png'), false)
+  assert.match(rendered.html, /Powered by AlliDesk/)
+  assert.match(rendered.text, /^Willow Creek Therapy\nAppointment booked/)
+  assert.match(rendered.text, /Powered by AlliDesk$/)
+})
+
+test('patient emails fall back to the practice name when no logo is set', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'booking_confirmed',
+    practiceName: 'Willow Creek Therapy',
+    branding: { headerName: 'Willow Creek Therapy' },
+    merge: {
+      patient_preferred_name: 'Alex Rivera',
+      practice_name: 'Willow Creek Therapy',
+      appointment_date: 'Wednesday, 14 January 2027',
+      appointment_time: '09:30',
+    },
+  })
+
+  assert.match(rendered.html, />Willow Creek Therapy</)
+  assert.equal(rendered.html.includes('<img'), false)
+  assert.match(rendered.html, /#23176F/i)
 })
