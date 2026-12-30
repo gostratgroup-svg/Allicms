@@ -8,6 +8,7 @@ import {
   type EmailKind,
   type VisibleMergeKey,
 } from './templates.ts'
+import { safeBrandColour, safeHttpsUrl } from './practiceEmailBranding.ts'
 
 const BRAND_NAVY = '#23176F'
 const BRAND_ORANGE = '#FF8247'
@@ -15,6 +16,12 @@ const BRAND_ORANGE = '#FF8247'
 export const DEFAULT_ALLIDESK_EMAIL_LOGO_URL = 'https://allidesk.co.za/email/allidesk-logo.png'
 export const ALLIDESK_EMAIL_LOGO_WIDTH = 160
 export const ALLIDESK_EMAIL_LOGO_HEIGHT = 41
+
+export type PracticeEmailHeader = {
+  headerName?: string | null
+  logoUrl?: string | null
+  primaryColour?: string | null
+}
 
 function escapeHtml(value: string) {
   return value
@@ -41,20 +48,37 @@ function readOptionalEnv(name: string) {
   return ''
 }
 
-function safeHttpsUrl(value: string) {
-  const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 500)
-  return /^https:\/\/[^\s"'<>]+$/.test(cleaned) ? cleaned : ''
-}
-
 export function allideskEmailLogoUrl() {
   return safeHttpsUrl(readOptionalEnv('ALLIDESK_EMAIL_LOGO_URL')) || DEFAULT_ALLIDESK_EMAIL_LOGO_URL
 }
 
-function practiceLogoHeaderHtml() {
+function headerTextColour(background: string) {
+  const hex = background.replace('#', '')
+  const full = hex.length === 3 ? hex.split('').map((part) => part + part).join('') : hex
+  const red = Number.parseInt(full.slice(0, 2), 16)
+  const green = Number.parseInt(full.slice(2, 4), 16)
+  const blue = Number.parseInt(full.slice(4, 6), 16)
+  const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
+  return luminance > 0.62 ? BRAND_NAVY : '#ffffff'
+}
+
+function allideskLogoHeaderHtml() {
   const logoUrl = escapeHtml(allideskEmailLogoUrl())
   return `<td style="background:${BRAND_NAVY};padding:28px 32px;">
                 <img src="${logoUrl}" alt="AlliDesk" width="${ALLIDESK_EMAIL_LOGO_WIDTH}" height="${ALLIDESK_EMAIL_LOGO_HEIGHT}" style="display:block;width:${ALLIDESK_EMAIL_LOGO_WIDTH}px;height:auto;max-width:${ALLIDESK_EMAIL_LOGO_WIDTH}px;border:0;outline:none;text-decoration:none;color:#ffffff;font-family:Arial,sans-serif;font-size:24px;font-weight:700;letter-spacing:0.04em;">
                 <div style="height:4px;width:56px;background:${BRAND_ORANGE};margin-top:14px;"></div>
+              </td>`
+}
+
+function practiceHeaderHtml(input: { headerName: string; logoUrl: string; primaryColour: string }) {
+  const background = input.primaryColour || BRAND_NAVY
+  const textColour = headerTextColour(background)
+  const name = escapeHtml(input.headerName)
+  const identity = input.logoUrl
+    ? `<img src="${escapeHtml(input.logoUrl)}" alt="${name}" width="160" style="display:block;width:160px;height:auto;max-width:160px;border:0;outline:none;text-decoration:none;color:${textColour};font-family:Arial,sans-serif;font-size:24px;font-weight:700;">`
+    : `<div style="font-family:Arial,sans-serif;font-size:24px;font-weight:700;letter-spacing:0.02em;color:${textColour};">${name}</div>`
+  return `<td style="background:${background};padding:28px 32px;">
+                ${identity}
               </td>`
 }
 
@@ -103,12 +127,32 @@ export function renderHtmlBody(body: string) {
     .join('')
 }
 
+function bodyWithoutStandaloneUrl(body: string, url: string) {
+  if (!url) return body
+  return body
+    .split('\n')
+    .filter((line) => line.trim() !== url)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function actionButtonHtml(url: string, label: string) {
+  return `<p style="margin:24px 0 8px;"><a href="${escapeHtml(url)}" style="display:inline-block;background:${BRAND_ORANGE};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:15px;font-weight:700;padding:12px 18px;border-radius:6px;">${escapeHtml(label)}</a></p>
+                <p style="margin:0 0 16px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c5678;overflow-wrap:anywhere;word-break:break-word;">or copy this link<br><a href="${escapeHtml(url)}" style="color:#5c5678;text-decoration:underline;">${escapeHtml(url)}</a></p>`
+}
+
+function practiceActionLabel(kind: EmailKind) {
+  return kind === 'practice_staff_invite' ? 'Accept invite' : 'Finish setting up'
+}
+
 export function renderBrandedEmail(input: {
   kind: EmailKind
   practiceName: string
   merge: Record<string, string | null | undefined>
   templateBody?: string | null
   templateSubject?: string | null
+  branding?: PracticeEmailHeader | null
 }) {
   const templateKey = templateKeyForKind(input.kind)
   const defaults = EMAIL_TEMPLATE_DEFAULTS[templateKey]
@@ -121,6 +165,12 @@ export function renderBrandedEmail(input: {
   const subject = applyMerge(subjectForKind(input.kind, input.templateSubject || defaults.subject), merge)
   const heading = headingForKind(input.kind)
   const practiceName = merge.practice_name || cleanLine(input.practiceName) || 'Your practice'
+  const headerName = cleanLine(input.branding?.headerName ?? '') || practiceName
+  const practiceLogoUrl = safeHttpsUrl(input.branding?.logoUrl ?? '')
+  const practiceColour = safeBrandColour(input.branding?.primaryColour)
+  const practiceFacing = isPracticeFacingKind(input.kind)
+  const onboardingUrl = practiceFacing ? (merge.onboarding_url ?? '') : ''
+  const htmlBody = practiceFacing ? bodyWithoutStandaloneUrl(textBody, onboardingUrl) : textBody
   const link = input.kind === 'patient_link_verification' ? '' : (merge.patient_link_url ?? '')
   const code = input.kind === 'patient_link_verification' ? (merge.verification_code ?? '') : ''
   const codeHtml = code
@@ -129,24 +179,22 @@ export function renderBrandedEmail(input: {
   const linkHtml = link
     ? `<p style="margin:24px 0 0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:${BRAND_ORANGE};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:15px;font-weight:700;padding:12px 18px;border-radius:6px;">Open Patient Link</a></p>`
     : ''
+  const actionHtml = onboardingUrl ? actionButtonHtml(onboardingUrl, practiceActionLabel(input.kind)) : ''
 
-  const practiceFacing = isPracticeFacingKind(input.kind)
   const headerRow = practiceFacing
     ? `<tr>
-              ${practiceLogoHeaderHtml()}
+              ${allideskLogoHeaderHtml()}
             </tr>`
     : `<tr>
-              <td style="background:${BRAND_NAVY};padding:0;height:10px;font-size:0;line-height:0;">&nbsp;</td>
-            </tr>
-            <tr>
-              <td style="background:${BRAND_ORANGE};padding:0;height:4px;font-size:0;line-height:0;">&nbsp;</td>
+              ${practiceHeaderHtml({ headerName, logoUrl: practiceLogoUrl, primaryColour: practiceColour })}
             </tr>`
   const footerHtml = practiceFacing
     ? 'This message was sent by AlliDesk.'
-    : `Sent for ${escapeHtml(practiceName)} via AlliDesk. Reply to this email to reach the practice.`
+    : `Powered by AlliDesk<br>Reply to this email to reach the practice.`
+  const textLead = practiceFacing ? 'AlliDesk' : headerName
   const footerText = practiceFacing
     ? 'This message was sent by AlliDesk.'
-    : `Sent for ${practiceName} via AlliDesk. Reply to this email to reach the practice.`
+    : `Reply to this email to reach the practice.\nPowered by AlliDesk`
 
   const html = `<!doctype html>
 <html lang="en">
@@ -160,7 +208,8 @@ export function renderBrandedEmail(input: {
               <td style="padding:32px;">
                 <h1 style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:22px;line-height:1.3;color:${BRAND_NAVY};">${escapeHtml(heading)}</h1>
                 ${codeHtml}
-                ${renderHtmlBody(textBody)}
+                ${renderHtmlBody(htmlBody)}
+                ${actionHtml}
                 ${linkHtml}
               </td>
             </tr>
@@ -177,7 +226,7 @@ export function renderBrandedEmail(input: {
 </html>`
 
   const text = [
-    'AlliDesk',
+    textLead,
     heading,
     '',
     textBody,

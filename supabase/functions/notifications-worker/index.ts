@@ -3,6 +3,7 @@ import { buildFinancialPdfBytes } from '../../../src/lib/financePdf.ts'
 import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename, type InvoicePdfIssuer, type InvoicePdfLine, type InvoicePdfParty } from '../../../src/lib/invoicePdf.ts'
 import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
 import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
+import { loadPracticeEmailBranding } from '../../../src/lib/notifications/practiceEmailBranding.ts'
 import {
   EMAIL_TEMPLATE_DEFAULTS,
   INTAKE_PROMPT,
@@ -14,6 +15,7 @@ import {
   nextPaymentDueJobKey,
   noticeForKind,
   patientLinkUrl,
+  isPracticeFacingKind,
   templateKeyForKind,
   type EmailKind,
 } from '../../../src/lib/notifications/templates.ts'
@@ -726,12 +728,16 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
     : { data: null, error: null }
   if (template.error) throw new Error(template.error.message)
   const templateRow = template.data as { message_body?: string; metadata?: { subject?: string } } | null
+  const branding = isPracticeFacingKind(kind)
+    ? null
+    : await loadPracticeEmailBranding(supabase, request.tenant_id, practiceName)
   const rendered = renderBrandedEmail({
     kind,
     practiceName,
     templateBody: templateRow?.message_body,
     templateSubject: request.subject || templateRow?.metadata?.subject,
     merge,
+    branding,
   })
   const to = request.recipient_email?.trim() ?? ''
   if (!to) {
