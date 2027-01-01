@@ -1360,6 +1360,106 @@ body:has(.practice-session-panel) .topbar-notice {
   line-height: 1.45;
 }
 
+.booking-contact-picker {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.booking-contact-picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.booking-contact-picker-heading span {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+.booking-contact-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--indigo);
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+}
+
+.booking-contact-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.booking-contact-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--cloud);
+  color: var(--ink);
+  font-size: var(--font-size-label);
+}
+
+.booking-contact-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.booking-contact-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.booking-contact-option.is-disabled {
+  opacity: 0.62;
+}
+
+.booking-contact-option span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.booking-contact-option strong {
+  color: var(--ink);
+  font-size: var(--font-size-body);
+}
+
+.booking-contact-option small {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
+.booking-contact-manage {
+  justify-self: start;
+  color: var(--indigo);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+}
+
 .booking-inline-patient {
   padding: var(--space-4);
   border: 1px solid rgba(255, 126, 69, 0.45);
