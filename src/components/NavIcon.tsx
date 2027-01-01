@@ -110,6 +110,16 @@ export function NavIcon({ icon }: { icon: string }) {
     )
   }
 
+  if (icon === 'help') {
+    return (
+      <svg {...commonProps}>
+        <circle cx="12" cy="12" r="8.2" />
+        <path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.3 1-1.3 1.9" />
+        <path d="M12 16.8h.01" />
+      </svg>
+    )
+  }
+
   if (icon === 'platform-config') {
     return (
       <svg {...commonProps}>

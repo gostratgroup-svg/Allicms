@@ -1,20 +1,24 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
+import { createHelpRecordingClient } from '../help/recording/client'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim()
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
+const helpRecordingEnabled = import.meta.env.DEV && import.meta.env.VITE_HELP_RECORDING === '1'
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
+export const isSupabaseConfigured = helpRecordingEnabled || Boolean(supabaseUrl && supabaseAnonKey)
 
-export const supabase: SupabaseClient<Database> | null = isSupabaseConfigured
-  ? createClient<Database>(supabaseUrl as string, supabaseAnonKey as string, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
-  : null
+export const supabase: SupabaseClient<Database> | null = helpRecordingEnabled
+  ? createHelpRecordingClient()
+  : isSupabaseConfigured
+    ? createClient<Database>(supabaseUrl as string, supabaseAnonKey as string, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      })
+    : null
 
 export type SupabaseConnectionTestResult = {
   configured: boolean

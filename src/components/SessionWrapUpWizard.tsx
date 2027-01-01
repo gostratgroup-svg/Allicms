@@ -170,7 +170,6 @@ export function SessionWrapUpWizard({
   const [noteResult, setNoteResult] = useState<'saved' | 'skipped' | ''>('')
   const [emailResult, setEmailResult] = useState<'sent' | 'skipped' | 'saved' | ''>('')
   const [savedTodoCount, setSavedTodoCount] = useState(0)
-  const startedRef = useRef(false)
   const dialogRef = useRef<HTMLElement>(null)
 
   const patientName = preview?.patientName
@@ -318,8 +317,6 @@ export function SessionWrapUpWizard({
       if (preview?.billingIncomplete) showWarningNotice(wrapUpBillingNotice(preview.patientName), wrapUpBillingNoticeId)
       return () => dismissAppNotice(wrapUpBillingNoticeId)
     }
-    if (startedRef.current) return
-    startedRef.current = true
     let cancelled = false
 
     const start = async () => {
