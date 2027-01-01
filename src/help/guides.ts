@@ -66,7 +66,7 @@ export const helpGuides: HelpGuide[] = [
       'Click Add Booking. The New Booking panel opens.',
       'Choose Cara Nguyen, add the procedure, and set Start time to 15:00.',
       'Click Create Booking. The appointment appears on the calendar.',
-      'Open Overview, click the Cara Nguyen booking row, then move the booking to 16:00 and click Save Booking.',
+      'Click the Cara Nguyen booking on the Day calendar. Open Session Details, click Edit, change Scheduled start to 16:00, then click Save.',
       'Click the appointment, then click Cancelled and enter a cancellation reason. The appointment leaves the Day calendar.',
     ],
   },
