@@ -3,6 +3,8 @@ import { NavLink } from 'react-router-dom'
 import { NavIcon, getRouteIcon } from '../components/NavIcon'
 import { SidebarPracticeClock } from '../components/SidebarPracticeClock'
 import { UserAccountMenu } from '../components/UserAccountMenu'
+import { hasUnseenWhatsNew, whatsNewStorageKey } from '../help/whatsNew'
+import { whatsNewFeed } from '../help/whatsNewFeed'
 import type { AppRoute } from '../routes/appRoutes'
 import { Sidebar } from './AppShell'
 
@@ -24,6 +26,7 @@ type PracticeSidebarProps = {
   onLogout: () => void
   hrefForPath?: (path: string) => string
   defaultPracticeOpen?: boolean
+  userId?: string | null
 }
 
 export function PracticeSidebar({
@@ -39,6 +42,7 @@ export function PracticeSidebar({
   onLogout,
   hrefForPath,
   defaultPracticeOpen = false,
+  userId = null,
 }: PracticeSidebarProps) {
   const practiceNavigationActive = practiceItems.some((item) => item.path === pathname) || pathname === '/practice' || pathname.startsWith('/practice/')
   const [practiceNavigationOpen, setPracticeNavigationOpen] = useState(
@@ -50,6 +54,22 @@ export function PracticeSidebar({
   }, [practiceNavigationActive])
 
   const hrefFor = (path: string) => hrefForPath?.(path) ?? path
+  const helpActive = pathname === '/help' || pathname.startsWith('/help/')
+  const [showWhatsNewDot, setShowWhatsNewDot] = useState(false)
+
+  useEffect(() => {
+    if (!userId) {
+      setShowWhatsNewDot(false)
+      return
+    }
+    const refreshDot = () => {
+      const lastSeenAt = window.localStorage.getItem(whatsNewStorageKey(userId))
+      setShowWhatsNewDot(hasUnseenWhatsNew(whatsNewFeed.entries, lastSeenAt))
+    }
+    refreshDot()
+    window.addEventListener('allidesk-whats-new-seen', refreshDot)
+    return () => window.removeEventListener('allidesk-whats-new-seen', refreshDot)
+  }, [pathname, userId])
 
   return (
     <Sidebar>
@@ -112,9 +132,29 @@ export function PracticeSidebar({
             {item.label}
           </NavLink>
         ))}
+        {hrefForPath ? (
+          <a
+            className={helpActive ? 'active' : ''}
+            href={hrefFor('/help')}
+            aria-current={helpActive ? 'page' : undefined}
+          >
+            <span className="nav-icon" aria-hidden="true">
+              <NavIcon icon="help" />
+            </span>
+            How it works
+            {showWhatsNewDot && <span className="nav-new-dot" aria-label="New updates" />}
+          </a>
+        ) : (
+          <NavLink className={helpActive ? 'active' : ''} to="/help" aria-current={helpActive ? 'page' : undefined}>
+            <span className="nav-icon" aria-hidden="true">
+              <NavIcon icon="help" />
+            </span>
+            How it works
+            {showWhatsNewDot && <span className="nav-new-dot" aria-label="New updates" />}
+          </NavLink>
+        )}
       </nav>
 
-      {/* A help link can sit here, just above the practice footer. */}
       <div className="sidebar-footer">
         <SidebarPracticeClock practiceName={practiceName} timeZone={timeZone} />
         <UserAccountMenu

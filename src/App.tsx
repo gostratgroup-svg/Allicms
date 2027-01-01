@@ -1838,6 +1838,7 @@ function App() {
       roleLabel={resolvedRoleLabel}
       workspaceName={identityContextLabel}
       onLogout={() => void signOut()}
+      userId={user?.id ?? null}
     />
   )
 
