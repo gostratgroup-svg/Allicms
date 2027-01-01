@@ -184,11 +184,12 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+#variable_conflict use_variable
 declare
   patient_record public.patients%rowtype;
   existing_id uuid;
   created_id uuid;
-  patient_full_name text;
+  v_patient_full_name text;
 begin
   select p.*
   into patient_record
@@ -205,7 +206,7 @@ begin
     return null;
   end if;
 
-  patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
+  v_patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
 
   select rp.id
   into existing_id
@@ -230,7 +231,7 @@ begin
   if existing_id is not null then
     update public.responsible_parties rp
     set
-      full_name = coalesce(nullif(btrim(rp.full_name), ''), patient_full_name),
+      full_name = coalesce(nullif(btrim(rp.full_name), ''), v_patient_full_name),
       email = coalesce(nullif(btrim(rp.email), ''), patient_record.email),
       phone = coalesce(nullif(btrim(rp.phone), ''), patient_record.phone),
       is_billing_contact = true,
@@ -249,7 +250,7 @@ begin
     created_by_profile_id, updated_by_profile_id
   )
   values (
-    target_tenant_id, target_patient_id, patient_full_name, patient_record.email, patient_record.phone, 'self',
+    target_tenant_id, target_patient_id, v_patient_full_name, patient_record.email, patient_record.phone, 'self',
     'person', true, true, 'active',
     auth.uid(), auth.uid()
   )
@@ -307,11 +308,12 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+#variable_conflict use_variable
 declare
   invoice_record public.invoices%rowtype;
   patient_record public.patients%rowtype;
   responsible_party_record public.responsible_parties%rowtype;
-  patient_full_name text;
+  v_patient_full_name text;
   self_billing boolean := false;
 begin
   select i.* into invoice_record
@@ -328,7 +330,7 @@ begin
   where p.id = invoice_record.patient_id
     and p.deleted_at is null;
 
-  patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
+  v_patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
 
   if invoice_record.responsible_party_id is not null then
     select rp.* into responsible_party_record
@@ -353,7 +355,7 @@ begin
   update public.invoice_party_snapshots ips
   set
     responsible_party_id = responsible_party_record.id,
-    responsible_party_name = coalesce(responsible_party_record.full_name, patient_full_name),
+    responsible_party_name = coalesce(responsible_party_record.full_name, v_patient_full_name),
     responsible_party_type = coalesce(responsible_party_record.party_type, 'person'),
     relationship_to_patient = case when self_billing then 'self' else responsible_party_record.relationship_to_patient end,
     responsible_party_id_number = coalesce(responsible_party_record.id_number, patient_record.id_number),
@@ -411,15 +413,16 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+#variable_conflict use_variable
 declare
   invoice_record public.invoices%rowtype;
   party public.invoice_party_snapshots%rowtype;
   practice_tz text;
   local_date date;
-  period_year integer;
-  period_month integer;
+  v_period_year integer;
+  v_period_month integer;
   month_label text;
-  statement_id uuid;
+  v_statement_id uuid;
   should_email boolean;
   should_statement boolean;
   recipient_email text;
@@ -453,36 +456,36 @@ begin
   limit 1;
   practice_tz := coalesce(practice_tz, 'Africa/Johannesburg');
   local_date := (now() at time zone practice_tz)::date;
-  period_year := extract(year from local_date)::integer;
-  period_month := extract(month from local_date)::integer;
+  v_period_year := extract(year from local_date)::integer;
+  v_period_month := extract(month from local_date)::integer;
   month_label := trim(to_char(local_date, 'FMMonth'));
 
   if should_statement then
-    select ps.id into statement_id
+    select ps.id into v_statement_id
     from public.patient_statements ps
     where ps.tenant_id = invoice_record.tenant_id
       and ps.patient_id = invoice_record.patient_id
-      and ps.period_year = period_year
-      and ps.period_month = period_month
+      and ps.period_year = v_period_year
+      and ps.period_month = v_period_month
       and ps.deleted_at is null
     limit 1;
 
-    if statement_id is null then
+    if v_statement_id is null then
       insert into public.patient_statements (
         tenant_id, patient_id, responsible_party_id, period_year, period_month,
         statement_status, created_by_profile_id, updated_by_profile_id
       )
       values (
         invoice_record.tenant_id, invoice_record.patient_id, invoice_record.responsible_party_id,
-        period_year, period_month, 'open', auth.uid(), auth.uid()
+        v_period_year, v_period_month, 'open', auth.uid(), auth.uid()
       )
-      returning id into statement_id;
+      returning id into v_statement_id;
     end if;
 
     insert into public.patient_statement_invoices (
       tenant_id, statement_id, invoice_id, created_by_profile_id
     )
-    select invoice_record.tenant_id, statement_id, invoice_record.id, auth.uid()
+    select invoice_record.tenant_id, v_statement_id, invoice_record.id, auth.uid()
     where not exists (
       select 1
       from public.patient_statement_invoices psi
@@ -497,7 +500,7 @@ begin
     'recipient_email', recipient_email,
     'added_to_statement', should_statement,
     'statement_month', case when should_statement then month_label else null end,
-    'statement_year', case when should_statement then period_year else null end,
+    'statement_year', case when should_statement then v_period_year else null end,
     'invoice_number', invoice_record.invoice_number
   );
 
@@ -544,7 +547,7 @@ declare
   review_reason text;
   line_count integer;
   patient_is_self_billing boolean := false;
-  patient_full_name text;
+  v_patient_full_name text;
 begin
   select s.*
   into session_record
@@ -611,7 +614,7 @@ begin
     raise exception 'Cannot create draft invoice for archived or merged patient';
   end if;
 
-  patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
+  v_patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
 
   select rp.*
   into responsible_party_record
@@ -845,12 +848,12 @@ begin
     new_invoice_id,
     patient_record.id,
     responsible_party_record.id,
-    patient_full_name,
+    v_patient_full_name,
     patient_record.patient_number,
     patient_record.date_of_birth,
     patient_record.id_number,
     patient_record.active_icd10_code,
-    coalesce(responsible_party_record.full_name, patient_full_name),
+    coalesce(responsible_party_record.full_name, v_patient_full_name),
     coalesce(responsible_party_record.party_type, 'person'),
     case when patient_is_self_billing or responsible_party_record.id is null then 'self' else responsible_party_record.relationship_to_patient end,
     case when patient_is_self_billing then patient_record.id_number else responsible_party_record.id_number end,
@@ -1067,7 +1070,7 @@ declare
   issuer_snapshot public.invoice_issuer_snapshots%rowtype;
   review_reason text;
   patient_is_self_billing boolean := false;
-  patient_full_name text;
+  v_patient_full_name text;
   previous_status text;
 begin
   if auth.uid() is null then
@@ -1113,7 +1116,7 @@ begin
     raise exception 'Invoice patient not found';
   end if;
 
-  patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
+  v_patient_full_name := btrim(patient_record.first_name || ' ' || patient_record.last_name);
 
   select rp.*
   into responsible_party_record
@@ -1184,7 +1187,7 @@ begin
       responsible_party_id = responsible_party_record.id,
       responsible_party_name = case
         when responsible_party_record.id is not null then responsible_party_record.full_name
-        when patient_is_self_billing then patient_full_name
+        when patient_is_self_billing then v_patient_full_name
         else ips.responsible_party_name
       end,
       responsible_party_type = case
@@ -2679,3 +2682,121 @@ grant execute on function public.resolve_invoice_review(uuid) to authenticated;
 revoke all on function public.complete_session(uuid, timestamptz, timestamptz, text, text, text) from public, anon;
 grant execute on function public.complete_session(uuid, timestamptz, timestamptz, text, text, text) to authenticated;
 revoke all on function public.enqueue_invoice_email_notifications() from public, anon, authenticated, service_role;
+
+-- Issued invoices stay immutable, except the delivery record written when the invoice is issued.
+create or replace function public.prevent_final_invoice_header_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  call_stack text := '';
+begin
+  get diagnostics call_stack = pg_context;
+
+  if old.invoice_status not in ('draft', 'review_required', 'ready_to_confirm')
+    and row(
+      old.tenant_id,
+      old.patient_id,
+      old.responsible_party_id,
+      old.booking_id,
+      old.session_id,
+      old.therapist_profile_id,
+      old.practice_location_id,
+      old.source_workflow_event_id,
+      old.source_type,
+      old.draft_reference,
+      old.invoice_number,
+      old.invoice_prefix,
+      old.invoice_sequence_number,
+      old.invoice_sequence_key,
+      old.invoice_date,
+      old.service_date,
+      old.due_date,
+      old.payment_terms_days,
+      old.currency_code,
+      old.subtotal_amount,
+      old.discount_total,
+      old.adjustment_total,
+      old.taxable_amount,
+      old.tax_total,
+      old.rounding_adjustment,
+      old.total_amount,
+      old.metadata,
+      old.deleted_at,
+      old.created_by_profile_id,
+      old.created_at
+    ) is distinct from row(
+      new.tenant_id,
+      new.patient_id,
+      new.responsible_party_id,
+      new.booking_id,
+      new.session_id,
+      new.therapist_profile_id,
+      new.practice_location_id,
+      new.source_workflow_event_id,
+      new.source_type,
+      new.draft_reference,
+      new.invoice_number,
+      new.invoice_prefix,
+      new.invoice_sequence_number,
+      new.invoice_sequence_key,
+      new.invoice_date,
+      new.service_date,
+      new.due_date,
+      new.payment_terms_days,
+      new.currency_code,
+      new.subtotal_amount,
+      new.discount_total,
+      new.adjustment_total,
+      new.taxable_amount,
+      new.tax_total,
+      new.rounding_adjustment,
+      new.total_amount,
+      new.metadata,
+      new.deleted_at,
+      new.created_by_profile_id,
+      new.created_at
+    )
+    and not (
+      call_stack like '%PL/pgSQL function apply_invoice_delivery(%'
+      and old.tenant_id is not distinct from new.tenant_id
+      and old.patient_id is not distinct from new.patient_id
+      and old.responsible_party_id is not distinct from new.responsible_party_id
+      and old.booking_id is not distinct from new.booking_id
+      and old.session_id is not distinct from new.session_id
+      and old.invoice_number is not distinct from new.invoice_number
+      and old.total_amount is not distinct from new.total_amount
+      and old.due_date is not distinct from new.due_date
+      and (new.metadata - 'delivery') is not distinct from (old.metadata - 'delivery')
+    )
+  then
+    raise exception 'Confirmed invoice content is immutable; use an approved correction workflow';
+  end if;
+
+  return new;
+end;
+$$;
+
+-- Practice actions are derived in the app from completed sessions and unissued
+-- invoices. Close any stored "Review draft invoice" staff tasks so they do not
+-- linger beside the wrap-up action. Wrap-up actions are not inserted here.
+update public.staff_tasks
+set
+  status = 'cancelled',
+  description = left(
+    concat_ws(
+      ' ',
+      nullif(btrim(description), ''),
+      'Closed because session wrap-up confirmation is the final invoice step.'
+    ),
+    2000
+  ),
+  updated_at = now()
+where deleted_at is null
+  and status in ('open', 'in_progress', 'blocked')
+  and (
+    title ilike '%review draft invoice%'
+    or coalesce(task_type, '') in ('invoice_review', 'review_draft_invoice', 'draft_invoice_review')
+  );
