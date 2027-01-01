@@ -3,10 +3,17 @@ import { buildFinancialPdfBytes } from '../../../src/lib/financePdf.ts'
 import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename, type InvoicePdfIssuer, type InvoicePdfLine, type InvoicePdfParty } from '../../../src/lib/invoicePdf.ts'
 import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
 import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
-import { loadPracticeEmailBranding } from '../../../src/lib/notifications/practiceEmailBranding.ts'
+import {
+  PRACTICE_EMAIL_LOGO_CID,
+  downloadPracticeEmailLogo,
+  loadPracticeEmailBranding,
+  scaleLogoForEmail,
+  type PracticeEmailLogoFile,
+} from '../../../src/lib/notifications/practiceEmailBranding.ts'
 import {
   EMAIL_TEMPLATE_DEFAULTS,
   INTAKE_PROMPT,
+  displayPersonName,
   eventStartEpoch,
   formatAmount,
   formatAppointmentMode,
@@ -15,6 +22,7 @@ import {
   nextPaymentDueJobKey,
   noticeForKind,
   patientLinkUrl,
+  patientNeedsOnboarding,
   isPracticeFacingKind,
   templateKeyForKind,
   type EmailKind,
@@ -384,8 +392,14 @@ async function prepareBooking(
     ? context.settings.appointment_reminder_enabled
     : context.settings.appointment_booked_enabled
   const recipient = resolveNotificationRecipient(context.patient, context.contacts)
+  const patientLink = await ensurePatientLink(supabase, input.tenantId, booking.patient_id, recipient.responsiblePartyId, context)
   const when = formatAppointmentWhen(booking.start_at ?? '', context.timeZone)
-  const link = patientLinkUrl(context.patientLink?.public_identifier)
+  const link = patientLinkUrl(patientLink?.public_identifier)
+  const needsOnboarding = Boolean(link) && patientNeedsOnboarding({
+    requiresIntake: patientLink?.requires_intake,
+    linkIntakeCompletedAt: patientLink?.intake_completed_at,
+    patientIntakeCompletedAt: context.patientIntakeCompletedAt,
+  })
   const rendered = renderBrandedEmail({
     kind: input.kind,
     practiceName: context.practiceName,
@@ -400,7 +414,8 @@ async function prepareBooking(
       location_name: context.locationName,
       appointment_mode: formatAppointmentMode(booking.appointment_mode),
       patient_link_url: link,
-      intake_prompt: context.patientLink?.requires_intake ? INTAKE_PROMPT : '',
+      patient_onboarding_url: needsOnboarding ? link : '',
+      intake_prompt: needsOnboarding ? INTAKE_PROMPT : '',
       notice: noticeForKind(input.kind),
     },
   })
@@ -416,7 +431,7 @@ async function prepareBooking(
     enabled: settingEnabled && context.templates[templateKeyForKind(input.kind)]?.active !== false,
     relatedPatientId: booking.patient_id,
     relatedBookingId: booking.id,
-    relatedPatientLinkId: context.patientLink?.id ?? null,
+    relatedPatientLinkId: patientLink?.id ?? null,
     replyTo: context.replyTo,
   })
 }
@@ -448,6 +463,7 @@ async function prepareInvoice(
 
   const context = await loadPracticeContext(supabase, tenantId, invoice.patient_id, invoice.practice_location_id, null)
   const recipient = resolveInvoiceRecipient(context.patient, context.contacts)
+  const patientLink = await ensurePatientLink(supabase, tenantId, invoice.patient_id, recipient.responsiblePartyId, context)
   const rendered = renderBrandedEmail({
     kind,
     practiceName: context.practiceName,
@@ -459,7 +475,7 @@ async function prepareInvoice(
       invoice_number: invoice.invoice_number || 'Invoice',
       amount_due: formatAmount(invoice.balance_due, invoice.currency_code),
       due_date: formatDueDate(invoice.due_date, context.timeZone),
-      patient_link_url: patientLinkUrl(context.patientLink?.public_identifier),
+      patient_link_url: patientLinkUrl(patientLink?.public_identifier),
     },
   })
 
@@ -477,7 +493,7 @@ async function prepareInvoice(
     enabled: enabled && context.templates[templateKeyForKind(kind)]?.active !== false,
     relatedPatientId: invoice.patient_id,
     relatedInvoiceId: invoice.id,
-    relatedPatientLinkId: context.patientLink?.id ?? null,
+    relatedPatientLinkId: patientLink?.id ?? null,
     replyTo: context.replyTo,
   })
 }
@@ -486,6 +502,7 @@ async function prepareStatement(supabase: SupabaseClient, event: OutboxEvent): P
   if (!event.patient_id) return 'skipped'
   const context = await loadPracticeContext(supabase, event.tenant_id, event.patient_id, null, null)
   const recipient = resolveNotificationRecipient(context.patient, context.contacts)
+  const patientLink = await ensurePatientLink(supabase, event.tenant_id, event.patient_id, recipient.responsiblePartyId, context)
   const rendered = renderBrandedEmail({
     kind: 'statement_available',
     practiceName: context.practiceName,
@@ -495,7 +512,7 @@ async function prepareStatement(supabase: SupabaseClient, event: OutboxEvent): P
       patient_preferred_name: context.preferredName,
       practice_name: context.practiceName,
       statement_label: 'Your latest statement',
-      patient_link_url: patientLinkUrl(context.patientLink?.public_identifier),
+      patient_link_url: patientLinkUrl(patientLink?.public_identifier),
     },
   })
   return insertRequest(supabase, {
@@ -508,7 +525,7 @@ async function prepareStatement(supabase: SupabaseClient, event: OutboxEvent): P
     templateId: context.templates.statement_available?.id ?? null,
     enabled: context.settings.statement_available_enabled && context.templates.statement_available?.active !== false,
     relatedPatientId: event.patient_id,
-    relatedPatientLinkId: context.patientLink?.id ?? null,
+    relatedPatientLinkId: patientLink?.id ?? null,
     replyTo: context.replyTo,
   })
 }
@@ -571,8 +588,9 @@ type PracticeContext = {
   therapistName: string
   locationName: string
   patient: { email: string | null; patientType: string | null }
+  patientIntakeCompletedAt: string | null
   contacts: BookingContactEmail[]
-  patientLink: { id: string; public_identifier: string; requires_intake: boolean } | null
+  patientLink: { id: string; public_identifier: string; requires_intake: boolean; intake_completed_at: string | null } | null
   settings: {
     appointment_booked_enabled: boolean
     appointment_reminder_enabled: boolean
@@ -597,13 +615,13 @@ async function loadPracticeContext(
     supabase.from('practice_email_settings').select('appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, late_payment_repeat_interval_days').eq('tenant_id', tenantId).is('deleted_at', null).limit(1).maybeSingle(),
     supabase.from('communication_templates').select('id, template_key, message_body, metadata, is_active').eq('tenant_id', tenantId).eq('channel', 'email').in('template_key', Object.keys(EMAIL_TEMPLATE_DEFAULTS)).is('deleted_at', null),
     patientId
-      ? supabase.from('patients').select('preferred_name, first_name, email, patient_type').eq('id', patientId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle()
+      ? supabase.from('patients').select('preferred_name, first_name, email, patient_type, intake_completed_at').eq('id', patientId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     patientId
       ? supabase.from('responsible_parties').select('id, email, is_billing_contact, is_primary, relationship_to_patient').eq('tenant_id', tenantId).eq('patient_id', patientId).is('deleted_at', null)
       : Promise.resolve({ data: [], error: null }),
     patientId
-      ? supabase.from('patient_links').select('id, public_identifier, requires_intake').eq('tenant_id', tenantId).eq('patient_id', patientId).in('link_status', ['active', 'pending']).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      ? supabase.from('patient_links').select('id, public_identifier, requires_intake, intake_completed_at').eq('tenant_id', tenantId).eq('patient_id', patientId).in('link_status', ['active', 'pending']).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     therapistId
       ? supabase.from('therapist_profiles').select('display_name').eq('id', therapistId).eq('tenant_id', tenantId).maybeSingle()
@@ -620,7 +638,7 @@ async function loadPracticeContext(
   const profile = profileResult.data as { trading_name?: string | null; legal_name?: string | null; main_email?: string | null; default_time_zone?: string | null } | null
   const branding = brandingResult.data as { patient_facing_display_name?: string | null } | null
   const settings = settingsResult.data as PracticeContext['settings'] | null
-  const patient = patientResult.data as { preferred_name?: string | null; first_name?: string | null; email?: string | null; patient_type?: string | null } | null
+  const patient = patientResult.data as { preferred_name?: string | null; first_name?: string | null; email?: string | null; patient_type?: string | null; intake_completed_at?: string | null } | null
   const location = locationResult.data as { location_name?: string | null; contact_email?: string | null } | null
   const mainLocation = mainLocationResult.data as { contact_email?: string | null } | null
   const therapist = therapistResult.data as { display_name?: string | null } | null
@@ -640,10 +658,11 @@ async function loadPracticeContext(
     practiceName: cleanName(branding?.patient_facing_display_name) || cleanName(profile?.trading_name) || cleanName(profile?.legal_name) || 'Your practice',
     replyTo,
     timeZone: profile?.default_time_zone || 'Africa/Johannesburg',
-    preferredName: cleanName(patient?.preferred_name) || cleanName(patient?.first_name) || 'there',
+    preferredName: displayPersonName(cleanName(patient?.preferred_name) || cleanName(patient?.first_name)) || 'there',
     therapistName: cleanName(therapist?.display_name) || 'Your therapist',
     locationName: cleanName(location?.location_name) || 'The practice',
     patient: { email: patient?.email ?? null, patientType: patient?.patient_type ?? null },
+    patientIntakeCompletedAt: patient?.intake_completed_at ?? null,
     contacts: ((contactResult.data ?? []) as Array<{ id: string; email: string | null; is_billing_contact: boolean; is_primary: boolean; relationship_to_patient: string | null }>).map((contact) => ({
       id: contact.id,
       email: contact.email,
@@ -728,9 +747,23 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
     : { data: null, error: null }
   if (template.error) throw new Error(template.error.message)
   const templateRow = template.data as { message_body?: string; metadata?: { subject?: string } } | null
-  const branding = isPracticeFacingKind(kind)
+  const loadedBranding = isPracticeFacingKind(kind)
     ? null
-    : await loadPracticeEmailBranding(supabase, request.tenant_id, practiceName)
+    : await loadPracticeEmailBranding(supabase, request.tenant_id, practiceName, Deno.env.get('SUPABASE_URL'))
+  const inlineLogo = loadedBranding?.logoPath
+    ? await downloadPracticeEmailLogo(supabase, loadedBranding.logoPath)
+    : null
+  const scaledLogo = inlineLogo ? scaleLogoForEmail(inlineLogo.width, inlineLogo.height) : null
+  const branding = loadedBranding
+    ? {
+      headerName: loadedBranding.headerName,
+      logoUrl: inlineLogo ? `cid:${PRACTICE_EMAIL_LOGO_CID}` : loadedBranding.logoUrl,
+      primaryColour: loadedBranding.primaryColour,
+      secondaryColour: loadedBranding.secondaryColour,
+      logoWidth: scaledLogo?.width,
+      logoHeight: scaledLogo?.height,
+    }
+    : null
   const rendered = renderBrandedEmail({
     kind,
     practiceName,
@@ -780,6 +813,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
       html: rendered.html,
       text: rendered.text,
       attachment,
+      inlineLogo,
     })
   }
 
@@ -889,7 +923,7 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary)
 }
 
-async function sendWithResend(apiKey: string, message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; attachment?: InvoicePdfAttachment | null }) {
+async function sendWithResend(apiKey: string, message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; attachment?: InvoicePdfAttachment | null; inlineLogo?: PracticeEmailLogoFile | null }) {
   let response: Response
   try {
     response = await fetch('https://api.resend.com/emails', {
@@ -905,9 +939,22 @@ async function sendWithResend(apiKey: string, message: { from: string; to: strin
         subject: message.subject,
         html: message.html,
         text: message.text,
-        attachments: message.attachment
-          ? [{ filename: message.attachment.filename, content: bytesToBase64(message.attachment.bytes) }]
-          : undefined,
+        attachments: (() => {
+          const attachments = [
+            ...(message.inlineLogo
+              ? [{
+                filename: message.inlineLogo.filename,
+                content: bytesToBase64(message.inlineLogo.bytes),
+                content_type: message.inlineLogo.contentType,
+                content_id: PRACTICE_EMAIL_LOGO_CID,
+              }]
+              : []),
+            ...(message.attachment
+              ? [{ filename: message.attachment.filename, content: bytesToBase64(message.attachment.bytes) }]
+              : []),
+          ]
+          return attachments.length ? attachments : undefined
+        })(),
       }),
     })
   } catch {
@@ -971,6 +1018,36 @@ async function one<T>(supabase: SupabaseClient, table: string, id: string, tenan
   const { data, error } = await supabase.from(table).select(columns).eq('id', id).eq('tenant_id', tenantId).maybeSingle()
   if (error) throw new Error(error.message)
   return data as T | null
+}
+
+async function ensurePatientLink(
+  supabase: SupabaseClient,
+  tenantId: string,
+  patientId: string,
+  responsiblePartyId: string | null,
+  context: PracticeContext,
+) {
+  const ensured = await supabase.rpc('ensure_patient_link_for_email', {
+    target_tenant_id: tenantId,
+    target_patient_id: patientId,
+    responsible_party_id_input: responsiblePartyId,
+  })
+  if (ensured.error) {
+    return context.patientLink
+  }
+  const row = (ensured.data ?? {}) as {
+    patient_link_id?: string
+    public_identifier?: string
+    requires_intake?: boolean
+    intake_completed_at?: string | null
+  }
+  if (!row.patient_link_id || !row.public_identifier) return context.patientLink
+  return {
+    id: row.patient_link_id,
+    public_identifier: row.public_identifier,
+    requires_intake: row.requires_intake !== false,
+    intake_completed_at: row.intake_completed_at ?? null,
+  }
 }
 
 function requestKey(kind: EmailKind, sourceKey: string) {

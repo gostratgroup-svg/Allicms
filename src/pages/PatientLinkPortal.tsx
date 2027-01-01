@@ -14,6 +14,42 @@ type PatientLinkContext = {
   branding?: BrandingSummary
 }
 
+type PatientLinkIntake = {
+  ok?: boolean
+  requires_intake?: boolean
+  patient?: {
+    first_name?: string | null
+    last_name?: string | null
+    preferred_name?: string | null
+    date_of_birth?: string | null
+    email?: string | null
+    phone?: string | null
+    patient_type?: string | null
+  }
+  address?: {
+    address_line_1?: string | null
+    address_line_2?: string | null
+    suburb?: string | null
+    city?: string | null
+    province?: string | null
+    postal_code?: string | null
+  }
+  medical_aid?: {
+    has_medical_aid?: boolean
+    medical_aid_name?: string | null
+    medical_aid_number?: string | null
+    medical_aid_plan?: string | null
+    medical_aid_dependant_code?: string | null
+    main_member_name?: string | null
+  }
+  guardian?: {
+    full_name?: string | null
+    relationship_to_patient?: string | null
+    email?: string | null
+    phone?: string | null
+  }
+}
+
 type PatientLinkPortalData = {
   access_state: string
   session?: {
@@ -195,6 +231,8 @@ export function PatientLinkPortal() {
   const navigate = useNavigate()
   const [context, setContext] = useState<PatientLinkContext | null>(null)
   const [portalData, setPortalData] = useState<PatientLinkPortalData | null>(null)
+  const [intake, setIntake] = useState<PatientLinkIntake | null>(null)
+  const [intakeSaving, setIntakeSaving] = useState(false)
   const [sessionToken, setSessionToken] = useState(() => publicIdentifier ? getStoredSession(publicIdentifier) : '')
   const [selectedPublicIdentifier, setSelectedPublicIdentifier] = useState('')
   const [loadingContext, setLoadingContext] = useState(true)
@@ -222,6 +260,7 @@ export function PatientLinkPortal() {
     if (publicIdentifier) clearStoredSession(publicIdentifier)
     setSessionToken('')
     setPortalData(null)
+    setIntake(null)
     setSelectedPublicIdentifier('')
   }, [publicIdentifier])
 
@@ -281,6 +320,11 @@ export function PatientLinkPortal() {
       }
     } else {
       setPortalData(nextData)
+      const intakeResult = await supabase.rpc('get_patient_link_intake', {
+        target_public_identifier: publicIdentifier,
+        session_token_input: token,
+      })
+      setIntake(parseJsonObject<PatientLinkIntake>(intakeResult.data) ?? null)
       const selectedStillAllowed = nextData.accessible_patients?.some((patient) => patient.public_identifier === selected)
       if (selected && selectedStillAllowed === false && nextData.selected_patient?.public_identifier) {
         setSelectedPublicIdentifier(nextData.selected_patient.public_identifier)
@@ -439,6 +483,29 @@ export function PatientLinkPortal() {
 
             {loadingPortal ? (
               <LoadingState title="Loading Patient Link" description="Refreshing your secure view." />
+            ) : intake?.requires_intake ? (
+              <PatientLinkIntakeForm
+                intake={intake}
+                saving={intakeSaving}
+                onSubmit={async (payload) => {
+                  if (!supabase || !sessionToken || !publicIdentifier) return
+                  setIntakeSaving(true)
+                  setError('')
+                  const result = await supabase.rpc('submit_patient_link_intake', {
+                    target_public_identifier: publicIdentifier,
+                    session_token_input: sessionToken,
+                    intake_input: payload,
+                  })
+                  setIntakeSaving(false)
+                  const saved = parseJsonObject<{ ok?: boolean; error?: string }>(result.data)
+                  if (result.error || !saved?.ok) {
+                    setError(saved?.error === 'consent_required' ? 'Please acknowledge POPIA and sign with your name.' : 'Your details could not be saved. Please try again.')
+                    return
+                  }
+                  setIntake({ ...intake, requires_intake: false })
+                  void loadPortal(sessionToken)
+                }}
+              />
             ) : (
               <Routes>
                 <Route path="/" element={<Navigate to="overview" replace />} />
@@ -792,6 +859,87 @@ function getAccessStateMessage(accessState: string) {
     default:
       return 'Please verify access again to continue securely.'
   }
+}
+
+function PatientLinkIntakeForm({
+  intake,
+  saving,
+  onSubmit,
+}: {
+  intake: PatientLinkIntake
+  saving: boolean
+  onSubmit: (payload: Record<string, string | boolean>) => Promise<void>
+}) {
+  const [form, setForm] = useState({
+    preferred_name: intake.patient?.preferred_name ?? '',
+    date_of_birth: intake.patient?.date_of_birth ?? '',
+    email: intake.patient?.email ?? '',
+    phone: intake.patient?.phone ?? '',
+    address_line_1: intake.address?.address_line_1 ?? '',
+    address_line_2: intake.address?.address_line_2 ?? '',
+    suburb: intake.address?.suburb ?? '',
+    city: intake.address?.city ?? '',
+    province: intake.address?.province ?? '',
+    postal_code: intake.address?.postal_code ?? '',
+    has_medical_aid: Boolean(intake.medical_aid?.has_medical_aid),
+    medical_aid_name: intake.medical_aid?.medical_aid_name ?? '',
+    medical_aid_number: intake.medical_aid?.medical_aid_number ?? '',
+    medical_aid_plan: intake.medical_aid?.medical_aid_plan ?? '',
+    medical_aid_dependant_code: intake.medical_aid?.medical_aid_dependant_code ?? '',
+    main_member_name: intake.medical_aid?.main_member_name ?? '',
+    guardian_full_name: intake.guardian?.full_name ?? '',
+    guardian_relationship: intake.guardian?.relationship_to_patient ?? '',
+    guardian_email: intake.guardian?.email ?? '',
+    guardian_phone: intake.guardian?.phone ?? '',
+    popia_accepted: false,
+    signed_by_name: '',
+  })
+
+  function updateField(name: string, value: string | boolean) {
+    setForm((current) => ({ ...current, [name]: value }))
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await onSubmit(form)
+  }
+
+  return (
+    <Card className="external-patient-link-card external-patient-link-intake">
+      <span>Before your visit</span>
+      <h2>Complete your details</h2>
+      <p>Please confirm your details, medical aid and guardian information so the practice can prepare for the appointment.</p>
+      <form className="external-patient-link-intake-form" onSubmit={(event) => void handleSubmit(event)}>
+        <label><span>Preferred name</span><input value={form.preferred_name} onChange={(event) => updateField('preferred_name', event.target.value)} /></label>
+        <label><span>Date of birth</span><input type="date" value={form.date_of_birth} onChange={(event) => updateField('date_of_birth', event.target.value)} /></label>
+        <label><span>Email</span><input type="email" value={form.email} onChange={(event) => updateField('email', event.target.value)} /></label>
+        <label><span>Phone</span><input value={form.phone} onChange={(event) => updateField('phone', event.target.value)} /></label>
+        <label><span>Address</span><input value={form.address_line_1} onChange={(event) => updateField('address_line_1', event.target.value)} /></label>
+        <label><span>Address line 2</span><input value={form.address_line_2} onChange={(event) => updateField('address_line_2', event.target.value)} /></label>
+        <label><span>Suburb</span><input value={form.suburb} onChange={(event) => updateField('suburb', event.target.value)} /></label>
+        <label><span>City</span><input value={form.city} onChange={(event) => updateField('city', event.target.value)} /></label>
+        <label><span>Province</span><input value={form.province} onChange={(event) => updateField('province', event.target.value)} /></label>
+        <label><span>Postal code</span><input value={form.postal_code} onChange={(event) => updateField('postal_code', event.target.value)} /></label>
+        <label className="external-patient-link-intake-check"><input type="checkbox" checked={form.has_medical_aid} onChange={(event) => updateField('has_medical_aid', event.target.checked)} /><span>I have medical aid</span></label>
+        {form.has_medical_aid && (
+          <>
+            <label><span>Medical aid name</span><input value={form.medical_aid_name} onChange={(event) => updateField('medical_aid_name', event.target.value)} /></label>
+            <label><span>Medical aid number</span><input value={form.medical_aid_number} onChange={(event) => updateField('medical_aid_number', event.target.value)} /></label>
+            <label><span>Medical aid plan</span><input value={form.medical_aid_plan} onChange={(event) => updateField('medical_aid_plan', event.target.value)} /></label>
+            <label><span>Dependant code</span><input value={form.medical_aid_dependant_code} onChange={(event) => updateField('medical_aid_dependant_code', event.target.value)} /></label>
+            <label><span>Main member name</span><input value={form.main_member_name} onChange={(event) => updateField('main_member_name', event.target.value)} /></label>
+          </>
+        )}
+        <label><span>Guardian or responsible person</span><input value={form.guardian_full_name} onChange={(event) => updateField('guardian_full_name', event.target.value)} /></label>
+        <label><span>Relationship</span><input value={form.guardian_relationship} onChange={(event) => updateField('guardian_relationship', event.target.value)} /></label>
+        <label><span>Guardian email</span><input type="email" value={form.guardian_email} onChange={(event) => updateField('guardian_email', event.target.value)} /></label>
+        <label><span>Guardian phone</span><input value={form.guardian_phone} onChange={(event) => updateField('guardian_phone', event.target.value)} /></label>
+        <label className="external-patient-link-intake-check"><input type="checkbox" checked={form.popia_accepted} onChange={(event) => updateField('popia_accepted', event.target.checked)} /><span>I acknowledge the practice POPIA notice and consent to these details being stored for care and billing.</span></label>
+        <label><span>Sign with your full name</span><input value={form.signed_by_name} onChange={(event) => updateField('signed_by_name', event.target.value)} required /></label>
+        <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save details and continue'}</Button>
+      </form>
+    </Card>
+  )
 }
 
 function formatDate(value?: string | null) {
