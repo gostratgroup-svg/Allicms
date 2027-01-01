@@ -1204,6 +1204,12 @@
   box-shadow: none;
 }
 
+.patients-history-list article.patients-history-session-card.has-therapist-colour {
+  border-color: color-mix(in srgb, var(--therapist-colour) 24%, white);
+  border-left-color: var(--therapist-colour);
+  background: color-mix(in srgb, var(--therapist-colour) 12%, white);
+}
+
 .patients-history-session-body {
   display: grid;
   gap: 3px;

@@ -18,6 +18,7 @@ import {
   type HistorySessionCard,
 } from '../../lib/patientCaseHistory'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { therapistColourStyle } from '../../lib/therapistCalendarColour'
 
 type PatientHistoryEventRow = Database['public']['Tables']['patient_history_events']['Row']
 
@@ -122,7 +123,7 @@ export function PatientHistoryFeed({
 
         const [therapistResult, locationResult] = await Promise.all([
           booking.therapist_profile_id
-            ? supabase.from('therapist_profiles').select('display_name').eq('id', booking.therapist_profile_id).maybeSingle()
+            ? supabase.from('therapist_profiles').select('display_name, calendar_color').eq('id', booking.therapist_profile_id).maybeSingle()
             : Promise.resolve({ data: null }),
           booking.practice_location_id
             ? supabase.from('practice_locations').select('location_name').eq('id', booking.practice_location_id).maybeSingle()
@@ -136,6 +137,7 @@ export function PatientHistoryFeed({
           endAt: booking.end_at,
           service: procedureResult.data?.[0]?.procedure_name || 'Session',
           therapist: therapistResult.data?.display_name || 'Therapist not recorded',
+          calendarColor: therapistResult.data?.calendar_color ?? null,
           place: formatHistoryPlace({
             appointmentMode: booking.appointment_mode,
             roomLabel: booking.room_label,
@@ -216,7 +218,11 @@ export function PatientHistoryFeed({
         if (isSessionCompletedHistoryEvent(event)) {
           const card = sessionCards[event.id]
           return (
-            <article className="patients-history-session-card practice-calendar-event status-completed" key={event.id}>
+            <article
+              className={`patients-history-session-card practice-calendar-event status-completed${therapistColourStyle(card?.calendarColor) ? ' has-therapist-colour' : ''}`}
+              style={therapistColourStyle(card?.calendarColor)}
+              key={event.id}
+            >
               <div className="patients-history-session-body">
                 <strong>{formatHistoryTimeRange(card?.startAt ?? null, card?.endAt ?? null)}</strong>
                 <span>{card?.service || 'Loading session details…'}</span>

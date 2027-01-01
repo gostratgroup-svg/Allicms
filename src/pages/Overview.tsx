@@ -25,13 +25,15 @@ import { beginOverviewRefresh, endOverviewRefresh, OVERVIEW_REFRESH_EVENT } from
 import { getDisplayedSessionStatus } from '../lib/sessionStatus'
 import { useNow } from '../lib/useNow'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { TherapistCalendarColourLegend } from '../components/TherapistCalendarColourPicker'
+import { therapistColourStyle } from '../lib/therapistCalendarColour'
 
 type BookingRow = Pick<
   Database['public']['Tables']['bookings']['Row'],
   'id' | 'patient_id' | 'therapist_profile_id' | 'practice_location_id' | 'booking_status' | 'appointment_mode' | 'start_at' | 'end_at' | 'room_label'
 >
 type PatientRow = Pick<Database['public']['Tables']['patients']['Row'], 'id' | 'first_name' | 'last_name' | 'preferred_name'>
-type TherapistRow = Pick<Database['public']['Tables']['therapist_profiles']['Row'], 'id' | 'user_id' | 'display_name' | 'is_active'>
+type TherapistRow = Pick<Database['public']['Tables']['therapist_profiles']['Row'], 'id' | 'user_id' | 'display_name' | 'is_active' | 'calendar_color'>
 type LocationRow = Pick<Database['public']['Tables']['practice_locations']['Row'], 'id' | 'location_name'>
 type SessionRow = Pick<
   Database['public']['Tables']['sessions']['Row'],
@@ -134,7 +136,7 @@ export function OverviewPage() {
           .is('deleted_at', null),
         supabase
           .from('therapist_profiles')
-          .select('id, user_id, display_name, is_active')
+          .select('id, user_id, display_name, is_active, calendar_color')
           .eq('tenant_id', tenantId)
           .is('deleted_at', null),
         supabase
@@ -217,6 +219,12 @@ export function OverviewPage() {
     if (!isTherapist || therapistScope === 'practice' || !authenticatedTherapist) return todaysBookings
     return todaysBookings.filter((booking) => booking.therapist_profile_id === authenticatedTherapist.id)
   }, [authenticatedTherapist, isTherapist, therapistScope, todaysBookings])
+
+  const legendTherapists = useMemo(() => {
+    const ids = new Set(visibleBookings.map((booking) => booking.therapist_profile_id).filter(Boolean))
+    const shown = therapists.filter((therapist) => ids.has(therapist.id))
+    return shown.length > 1 ? shown : []
+  }, [therapists, visibleBookings])
 
   const invoicedSessionIds = useMemo(() => {
     const ids = new Set<string>()
@@ -320,6 +328,8 @@ export function OverviewPage() {
             </div>
           </div>
 
+          <TherapistCalendarColourLegend therapists={legendTherapists} />
+
           {visibleBookings.length ? (
             <div className="overview-list">
               {visibleBookings.map((booking) => {
@@ -339,9 +349,11 @@ export function OverviewPage() {
                 const openBooking = () => {
                   if (canViewBookings) navigate(bookingHref)
                 }
+                const colourStyle = therapistColourStyle(therapist?.calendar_color)
                 return (
                   <article
-                    className={`overview-list-item ${isTherapist && isOwn ? 'is-own' : ''} ${canViewBookings ? 'is-clickable' : ''}`.trim()}
+                    className={`overview-list-item ${isTherapist && isOwn ? 'is-own' : ''} ${canViewBookings ? 'is-clickable' : ''} ${colourStyle ? 'has-therapist-colour' : ''}`.trim()}
+                    style={colourStyle}
                     key={booking.id}
                     role={canViewBookings ? 'link' : undefined}
                     tabIndex={canViewBookings ? 0 : undefined}

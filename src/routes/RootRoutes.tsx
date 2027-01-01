@@ -13,6 +13,7 @@ import { ResourcesPreviewPage } from '../pages/Resources'
 import { OnboardingPreviewPage } from '../pages/OnboardingPreview'
 import { SessionPreviewPage } from '../pages/SessionPreview'
 import { BookingsPreviewPage } from '../pages/BookingsPreview'
+import { CalendarColourPreviewPage } from '../pages/CalendarColourPreview'
 import { SuperAdminPreviewPage } from '../pages/SuperAdminPreview'
 import { SharedResourcePage } from '../pages/SharedResource'
 
@@ -27,6 +28,7 @@ function AuthenticatedAppRoutes() {
       {import.meta.env.DEV && <Route path="/session-preview" element={<SessionPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/onboarding-preview" element={<OnboardingPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/bookings-preview" element={<BookingsPreviewPage />} />}
+      {import.meta.env.DEV && <Route path="/calendar-colour-preview" element={<CalendarColourPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/super-admin-preview" element={<SuperAdminPreviewPage />} />}
       <Route path="*" element={<AppModeGuard />} />
     </Routes>
