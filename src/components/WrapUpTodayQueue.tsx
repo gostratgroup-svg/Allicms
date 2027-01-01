@@ -8,6 +8,7 @@ import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { formatTimeInTimeZone, getPracticeTimeZone } from '../lib/overview'
 import { loadTodayWrapUpQueue } from '../lib/todayWrapUpQueue'
 import type { WrapUpQueueItem } from '../lib/sessionWrapUp'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 type WrapUpTodayQueueProps = {
   previewItems?: WrapUpQueueItem[]
@@ -23,7 +24,38 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
   const [error, setError] = useState('')
   const [items, setItems] = useState<WrapUpQueueItem[]>(previewItems ?? [])
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
+  const [starting, setStarting] = useState(false)
   useEscapeToClose(onClose, activeIndex === null)
+
+  const startItem = async (index: number) => {
+    const item = items[index]
+    if (!item || starting) return
+    if (previewMode || item.sessionId) {
+      setActiveIndex(index)
+      return
+    }
+    if (!supabase || !isSupabaseConfigured) {
+      setError('This session could not be opened for wrap-up.')
+      return
+    }
+    setStarting(true)
+    setError('')
+    try {
+      const result = await supabase.rpc('create_session_from_booking', { target_booking_id: item.bookingId })
+      if (result.error) throw new Error(result.error.message)
+      const sessionId = result.data?.[0]?.session_id
+      if (!sessionId) throw new Error('The session could not be created from this booking.')
+      setItems((current) => current.map((entry, entryIndex) => (
+        entryIndex === index ? { ...entry, sessionId } : entry
+      )))
+      setActiveIndex(index)
+      onQueueChange?.()
+    } catch (startError) {
+      setError(startError instanceof Error ? startError.message : 'The session could not be created from this booking.')
+    } finally {
+      setStarting(false)
+    }
+  }
 
   useEffect(() => {
     if (previewMode) {
@@ -117,13 +149,13 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
           ) : (
             <ul className="wrapup-today-list">
               {items.map((item, index) => (
-                <li key={item.sessionId}>
+                <li key={item.sessionId || item.bookingId}>
                   <span>
                     <strong>{item.patientName}</strong>
                     {' · '}
                     {formatTimeInTimeZone(item.startAt, timeZone)}
                   </span>
-                  <button type="button" onClick={() => setActiveIndex(index)}>Start</button>
+                  <button type="button" disabled={starting} onClick={() => void startItem(index)}>Start</button>
                 </li>
               ))}
             </ul>
@@ -131,7 +163,7 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
         </div>
         <footer className="session-wrapup-footer">
           <Button variant="secondary" onClick={onClose}>Close</Button>
-          {items.length > 0 && <Button onClick={() => setActiveIndex(0)}>Start wrap-up</Button>}
+          {items.length > 0 && <Button disabled={starting} onClick={() => void startItem(0)}>{starting ? 'Opening' : 'Start wrap-up'}</Button>}
         </footer>
       </section>
     </div>,

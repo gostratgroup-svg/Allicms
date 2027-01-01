@@ -292,6 +292,17 @@
     ],
     "area": "Bookings"
   },
+  "49": {
+    "title": "You can now find Wrap up today next to Open calendar",
+    "description": "The button sits with today’s appointments, and the number includes finished visits that still need wrap-up, even if the session was never opened.",
+    "steps": [
+      "Open Overview.",
+      "Look beside Open calendar. Wrap up today shows how many of today’s finished appointments still need wrap-up.",
+      "Click the button to finish those appointments.",
+      "When nothing is left to wrap up, the button is hidden."
+    ],
+    "area": "Bookings"
+  },
   "51": {
     "title": "You can now review a draft invoice as a short summary",
     "description": "Bill to and From are filled from the Patient File and Practice Setup, so you only change the due date or add a note when needed.",

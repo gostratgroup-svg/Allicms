@@ -198,6 +198,40 @@ export function selectTodayWrapUpSessions(input: {
     })
   }
 
+  const bookingIdsWithSession = new Set(input.sessions.map((session) => session.booking_id))
+  const sessionReadyStatuses = new Set(['scheduled', 'confirmed', 'checked_in', 'in_progress'])
+  for (const booking of input.bookings) {
+    if (bookingIdsWithSession.has(booking.id)) continue
+    if (!sessionReadyStatuses.has(booking.booking_status)) continue
+    if (!booking.end_at) continue
+
+    const dayKey = booking.start_at ? formatDateInTimeZone(new Date(booking.start_at), timeZone) : ''
+    if (dayKey !== input.todayKey) continue
+
+    const displayed = getDisplayedSessionStatus({
+      sessionStatus: null,
+      bookingStatus: booking.booking_status,
+      startAt: booking.start_at,
+      endAt: booking.end_at,
+      now,
+      timeZone,
+    })
+    if (displayed.key !== 'awaiting_completion') continue
+
+    items.push({
+      sessionId: '',
+      bookingId: booking.id,
+      patientId: booking.patient_id,
+      patientName: input.patientNameById.get(booking.patient_id) ?? 'Unknown patient',
+      startAt: booking.start_at,
+      endAt: booking.end_at,
+      sessionStatus: 'not_started',
+      bookingStatus: booking.booking_status,
+      invoiceStatus: null,
+      processNoteOutstanding: true,
+    })
+  }
+
   return items.sort((left, right) => (left.startAt ?? '').localeCompare(right.startAt ?? ''))
 }
 

@@ -42,7 +42,7 @@ export const helpGuides: HelpGuide[] = [
       poster: '/help/videos/getting-started.jpg',
     },
     steps: [
-      'Open Overview and review today’s bookings, the orange Wrap up today button with its count, Practice actions and unpaid accounts.',
+      'Open Overview and review today’s bookings, the Wrap up today button beside Open calendar when sessions still need wrap-up, Practice actions and unpaid accounts.',
       'Open Bookings to see the calendar and the day’s appointments.',
       'Open Patients to find a Patient File.',
       'Open Finance to review invoices, payments and Patient Accounts.',
@@ -123,7 +123,7 @@ export const helpGuides: HelpGuide[] = [
     },
     steps: [
       'Open Communication Templates and review which emails this practice sends: appointment booked, reminders, invoices, statements and late payment reminders.',
-      'On Overview, Practice actions lists unfinished work such as Complete process note and wrap-up left from earlier days. Use the orange Wrap up today button to finish today’s ended sessions. The button shows how many sessions still need wrap-up, and it hides when that count is zero.',
+      'On Overview, Practice actions lists unfinished work such as Complete process note and wrap-up left from earlier days. Use Wrap up today, beside Open calendar, to finish today’s ended sessions. The button shows how many sessions still need wrap-up, and it hides when that count is zero.',
       'Open My to-dos for your own reminders.',
       'Open Patients and check a payment flag. Orange, red and black flags mean an issued invoice is still unpaid.',
       'Follow the unpaid balance up from the Patient File, Bookings or Finance Patient Accounts.',
