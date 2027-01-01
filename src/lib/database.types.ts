@@ -14546,6 +14546,10 @@ export type Database = {
         Args: { target_outbox_id: string; worker_id_input: string }
         Returns: string
       }
+      void_user_todo_patient_history: {
+        Args: { target_todo_id: string }
+        Returns: undefined
+      }
       confirm_invoice: {
         Args: { target_invoice_id: string }
         Returns: {

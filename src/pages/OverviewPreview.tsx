@@ -1,6 +1,7 @@
 import { OverviewTodoPanel } from '../components/overview/OverviewTodoPanel'
 import { OverviewUnpaidCard } from '../components/overview/OverviewUnpaidCard'
-import { Card } from '../components/ui'
+import { RefreshIcon } from '../components/icons'
+import { Card, IconButton } from '../components/ui'
 import type { OverviewTodoItem } from '../lib/overviewTodos'
 import { sortUnpaidInvoices } from '../lib/overview'
 
@@ -45,18 +46,18 @@ const previewTodos: OverviewTodoItem[] = [
 ]
 
 const previewPersonalTodos = [
-  { id: 'todo-1', title: 'Call father', due_date: '2026-12-20', patient_id: null, completed_at: null, created_at: '2026-12-18T08:00:00.000Z' },
+  { id: 'todo-1', title: 'Call Charl School', due_date: '2027-01-01', patient_id: 'pat-ami', completed_at: null, created_at: '2026-12-28T08:00:00.000Z' },
   { id: 'todo-2', title: 'Send report', due_date: '2026-12-29', patient_id: 'pat-ami', completed_at: null, created_at: '2026-12-21T08:00:00.000Z' },
   { id: 'todo-3', title: 'Phone school', due_date: '2026-12-30', patient_id: 'pat-ben', completed_at: null, created_at: '2026-12-22T08:00:00.000Z' },
 ]
 
 const previewPatients = [
-  { id: 'pat-ami', first_name: 'Amina', last_name: 'Cole', preferred_name: 'Ami' },
-  { id: 'pat-ben', first_name: 'Ben', last_name: 'Hart', preferred_name: null },
-  { id: 'pat-cara', first_name: 'Cara', last_name: 'Nguyen', preferred_name: 'Cara' },
-  { id: 'pat-drew', first_name: 'Drew', last_name: 'Mokoena', preferred_name: 'Drew' },
-  { id: 'pat-eden', first_name: 'Eden', last_name: 'Peters', preferred_name: 'Eden' },
-  { id: 'pat-farah', first_name: 'Farah', last_name: 'Singh', preferred_name: 'Farah' },
+  { id: 'pat-ami', first_name: 'Amina', last_name: 'Cole', preferred_name: 'Ami', created_at: '2026-12-20T08:00:00.000Z' },
+  { id: 'pat-ben', first_name: 'Ben', last_name: 'Hart', preferred_name: null, created_at: '2026-12-18T08:00:00.000Z' },
+  { id: 'pat-cara', first_name: 'Cara', last_name: 'Nguyen', preferred_name: 'Cara', created_at: '2026-12-16T08:00:00.000Z' },
+  { id: 'pat-drew', first_name: 'Drew', last_name: 'Mokoena', preferred_name: 'Drew', created_at: '2026-12-12T08:00:00.000Z' },
+  { id: 'pat-eden', first_name: 'Eden', last_name: 'Peters', preferred_name: 'Eden', created_at: '2026-12-08T08:00:00.000Z' },
+  { id: 'pat-farah', first_name: 'Farah', last_name: 'Singh', preferred_name: 'Farah', created_at: '2026-12-04T08:00:00.000Z' },
 ]
 
 const previewUnpaid = sortUnpaidInvoices([
@@ -76,8 +77,56 @@ export function OverviewPreviewPage() {
   const overdue = previewUnpaid.filter((invoice) => invoice.due_date && invoice.due_date < todayKey)
   const overdueTotal = overdue.reduce((total, invoice) => total + invoice.balance_due, 0)
 
+  if (view === 'history') {
+    return (
+      <div className="overview-dashboard" style={{ padding: 16, maxWidth: 720, margin: '0 auto' }}>
+        <Card className="patients-foundation-card">
+          <span>Patient history</span>
+          <h3>Ami Cole</h3>
+          <div className="patients-history-list">
+            <article>
+              <div>
+                <div className="patients-history-title">
+                  <strong>Task completed: Call Charl School</strong>
+                </div>
+                <span>1 Jan 2027, 13:40</span>
+              </div>
+              <p>Completed by Lebo Mokoena at 1 Jan 2027, 13:40</p>
+            </article>
+            <article>
+              <div>
+                <div className="patients-history-title">
+                  <strong>Process note completed by Lebo Mokoena</strong>
+                </div>
+                <span>28 Dec 2026, 09:12</span>
+              </div>
+              <p>Completed by Lebo Mokoena</p>
+            </article>
+            <article>
+              <div>
+                <div className="patients-history-title">
+                  <strong>Invoice INV-0012 confirmed by Lebo Mokoena</strong>
+                </div>
+                <span>27 Dec 2026, 16:05</span>
+              </div>
+              <p>Invoice INV-0012 confirmed by Lebo Mokoena</p>
+            </article>
+          </div>
+        </Card>
+      </div>
+    )
+  }
+
   return (
     <div className="overview-dashboard" style={{ padding: 16, maxWidth: 980, margin: '0 auto' }}>
+      <div className="topbar-actions" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
+        <div className="topbar-overview-date">
+          <span>Monday, 28 December 2026</span>
+          <IconButton label="Refresh overview" title="Refresh">
+            <RefreshIcon size={16} />
+          </IconButton>
+        </div>
+      </div>
       <Card className="overview-welcome-card">
         <div>
           <span>Daily command centre</span>
@@ -102,7 +151,8 @@ export function OverviewPreviewPage() {
             previewItems={previewTodos}
             previewPersonalTodos={previewPersonalTodos}
             previewPatients={previewPatients}
-            previewTab={view === 'mine' ? 'mine' : 'practice'}
+            previewTab={view === 'mine' || view === 'mine-picker' ? 'mine' : 'practice'}
+            previewPatientPickerOpen={view === 'mine-picker'}
             previewOpenItemId={view === 'note' ? 'process-note:ses-ami' : view === 'invoice' ? 'invoice-confirm:inv-cara' : undefined}
             previewNoteBody={view === 'note' ? 'Ami arrived settled and engaged well with the session plan. Continue the current home practice and review goals next week.' : undefined}
             previewInvoice={view === 'invoice'}

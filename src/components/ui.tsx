@@ -1,4 +1,4 @@
-import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { CloseIcon } from './icons'
 
@@ -6,7 +6,7 @@ type CardProps = {
   children: ReactNode
   className?: string
   style?: CSSProperties
-}
+} & Pick<HTMLAttributes<HTMLElement>, 'aria-label'>
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 
@@ -50,8 +50,8 @@ type TabsProps<T extends string> = {
   className?: string
 }
 
-export function Card({ children, className = '', style }: CardProps) {
-  return <section className={`ui-card ${className}`.trim()} style={style}>{children}</section>
+export function Card({ children, className = '', style, 'aria-label': ariaLabel }: CardProps) {
+  return <section className={`ui-card ${className}`.trim()} style={style} aria-label={ariaLabel}>{children}</section>
 }
 
 export function Button({ children, className = '', type = 'button', variant = 'primary', disabled = false, onClick }: ButtonProps) {
@@ -61,6 +61,38 @@ export function Button({ children, className = '', type = 'button', variant = 'p
       className={`ui-button ui-button-${variant} ${className}`.trim()}
       disabled={disabled}
       onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+type IconButtonProps = {
+  label: string
+  title?: string
+  spinning?: boolean
+  className?: string
+  children: ReactNode
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label' | 'title'>
+
+export function IconButton({
+  label,
+  title,
+  spinning = false,
+  className = '',
+  children,
+  disabled = false,
+  type = 'button',
+  ...props
+}: IconButtonProps) {
+  return (
+    <button
+      {...props}
+      type={type}
+      className={`ui-icon-action ${spinning ? 'is-spinning' : ''} ${className}`.trim()}
+      aria-label={label}
+      title={title ?? label}
+      disabled={disabled}
     >
       {children}
     </button>

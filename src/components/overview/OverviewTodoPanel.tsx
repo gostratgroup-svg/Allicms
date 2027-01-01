@@ -5,13 +5,20 @@ import { ErrorState, LoadingState } from '../UiState'
 import { Button, Card, StatusBadge } from '../ui'
 import type { Database } from '../../lib/database.types'
 import { formatDateInTimeZone, getPracticeTimeZone } from '../../lib/overview'
-import { openPersonalTodoCount } from '../../lib/personalTodos'
+import { beginOverviewRefresh, endOverviewRefresh, OVERVIEW_REFRESH_EVENT } from '../../lib/overviewRefresh'
+import { buildPersonalTodoInsert, openPersonalTodoCount, personalTodoSaveErrorMessage } from '../../lib/personalTodos'
+import {
+  buildPersonalTodoHistoryEvent,
+  formatHistoryActorName,
+  recordPatientHistoryEvent,
+  voidPersonalTodoHistoryEvent,
+} from '../../lib/patientHistory'
 import { selectOverviewTodos, todoKindLabel, type OverviewTodoItem } from '../../lib/overviewTodos'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { PersonalTodoList, type PersonalTodoPatient, type PersonalTodoRow } from './PersonalTodoList'
 import { TodoTaskModal } from './TodoTaskModal'
 
-type PatientRow = Pick<Database['public']['Tables']['patients']['Row'], 'id' | 'first_name' | 'last_name' | 'preferred_name'>
+type PatientRow = Pick<Database['public']['Tables']['patients']['Row'], 'id' | 'first_name' | 'last_name' | 'preferred_name' | 'created_at'>
 type BookingRow = Pick<Database['public']['Tables']['bookings']['Row'], 'id' | 'patient_id' | 'therapist_profile_id' | 'booking_status' | 'start_at' | 'end_at'>
 type SessionRow = Pick<Database['public']['Tables']['sessions']['Row'], 'id' | 'booking_id' | 'patient_id' | 'therapist_profile_id' | 'session_status' | 'scheduled_end_at' | 'completed_at' | 'scheduled_start_at'>
 type TherapistRow = Pick<Database['public']['Tables']['therapist_profiles']['Row'], 'id' | 'user_id' | 'is_active'>
@@ -30,6 +37,7 @@ type OverviewTodoPanelProps = {
   previewPersonalTodos?: PersonalTodoRow[]
   previewPatients?: PersonalTodoPatient[]
   previewTab?: TodoTab
+  previewPatientPickerOpen?: boolean
 }
 
 export function OverviewTodoPanel({
@@ -40,6 +48,7 @@ export function OverviewTodoPanel({
   previewPersonalTodos,
   previewPatients,
   previewTab,
+  previewPatientPickerOpen,
 }: OverviewTodoPanelProps) {
   const { activeTenant, identityLoading, user, profile } = useAuth()
   const authorization = useAuthorization()
@@ -61,7 +70,7 @@ export function OverviewTodoPanel({
   const [completingIds, setCompletingIds] = useState<string[]>([])
   const [savingPersonal, setSavingPersonal] = useState(false)
 
-  const loadTodos = useCallback(async () => {
+  const loadTodos = useCallback(async (options?: { refresh?: boolean }) => {
     if (previewMode) {
       setItems(previewItems ?? [])
       setPersonalTodos(previewPersonalTodos ?? [])
@@ -77,7 +86,7 @@ export function OverviewTodoPanel({
       return
     }
 
-    setLoading(true)
+    if (!options?.refresh) setLoading(true)
     setLoadError('')
     const tenantId = activeTenant.id
     const ownerId = profile?.id ?? user?.id
@@ -93,7 +102,7 @@ export function OverviewTodoPanel({
         invoicesResult,
         personalResult,
       ] = await Promise.all([
-        supabase.from('patients').select('id, first_name, last_name, preferred_name').eq('tenant_id', tenantId).is('deleted_at', null),
+        supabase.from('patients').select('id, first_name, last_name, preferred_name, created_at').eq('tenant_id', tenantId).is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('bookings').select('id, patient_id, therapist_profile_id, booking_status, start_at, end_at').eq('tenant_id', tenantId).is('deleted_at', null),
         supabase.from('sessions').select('id, booking_id, patient_id, therapist_profile_id, session_status, scheduled_end_at, completed_at, scheduled_start_at').eq('tenant_id', tenantId).is('deleted_at', null),
         supabase.from('therapist_profiles').select('id, user_id, is_active').eq('tenant_id', tenantId).is('deleted_at', null),
@@ -151,6 +160,16 @@ export function OverviewTodoPanel({
     void loadTodos()
   }, [identityLoading, loadTodos])
 
+  useEffect(() => {
+    if (previewMode) return
+    const refresh = () => {
+      beginOverviewRefresh()
+      void loadTodos({ refresh: true }).finally(() => endOverviewRefresh())
+    }
+    window.addEventListener(OVERVIEW_REFRESH_EVENT, refresh)
+    return () => window.removeEventListener(OVERVIEW_REFRESH_EVENT, refresh)
+  }, [loadTodos, previewMode])
+
   const finishItem = (item: OverviewTodoItem) => {
     setSelectedItem(null)
     setCompletingIds((current) => [...current, item.id])
@@ -162,31 +181,38 @@ export function OverviewTodoPanel({
   }
 
   const addPersonalTodo = async (input: { title: string; dueDate: string; patientId: string }) => {
-    if (previewMode) {
-      setPersonalTodos((current) => [{
-        id: `preview-${Date.now()}`,
-        title: input.title,
-        due_date: input.dueDate || null,
-        patient_id: input.patientId || null,
-        completed_at: null,
-        created_at: new Date().toISOString(),
-      }, ...current])
-      return
+    const optimistic: PersonalTodoRow = {
+      id: `temp-${Date.now()}`,
+      title: input.title,
+      due_date: input.dueDate || null,
+      patient_id: input.patientId || null,
+      completed_at: null,
+      created_at: new Date().toISOString(),
     }
-    if (!supabase || !activeTenant?.id || !(profile?.id ?? user?.id)) return
+    setPersonalTodos((current) => [optimistic, ...current])
+    if (previewMode) return
+
+    const authUserId = user?.id
+    if (!supabase || !activeTenant?.id || !authUserId) {
+      setPersonalTodos((current) => current.filter((item) => item.id !== optimistic.id))
+      throw new Error('Sign in again to save this to-do.')
+    }
+
     setSavingPersonal(true)
     try {
-      const result = await supabase.from('user_todos').insert({
-        tenant_id: activeTenant.id,
-        user_id: profile?.id ?? user!.id,
+      const payload = buildPersonalTodoInsert({
+        tenantId: activeTenant.id,
+        userId: authUserId,
         title: input.title,
-        due_date: input.dueDate || null,
-        patient_id: input.patientId || null,
-      }).select('id, title, due_date, patient_id, completed_at, created_at').single()
+        dueDate: input.dueDate,
+        patientId: input.patientId,
+      })
+      const result = await supabase.from('user_todos').insert(payload).select('id, title, due_date, patient_id, completed_at, created_at').single()
       if (result.error) throw result.error
-      setPersonalTodos((current) => [result.data as PersonalTodoRow, ...current])
+      setPersonalTodos((current) => current.map((item) => item.id === optimistic.id ? result.data as PersonalTodoRow : item))
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'The personal to-do could not be saved.')
+      setPersonalTodos((current) => current.filter((item) => item.id !== optimistic.id))
+      throw new Error(personalTodoSaveErrorMessage(error))
     } finally {
       setSavingPersonal(false)
     }
@@ -204,6 +230,24 @@ export function OverviewTodoPanel({
       const result = await supabase.from('user_todos').update({ completed_at: completedAt }).eq('id', todo.id).eq('tenant_id', activeTenant.id).is('deleted_at', null)
       if (result.error) throw result.error
       setPersonalTodos((current) => current.map((item) => item.id === todo.id ? { ...item, completed_at: completedAt } : item))
+      try {
+        if (completedAt && todo.patient_id) {
+          const historyEvent = buildPersonalTodoHistoryEvent({
+            tenantId: activeTenant.id,
+            patientId: todo.patient_id,
+            todoId: todo.id,
+            title: todo.title,
+            actorName: formatHistoryActorName(profile),
+            actorProfileId: user?.id ?? profile?.id ?? null,
+            completedAt,
+          })
+          if (historyEvent) await recordPatientHistoryEvent(supabase, historyEvent)
+        } else if (!completedAt) {
+          await voidPersonalTodoHistoryEvent(supabase, activeTenant.id, todo.id)
+        }
+      } catch {
+        // The to-do itself is already saved; history can be retried by refreshing.
+      }
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'The personal to-do could not be updated.')
     } finally {
@@ -257,24 +301,18 @@ export function OverviewTodoPanel({
   const personalCount = openPersonalTodoCount(personalTodos)
 
   return (
-    <Card className="overview-panel overview-todo-panel">
-      <div className="overview-panel-heading">
-        <div>
-          <span>To do</span>
-          <h3>{tab === 'practice' ? (practiceCount ? `${practiceCount} outstanding` : 'To do') : (personalCount ? `${personalCount} open` : 'My To Do’s')}</h3>
+    <Card className="overview-panel overview-todo-panel" aria-label="To do">
+      <div className="overview-todo-tab-row">
+        <div className="overview-todo-tabs" role="tablist" aria-label="To do lists">
+          <button type="button" role="tab" aria-selected={tab === 'practice'} className={tab === 'practice' ? 'active' : ''} onClick={() => setTab('practice')}>
+            Practice actions
+            <span className="overview-todo-tab-count">{practiceCount}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'mine'} className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
+            My To Do’s
+            <span className="overview-todo-tab-count">{personalCount}</span>
+          </button>
         </div>
-        {!previewMode && <Button variant="ghost" onClick={() => void loadTodos()}>Refresh</Button>}
-      </div>
-
-      <div className="overview-todo-tabs" role="tablist" aria-label="To do lists">
-        <button type="button" role="tab" aria-selected={tab === 'practice'} className={tab === 'practice' ? 'active' : ''} onClick={() => setTab('practice')}>
-          Practice actions
-          <span className="overview-todo-tab-count">{practiceCount}</span>
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'mine'} className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
-          My To Do’s
-          <span className="overview-todo-tab-count">{personalCount}</span>
-        </button>
       </div>
 
       {loading ? (
@@ -314,6 +352,7 @@ export function OverviewTodoPanel({
           patients={patients}
           todayKey={previewMode ? '2026-12-28' : todayKey}
           saving={savingPersonal}
+          previewPatientPickerOpen={previewPatientPickerOpen}
           onAdd={addPersonalTodo}
           onToggle={togglePersonalTodo}
           onEdit={editPersonalTodo}

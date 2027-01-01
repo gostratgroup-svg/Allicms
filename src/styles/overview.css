@@ -736,6 +736,25 @@
   min-height: 0;
 }
 
+.overview-todo-tab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.overview-todo-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #23176F;
+}
+
 .overview-todo-tabs {
   display: inline-flex;
   gap: 4px;
@@ -781,23 +800,40 @@
   gap: 8px;
 }
 
-.overview-personal-add,
+.overview-personal-add {
+  display: grid;
+  gap: 6px;
+}
+
 .overview-personal-item.is-editing {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 132px;
   gap: 6px;
 }
 
-.overview-personal-add input:first-child,
-.overview-personal-patient-picker,
 .overview-personal-item.is-editing input:first-child,
 .overview-personal-item.is-editing select {
   grid-column: 1 / -1;
 }
 
+.overview-personal-title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  gap: 6px;
+}
+
+.overview-personal-meta-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .overview-personal-add input,
 .overview-personal-item.is-editing input,
-.overview-personal-item.is-editing select {
+.overview-personal-item.is-editing select,
+.overview-personal-popover input {
   min-height: 32px;
   padding: 0 8px;
   border: 1px solid var(--line);
@@ -806,23 +842,91 @@
   font-size: 12px;
 }
 
+.overview-personal-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #23176F;
+}
+
+.overview-personal-icon-button.is-add {
+  background: #23176F;
+  border-color: #23176F;
+  color: #fff;
+}
+
+.overview-personal-icon-button:disabled {
+  opacity: 0.45;
+}
+
+.overview-personal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 6px 0 8px;
+  border-radius: 999px;
+  background: rgba(35, 23, 111, 0.1);
+  color: #23176F;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.overview-personal-chip.is-static {
+  padding-right: 8px;
+}
+
+.overview-personal-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.overview-personal-date-picker,
 .overview-personal-patient-picker {
   position: relative;
 }
 
-.overview-personal-patient-options {
+.overview-personal-popover {
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   top: calc(100% + 4px);
-  left: 0;
   right: 0;
   display: grid;
-  gap: 2px;
-  padding: 4px;
+  gap: 6px;
+  min-width: 180px;
+  padding: 6px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 8px 20px rgba(21, 18, 51, 0.12);
+}
+
+.overview-personal-patient-dropdown {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.overview-personal-patient-options {
+  display: grid;
+  gap: 2px;
+  max-height: 168px;
+  overflow: auto;
 }
 
 .overview-personal-patient-options button {
@@ -832,6 +936,29 @@
   background: transparent;
   text-align: left;
   font-size: 12px;
+}
+
+.overview-personal-patient-options button.active,
+.overview-personal-patient-options button:hover {
+  background: rgba(35, 23, 111, 0.08);
+}
+
+.overview-personal-patient-options p,
+.overview-personal-error {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.overview-personal-error {
+  color: #b42318;
+}
+
+.overview-personal-item-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
 }
 
 .overview-personal-toolbar {
