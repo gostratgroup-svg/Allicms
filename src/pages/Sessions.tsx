@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, SearchBar } from '../components/ui'
+import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, SearchBar, Tabs } from '../components/ui'
 import { FinanceIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { RichTextComposer } from '../components/RichTextComposer'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -1960,16 +1960,34 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
             </div>
 
             {selectedSession && (
-              <div className="session-workspace-tabs" role="tablist" aria-label="Session workspace sections">
-                <button className={selectedSection === 'details' ? 'active' : ''} type="button" role="tab" aria-selected={selectedSection === 'details'} onClick={() => setSelectedSection('details')}>Session Details</button>
-                <button className={selectedSection === 'notes' ? 'active' : ''} type="button" role="tab" aria-selected={selectedSection === 'notes'} onClick={() => setSelectedSection('notes')}>
-                  Notes
-                  {notesTaskOutstanding && <span className="session-tab-task-dot" aria-label="Process Note outstanding" title="Process Note outstanding" />}
-                </button>
-                <button className={selectedSection === 'finance' ? 'active' : ''} type="button" role="tab" aria-selected={selectedSection === 'finance'} onClick={() => setSelectedSection('finance')}>
-                  Finance
-                  {financeTaskOutstanding && <span className="session-tab-task-dot" aria-label="Invoice issuing outstanding" title="Invoice issuing outstanding" />}
-                </button>
+              <div className="session-workspace-tab-row">
+                <Tabs
+                  className="session-workspace-tabs"
+                  label="Session workspace sections"
+                  value={selectedSection}
+                  onChange={setSelectedSection}
+                  items={[
+                    { id: 'details', label: 'Session Details' },
+                    {
+                      id: 'notes',
+                      label: (
+                        <>
+                          Notes
+                          {notesTaskOutstanding && <span className="session-tab-task-dot" aria-label="Process Note outstanding" title="Process Note outstanding" />}
+                        </>
+                      ),
+                    },
+                    {
+                      id: 'finance',
+                      label: (
+                        <>
+                          Finance
+                          {financeTaskOutstanding && <span className="session-tab-task-dot" aria-label="Invoice issuing outstanding" title="Invoice issuing outstanding" />}
+                        </>
+                      ),
+                    },
+                  ]}
+                />
                 {selectedSection === 'details' && canEditSelectedSession && (
                   <div className="session-details-edit-actions">
                     <button className={`ui-icon-action session-details-edit${isEditingSessionDetails ? ' is-active' : ''}`} type="button" onClick={() => setIsEditingSessionDetails((current) => !current)} aria-label={isEditingSessionDetails ? 'Close session detail editing' : 'Edit session details'} title="Edit">

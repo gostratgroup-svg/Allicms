@@ -5,7 +5,7 @@ import { useAuthorization } from './auth/permissions'
 import { AppShell, MainContent, Sidebar, Topbar } from './layout/AppShell'
 import { TopbarNotice } from './components/TopbarNotice'
 import { FinanceIcon } from './components/icons'
-import { ModalCloseButton } from './components/ui'
+import { ModalCloseButton, Tabs } from './components/ui'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, type AppNotice } from './lib/appNotice'
 import { formatDateInTimeZone, formatDisplayDate, getPracticeTimeZone } from './lib/overview'
@@ -3971,17 +3971,13 @@ function Patients({
         </div>
 
         <div className="patient-tab-bar">
-          <div className="patient-workspace-tabs" role="tablist" aria-label="Patient workspace sections">
-            {patientWorkspaceTabs.map((tab) => (
-              <button
-                className={activePatientTab === tab ? 'active' : ''}
-                key={tab}
-                onClick={() => setActivePatientTab(tab)}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            className="patient-workspace-tabs"
+            label="Patient workspace sections"
+            value={activePatientTab}
+            onChange={setActivePatientTab}
+            items={patientWorkspaceTabs.map((tab) => ({ id: tab, label: tab }))}
+          />
         </div>
 
         {activePatientTab === 'Personal Details' && (

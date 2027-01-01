@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
-import { Button, ButtonLink, Card, ModalCloseButton, SearchBar, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, ModalCloseButton, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { buildFinancialPdfFile } from '../lib/financePdf'
@@ -2466,20 +2466,16 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
       )}
 
       {!embeddedPatientAccountId && <div className="page-toolbar finance-toolbar-row">
-        <div className="segmented finance-tabs" role="tablist" aria-label="Finance workspace sections">
-          {(['invoices', 'accounts'] satisfies FinanceSection[]).map((section) => (
-            <button
-              key={section}
-              type="button"
-              className={activeSection === section ? 'active' : ''}
-              role="tab"
-              aria-selected={activeSection === section}
-              onClick={() => setActiveSection(section)}
-            >
-              {section === 'accounts' ? 'Patient Accounts' : formatLabel(section)}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          className="finance-tabs"
+          label="Finance workspace sections"
+          value={activeSection}
+          onChange={setActiveSection}
+          items={[
+            { id: 'invoices', label: 'Invoices' },
+            { id: 'accounts', label: 'Patient Accounts' },
+          ]}
+        />
         <Button variant="secondary" onClick={refreshWorkspace} disabled={saving}>Refresh</Button>
       </div>}
 
@@ -3201,20 +3197,18 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                   <div><span>Available credit</span><strong>{formatMoney(selectedPatientCredits)}</strong></div>
                 </div>
 
-                <div className="segmented patient-account-tabs" role="tablist" aria-label="Patient account views">
-                  {(['invoices', 'flags', 'history', 'patient_details'] satisfies PatientAccountView[]).map((view) => (
-                    <button
-                      type="button"
-                      className={patientAccountView === view ? 'active' : ''}
-                      role="tab"
-                      aria-selected={patientAccountView === view}
-                      key={view}
-                      onClick={() => setPatientAccountView(view)}
-                    >
-                      {formatLabel(view)}
-                    </button>
-                  ))}
-                </div>
+                <Tabs
+                  className="patient-account-tabs"
+                  label="Patient account views"
+                  value={patientAccountView}
+                  onChange={setPatientAccountView}
+                  items={[
+                    { id: 'invoices', label: 'Invoices' },
+                    { id: 'flags', label: 'Flags' },
+                    { id: 'history', label: 'History' },
+                    { id: 'patient_details', label: 'Patient Details' },
+                  ]}
+                />
 
                 {patientAccountView === 'invoices' && (
                   <div className="patient-account-invoices">

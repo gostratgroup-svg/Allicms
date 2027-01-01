@@ -3,6 +3,7 @@ import { FinancePriceListsPage } from './FinancePriceLists'
 import { PracticeBankingPage } from './PracticeBanking'
 import { PracticeBillingPage } from './PracticeBilling'
 import { PracticeVatSettings } from './PracticeSetupChecklist'
+import { Tabs } from '../components/ui'
 
 type BillingSection = 'bank-accounts' | 'billing' | 'services-pricing'
 
@@ -19,35 +20,17 @@ export function PracticeBillingConfigurationPage() {
 
   return (
     <div className="practice-billing-configuration-workspace">
-      <div className="segmented practice-billing-configuration-tabs" role="tablist" aria-label="Billing configuration sections">
-        <button
-          type="button"
-          className={activeSection === 'bank-accounts' ? 'active' : ''}
-          role="tab"
-          aria-selected={activeSection === 'bank-accounts'}
-          onClick={() => selectSection('bank-accounts')}
-        >
-          Bank Accounts
-        </button>
-        <button
-          type="button"
-          className={activeSection === 'billing' ? 'active' : ''}
-          role="tab"
-          aria-selected={activeSection === 'billing'}
-          onClick={() => selectSection('billing')}
-        >
-          Billing Configuration
-        </button>
-        <button
-          type="button"
-          className={activeSection === 'services-pricing' ? 'active' : ''}
-          role="tab"
-          aria-selected={activeSection === 'services-pricing'}
-          onClick={() => selectSection('services-pricing')}
-        >
-          Services &amp; Pricing
-        </button>
-      </div>
+      <Tabs
+        className="practice-billing-configuration-tabs"
+        label="Billing configuration sections"
+        value={activeSection}
+        onChange={selectSection}
+        items={[
+          { id: 'bank-accounts', label: 'Bank Accounts' },
+          { id: 'billing', label: 'Billing Configuration' },
+          { id: 'services-pricing', label: 'Services & Pricing' },
+        ]}
+      />
 
       {activeSection === 'bank-accounts' && <PracticeBankingPage />}
       {activeSection === 'billing' && (

@@ -37,6 +37,19 @@ type SearchBarProps = {
   onChange: (value: string) => void
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'type'>
 
+type TabItem<T extends string> = {
+  id: T
+  label: ReactNode
+}
+
+type TabsProps<T extends string> = {
+  label: string
+  items: Array<TabItem<T>>
+  value: T
+  onChange: (id: T) => void
+  className?: string
+}
+
 export function Card({ children, className = '', style }: CardProps) {
   return <section className={`ui-card ${className}`.trim()} style={style}>{children}</section>
 }
@@ -62,6 +75,25 @@ export function ButtonLink({ children, className = '', variant = 'primary', ...p
     >
       {children}
     </Link>
+  )
+}
+
+export function Tabs<T extends string>({ label, items, value, onChange, className = '' }: TabsProps<T>) {
+  return (
+    <div className={`segmented ui-tabs ${className}`.trim()} role="tablist" aria-label={label}>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={value === item.id ? 'active' : ''}
+          role="tab"
+          aria-selected={value === item.id}
+          onClick={() => onChange(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

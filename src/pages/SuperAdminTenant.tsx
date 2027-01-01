@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, Tabs } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { onboardingStatusLabel } from '../lib/onboardingClient'
 import {
@@ -99,11 +99,17 @@ export function SuperAdminTenantPage() {
         )}
       </header>
 
-      <div className="segmented super-admin-tabs" role="tablist" aria-label="Practice support sections">
-        <button type="button" className={tab === 'setup' ? 'active' : ''} onClick={() => setTab('setup')}>Setup & health</button>
-        <button type="button" className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Users & access</button>
-        <button type="button" className={tab === 'activity' ? 'active' : ''} onClick={() => setTab('activity')}>Support activity</button>
-      </div>
+      <Tabs
+        className="super-admin-tabs"
+        label="Practice support sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: 'setup', label: 'Setup & Health' },
+          { id: 'users', label: 'Users & Access' },
+          { id: 'activity', label: 'Support Activity' },
+        ]}
+      />
 
       {tab === 'setup' && <SetupHealthPanel detail={detail} onUpdated={loadDetail} />}
       {tab === 'users' && (

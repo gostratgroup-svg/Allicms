@@ -10,6 +10,7 @@ import { PracticeProfilePage } from './PracticeProfile'
 import { PracticeVatSettings } from './PracticeSetupChecklist'
 import { PracticeTherapistsPage } from './PracticeTherapists'
 import { PasswordSecuritySection } from './Settings'
+import { Tabs } from '../components/ui'
 
 type PracticeSetupSection = 'profile' | 'locations' | 'therapists' | 'branding' | 'banking' | 'billing' | 'services' | 'password'
 
@@ -38,20 +39,13 @@ export function PracticeSetupConfigurationPage() {
 
   return (
     <div className="practice-setup-configuration-workspace">
-      <div className="segmented practice-setup-configuration-tabs" role="tablist" aria-label="Practice setup sections">
-        {sections.map((section) => (
-          <button
-            type="button"
-            className={activeSection === section.id ? 'active' : ''}
-            role="tab"
-            aria-selected={activeSection === section.id}
-            onClick={() => selectSection(section.id)}
-            key={section.id}
-          >
-            {section.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="practice-setup-configuration-tabs"
+        label="Practice setup sections"
+        value={activeSection}
+        onChange={selectSection}
+        items={sections}
+      />
 
       {activeSection === 'profile' && <PracticeProfilePage />}
       {activeSection === 'locations' && <PracticeLocationsPage />}

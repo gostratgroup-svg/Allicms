@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { PencilIcon, SaveIcon } from '../components/icons'
-import { Button, ButtonLink, Card, SearchBar, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -1474,41 +1474,24 @@ export function PatientsPage() {
                 <h2>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient details'}</h2>
                 <small>{selectedPatient?.patient_number || 'No patient number'}</small>
               </div>
-              <div className="segmented patients-workspace-tabs" role="tablist" aria-label="Patient file sections">
-                {patientWorkspaceSections
+              <Tabs
+                className="patients-workspace-tabs"
+                label="Patient file sections"
+                value={selectedSection}
+                onChange={(section) => { setSelectedSection(section); setEditingDetail(null) }}
+                items={patientWorkspaceSections
                   .filter((section) => section.id !== 'accounts' || canViewFinance)
-                  .filter((section) => section.id !== 'notes' || canViewClinical)
-                  .map((section) => (
-                    <button
-                      className={selectedSection === section.id ? 'active' : ''}
-                      type="button"
-                      role="tab"
-                      aria-selected={selectedSection === section.id}
-                      onClick={() => { setSelectedSection(section.id); setEditingDetail(null) }}
-                      key={section.id}
-                    >
-                      {section.label}
-                    </button>
-                  ))}
-              </div>
+                  .filter((section) => section.id !== 'notes' || canViewClinical)}
+              />
             </div>
             {selectedSection === 'details' && (
-              <div className="segmented patients-detail-tabs" role="tablist" aria-label="Personal detail sections">
-                {patientDetailsSections
-                  .filter((section) => !['medical', 'alerts'].includes(section.id) || canReadCareDetails)
-                  .map((section) => (
-                    <button
-                      type="button"
-                      className={selectedDetailsSection === section.id ? 'active' : ''}
-                      role="tab"
-                      aria-selected={selectedDetailsSection === section.id}
-                      onClick={() => { setSelectedDetailsSection(section.id); setEditingDetail(null) }}
-                      key={section.id}
-                    >
-                      {section.label}
-                    </button>
-                  ))}
-              </div>
+              <Tabs
+                className="patients-detail-tabs"
+                label="Personal detail sections"
+                value={selectedDetailsSection}
+                onChange={(section) => { setSelectedDetailsSection(section); setEditingDetail(null) }}
+                items={patientDetailsSections.filter((section) => !['medical', 'alerts'].includes(section.id) || canReadCareDetails)}
+              />
             )}
             </>
           )}
@@ -1851,20 +1834,13 @@ export function PatientsPage() {
               {selectedSection === 'notes' && canViewClinical && (
                 <section className="patients-file-section">
                   <div className="patients-file-section-heading"><div><span>Session documentation</span><h3>Notes</h3></div></div>
-                  <div className="segmented patients-notes-tabs" role="tablist" aria-label="Patient note types">
-                    {patientNotesSections.map((section) => (
-                      <button
-                        type="button"
-                        className={selectedNotesSection === section.id ? 'active' : ''}
-                        role="tab"
-                        aria-selected={selectedNotesSection === section.id}
-                        onClick={() => setSelectedNotesSection(section.id)}
-                        key={section.id}
-                      >
-                        {section.label}
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs
+                    className="patients-notes-tabs"
+                    label="Patient note types"
+                    value={selectedNotesSection}
+                    onChange={setSelectedNotesSection}
+                    items={patientNotesSections}
+                  />
                   <div className="patients-file-record-list">
                     {selectedNotesSection === 'process_notes' && (
                       <>
