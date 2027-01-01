@@ -65,6 +65,6 @@ const text = `${composerText}\n\n${renderResourcesEmailText(attachedResources)}`
 
 ## Apply later
 
-1. Apply `supabase/migrations/20270101150000_practice_resources.sql`.
+1. Apply `supabase/migrations/20270101151000_practice_resources.sql`.
 2. Deploy `supabase/functions/resource-share`.
 3. Confirm the public app origin is the same host patients will open, for example `https://app.allidesk.co.za`.
