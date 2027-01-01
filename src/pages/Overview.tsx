@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { OverviewTodoPanel } from '../components/overview/OverviewTodoPanel'
+import { OverviewWrapUpAction } from '../components/overview/OverviewWrapUpAction'
 import { OverviewUnpaidCard } from '../components/overview/OverviewUnpaidCard'
 import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
 import type { Database } from '../lib/database.types'
@@ -324,6 +325,7 @@ export function OverviewPage() {
                   <button type="button" className={therapistScope === 'practice' ? 'active' : ''} onClick={() => setTherapistScope('practice')}>Practice</button>
                 </div>
               )}
+              <OverviewWrapUpAction />
               {canViewBookings && <ButtonLink variant="ghost" to="/bookings">Open calendar</ButtonLink>}
             </div>
           </div>

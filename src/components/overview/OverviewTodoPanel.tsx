@@ -16,8 +16,6 @@ import {
 import { selectOverviewTodos, todoKindLabel, type OverviewTodoItem } from '../../lib/overviewTodos'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { SessionWrapUpWizard } from '../SessionWrapUpWizard'
-import { WrapUpTodayButton } from '../WrapUpTodayButton'
-import { WrapUpTodayQueue } from '../WrapUpTodayQueue'
 import { PersonalTodoList, type PersonalTodoPatient, type PersonalTodoRow } from './PersonalTodoList'
 import { TodoTaskModal } from './TodoTaskModal'
 
@@ -40,7 +38,6 @@ type OverviewTodoPanelProps = {
   previewPatients?: PersonalTodoPatient[]
   previewTab?: TodoTab
   previewPatientPickerOpen?: boolean
-  previewWrapUpCount?: number
 }
 
 export function OverviewTodoPanel({
@@ -51,7 +48,6 @@ export function OverviewTodoPanel({
   previewPatients,
   previewTab,
   previewPatientPickerOpen,
-  previewWrapUpCount,
 }: OverviewTodoPanelProps) {
   const { activeTenant, identityLoading, user, profile } = useAuth()
   const authorization = useAuthorization()
@@ -73,9 +69,7 @@ export function OverviewTodoPanel({
   )
   const [completingIds, setCompletingIds] = useState<string[]>([])
   const [savingPersonal, setSavingPersonal] = useState(false)
-  const [wrapUpTodayOpen, setWrapUpTodayOpen] = useState(false)
   const [wrapUpItem, setWrapUpItem] = useState<OverviewTodoItem | null>(null)
-  const [wrapUpReloadKey, setWrapUpReloadKey] = useState(0)
 
   const loadTodos = useCallback(async (options?: { refresh?: boolean }) => {
     if (previewMode) {
@@ -329,14 +323,6 @@ export function OverviewTodoPanel({
             <span className="overview-todo-tab-count">{personalCount}</span>
           </button>
         </div>
-        {tab === 'practice' && (
-          <WrapUpTodayButton
-            className="overview-wrap-up-today"
-            previewCount={previewMode ? (previewWrapUpCount ?? 0) : undefined}
-            reloadKey={wrapUpReloadKey}
-            onClick={() => setWrapUpTodayOpen(true)}
-          />
-        )}
       </div>
 
       {loading ? (
@@ -385,20 +371,6 @@ export function OverviewTodoPanel({
           onToggle={togglePersonalTodo}
           onEdit={editPersonalTodo}
           onDelete={deletePersonalTodo}
-        />
-      )}
-
-      {wrapUpTodayOpen && (
-        <WrapUpTodayQueue
-          onClose={() => {
-            setWrapUpTodayOpen(false)
-            setWrapUpReloadKey((current) => current + 1)
-            if (!previewMode) void loadTodos()
-          }}
-          onQueueChange={() => {
-            setWrapUpReloadKey((current) => current + 1)
-            if (!previewMode) void loadTodos()
-          }}
         />
       )}
 

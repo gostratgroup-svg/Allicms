@@ -1,6 +1,7 @@
 import { OverviewTodoPanel } from '../components/overview/OverviewTodoPanel'
+import { OverviewWrapUpAction } from '../components/overview/OverviewWrapUpAction'
 import { OverviewUnpaidCard } from '../components/overview/OverviewUnpaidCard'
-import { Card, StatusBadge } from '../components/ui'
+import { ButtonLink, Card, StatusBadge } from '../components/ui'
 import type { OverviewTodoItem } from '../lib/overviewTodos'
 import { sortUnpaidInvoices } from '../lib/overview'
 
@@ -127,6 +128,10 @@ export function OverviewPreviewPage() {
               <span>Today’s bookings</span>
               <h3>Appointments</h3>
             </div>
+            <div className="overview-panel-actions">
+              <OverviewWrapUpAction previewCount={view === 'empty' ? 0 : 2} />
+              <ButtonLink variant="ghost" to="/bookings">Open calendar</ButtonLink>
+            </div>
           </div>
           <div className="overview-list">
             <article className="overview-list-item is-clickable" role="link" tabIndex={0} aria-label="Open booking for Ami Cole">
@@ -160,7 +165,6 @@ export function OverviewPreviewPage() {
             previewPatients={previewPatients}
             previewTab={view === 'mine' || view === 'mine-picker' ? 'mine' : 'practice'}
             previewPatientPickerOpen={view === 'mine-picker'}
-            previewWrapUpCount={2}
             previewOpenItemId={view === 'note' ? 'process-note:ses-ami' : undefined}
             previewNoteBody={view === 'note' ? 'Ami arrived settled and engaged well with the session plan. Continue the current home practice and review goals next week.' : undefined}
           />
