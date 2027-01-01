@@ -3,8 +3,11 @@ import test from 'node:test'
 import {
   appendResourcesToFeedbackBody,
   invoiceDestinationLabel,
+  invoiceIssuedSummary,
   isInvoiceConfirmed,
+  patientCanSelfBill,
   selectTodayWrapUpSessions,
+  wrapUpBillingNotice,
   wrapUpStepNumber,
 } from './sessionWrapUp.ts'
 
@@ -20,6 +23,40 @@ test('invoice destination follows the practice billing cycle', () => {
   assert.equal(
     invoiceDestinationLabel({ billingMetadata: { billing_cycle: 'per_invoice' }, recipientEmail: null }),
     'Emailed when a billing email is on file',
+  )
+  assert.equal(
+    invoiceDestinationLabel({ billingMetadata: null, recipientEmail: 'ami.cole@example.test' }),
+    'Emailed to ami.cole@example.test and added to the monthly statement',
+  )
+})
+
+test('wrap-up billing notice uses the patient name', () => {
+  assert.equal(
+    wrapUpBillingNotice('Charl Spurgon'),
+    "Charl Spurgon's billing details are incomplete. Add them to confirm this invoice.",
+  )
+})
+
+test('patient can self-bill with a name and email or cell', () => {
+  assert.equal(patientCanSelfBill({ firstName: 'Charl', lastName: 'Spurgon', email: 'charl@example.test' }), true)
+  assert.equal(patientCanSelfBill({ firstName: 'Charl', lastName: 'Spurgon', phone: '0820000000' }), true)
+  assert.equal(patientCanSelfBill({ firstName: 'Charl', lastName: 'Spurgon' }), false)
+})
+
+test('issued invoice summary includes email and statement delivery', () => {
+  assert.equal(
+    invoiceIssuedSummary({
+      invoiceNumber: 'INV-0012',
+      delivery: { emailed: true, recipient_email: 'charl@example.test', added_to_statement: false },
+    }),
+    'Invoice INV-0012 issued, emailed to charl@example.test',
+  )
+  assert.equal(
+    invoiceIssuedSummary({
+      invoiceNumber: 'INV-0012',
+      delivery: { emailed: false, added_to_statement: true, statement_month: 'January' },
+    }),
+    'Invoice INV-0012 issued, added to January statement',
   )
 })
 

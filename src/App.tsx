@@ -1459,7 +1459,7 @@ function App() {
       const notice = (event as CustomEvent<AppNotice>).detail
       if (!notice?.message) return
       const id = notice.id ?? createAppNoticeId()
-      setTopNotices((current) => [...current, { ...notice, id }].slice(-4))
+      setTopNotices((current) => [...current.filter((item) => item.id !== id), { ...notice, id }].slice(-4))
       if (notice.tone === 'success') {
         const existing = noticeTimers.current.get(id)
         if (existing) window.clearTimeout(existing)
@@ -1470,8 +1470,20 @@ function App() {
         noticeTimers.current.set(id, timer)
       }
     }
+    const handleDismiss = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id
+      if (!id) return
+      const timer = noticeTimers.current.get(id)
+      if (timer) window.clearTimeout(timer)
+      noticeTimers.current.delete(id)
+      setTopNotices((current) => current.filter((item) => item.id !== id))
+    }
     window.addEventListener(appNoticeEventName, handleNotice)
-    return () => window.removeEventListener(appNoticeEventName, handleNotice)
+    window.addEventListener('allidesk:notice-dismiss', handleDismiss)
+    return () => {
+      window.removeEventListener(appNoticeEventName, handleNotice)
+      window.removeEventListener('allidesk:notice-dismiss', handleDismiss)
+    }
   }, [])
 
   useEffect(() => {

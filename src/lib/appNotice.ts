@@ -1,4 +1,4 @@
-export type AppNoticeTone = 'success' | 'error'
+export type AppNoticeTone = 'success' | 'error' | 'warning'
 
 export type AppNotice = {
   id?: string
@@ -22,4 +22,12 @@ export function showSuccessNotice(message: string) {
 
 export function showErrorNotice(message: string) {
   publishAppNotice({ message, tone: 'error' })
+}
+
+export function showWarningNotice(message: string, id?: string) {
+  publishAppNotice({ id, message, tone: 'warning' })
+}
+
+export function dismissAppNotice(id: string) {
+  window.dispatchEvent(new CustomEvent<{ id: string }>('allidesk:notice-dismiss', { detail: { id } }))
 }

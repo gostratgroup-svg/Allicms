@@ -334,14 +334,14 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
   const authorization = useAuthorization()
   const canViewSessions = authorization.hasPermission('tenant.bookings.view', 'tenant.clinical.view', 'tenant.finance.view')
   const canManageSession = authorization.hasPermission('tenant.bookings.manage', 'tenant.clinical.manage')
-  const canCompleteSession = authorization.hasRole('admin', 'therapist')
+  const canCompleteSession = authorization.hasRole('admin', 'therapist', 'receptionist')
   const canReadInternalNotes = authorization.hasRole('admin', 'receptionist', 'therapist')
   const canReadPricing = authorization.hasPermission('tenant.finance.view', 'tenant.practice.configure')
   const canViewClinical = authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin
   const canViewFeedback = authorization.hasRole('admin', 'therapist', 'receptionist', 'finance') && !authorization.isSuperAdmin
   const canCreateFeedback = authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin
   const canViewFinance = authorization.hasPermission('tenant.finance.view')
-  const canConfirmSessionInvoice = authorization.hasRole('admin', 'finance')
+  const canConfirmSessionInvoice = authorization.hasRole('admin', 'finance', 'therapist', 'receptionist')
   const [patients, setPatients] = useState<PatientRow[]>([])
   const [responsibleParties, setResponsibleParties] = useState<ResponsiblePartyRow[]>([])
   const [therapists, setTherapists] = useState<TherapistRow[]>([])
@@ -1283,12 +1283,8 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
         invoice = await loadInvoice(draftRow.invoice_id)
       }
 
-      if (invoice.invoice_status === 'review_required') {
-        throw new Error('This invoice requires review in Finance before it can be confirmed.')
-      }
-
-      if (['draft', 'ready_to_confirm'].includes(invoice.invoice_status)) {
-        const confirmResult = await supabaseClient.rpc('confirm_invoice', { target_invoice_id: invoice.id })
+      if (['draft', 'review_required', 'ready_to_confirm', 'confirmed'].includes(invoice.invoice_status) && !invoice.issued_at) {
+        const confirmResult = await supabaseClient.rpc('confirm_and_issue_wrap_up_invoice', { target_invoice_id: invoice.id })
         if (confirmResult.error) throw new Error(confirmResult.error.message)
         const confirmedInvoice = await loadInvoice(invoice.id)
         invoice = confirmedInvoice
@@ -1296,13 +1292,13 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
         onInvoiceChange?.(confirmedInvoice)
       }
 
-      if (invoice.invoice_status !== 'confirmed' && !invoice.confirmed_at) throw new Error('The invoice was not confirmed. Open Finance to review its current status.')
+      if (!invoice.issued_at && invoice.invoice_status !== 'confirmed' && !invoice.confirmed_at) throw new Error('The invoice was not issued.')
 
       setInvoices((current) => [invoice, ...current.filter((item) => item.id !== invoice.id)])
       onInvoiceChange?.(invoice)
       await refreshSessionRecords(selectedSession.id)
       resetCompletionDialog()
-      setSuccessMessage(`${completedDuringConfirmation ? 'Session completed. ' : ''}Invoice confirmed. Review and issue it when ready.`)
+      setSuccessMessage(`${completedDuringConfirmation ? 'Session completed. ' : ''}Invoice issued.`)
     } catch (error) {
       const message = getFriendlySessionError(error, 'The invoice could not be confirmed.')
       setCompletionError(message)
