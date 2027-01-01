@@ -22,6 +22,7 @@ export type Permission =
   | 'tenant.finance.manage'
   | 'tenant.reports.view'
   | 'tenant.reports.manage'
+  | 'tenant.practice_report.view'
   | 'tenant.documents.view'
   | 'tenant.documents.manage'
   | 'tenant.communication.manage'
@@ -42,6 +43,7 @@ export type AccessArea =
   | 'practice_team'
   | 'practice_billing'
   | 'practice_banking'
+  | 'practice_report'
   | 'reports'
   | 'documents'
   | 'settings'
@@ -88,6 +90,7 @@ const rolePermissions: Record<NonNullable<ActiveRole>, Permission[]> = {
     'tenant.finance.manage',
     'tenant.reports.view',
     'tenant.reports.manage',
+    'tenant.practice_report.view',
     'tenant.documents.view',
     'tenant.documents.manage',
     'tenant.communication.manage',
@@ -124,6 +127,7 @@ const rolePermissions: Record<NonNullable<ActiveRole>, Permission[]> = {
     'tenant.bookings.view',
     'tenant.finance.view',
     'tenant.finance.manage',
+    'tenant.practice_report.view',
     'tenant.documents.view',
     'tenant.documents.manage',
     'tenant.communication.manage',
@@ -146,6 +150,7 @@ const areaPermissions: Record<AccessArea, Permission[]> = {
   practice_team: ['tenant.team.view', 'tenant.practice.configure'],
   practice_billing: ['tenant.finance.view', 'tenant.practice.configure'],
   practice_banking: ['tenant.finance.view', 'tenant.practice.configure'],
+  practice_report: ['tenant.practice_report.view'],
   reports: ['tenant.reports.view'],
   documents: ['tenant.documents.view'],
   settings: ['tenant.practice.configure', 'tenant.users.manage'],

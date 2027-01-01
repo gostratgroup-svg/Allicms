@@ -14852,6 +14852,19 @@ export type Database = {
         Args: { session_token_input: string; target_public_identifier: string }
         Returns: Json
       }
+      get_practice_report: {
+        Args: {
+          p_end: string
+          p_practice_location_id?: string
+          p_prev_end: string
+          p_prev_start: string
+          p_start: string
+          p_tenant_id: string
+          p_therapist_profile_id?: string
+          p_time_zone?: string
+        }
+        Returns: Json
+      }
       has_assessment_permission: {
         Args: { action_key: string; target_tenant_id: string }
         Returns: boolean
