@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Card } from './ui'
 import { FormQuestionField } from './PracticeFormFillModal'
+import { PatientLinkSignaturePad } from './PatientLinkSignaturePad'
 import {
   SOUTH_AFRICAN_PROVINCES,
   emptyOnboardingAnswers,
@@ -12,6 +13,7 @@ import {
   type PatientLinkOnboardingForm,
   type PatientLinkOnboardingStepId,
 } from '../lib/patientLinkOnboardingFlow'
+import { capitalizeDisplayName } from '../lib/patientLinkAccess'
 import type { PatientLinkIntake } from '../pages/PatientLinkPortal'
 
 type PatientLinkOnboardingFlowProps = {
@@ -73,7 +75,7 @@ function stepHelp(step: PatientLinkOnboardingStepId, forms: PatientLinkOnboardin
   if (step === 'address') return 'This stays with the practice for care and billing.'
   if (step === 'medical') return 'If you have medical aid, we’ll ask for the scheme details next.'
   if (step === 'guardian') return 'Choose yourself if you look after your own account.'
-  if (step === 'consent') return 'Please read the notice, then type your full name to sign.'
+  if (step === 'consent') return 'Tick the consent box, type your full name, then sign in the box.'
   if (step === 'review') return 'You can edit any section before you submit.'
   if (step.startsWith('form:')) return forms.find((form) => `form:${form.form_id}` === step)?.description || 'Please complete these questions so the practice can prepare.'
   return ''
@@ -97,7 +99,7 @@ export function PatientLinkOnboardingFlow({
   const [error, setError] = useState('')
   const headingRef = useRef<HTMLHeadingElement>(null)
   const step = steps[stepIndex] ?? 'welcome'
-  const firstName = intake.patient?.preferred_name?.trim() || intake.patient?.first_name?.trim() || 'there'
+  const firstName = capitalizeDisplayName(intake.patient?.preferred_name?.trim() || intake.patient?.first_name?.trim() || '') || 'there'
   const patientName = [intake.patient?.preferred_name || intake.patient?.first_name, intake.patient?.last_name].filter(Boolean).join(' ')
   const contentSteps = steps.filter((item) => item !== 'welcome')
   const contentIndex = Math.max(1, contentSteps.indexOf(step as Exclude<PatientLinkOnboardingStepId, 'welcome'>) + 1)
@@ -271,9 +273,13 @@ export function PatientLinkOnboardingFlow({
               <div className="external-patient-link-flow-fields">
                 <label className="external-patient-link-intake-check">
                   <input type="checkbox" checked={answers.popia_accepted} onChange={(event) => update('popia_accepted', event.target.checked)} />
-                  <span>I acknowledge the practice POPIA notice and consent to these details being stored for care and billing.</span>
+                  <span>I acknowledge the practice POPIA notice and consent to my details being stored and used for my care and billing, and I agree to the practice terms.</span>
                 </label>
-                <label><span>Sign with your full name</span><input value={answers.signed_by_name} onChange={(event) => update('signed_by_name', event.target.value)} /></label>
+                <label><span>Full name</span><input value={answers.signed_by_name} onChange={(event) => update('signed_by_name', event.target.value)} autoComplete="name" /></label>
+                <div className="external-patient-link-signature-field">
+                  <span>Sign here</span>
+                  <PatientLinkSignaturePad value={answers.signature_png} onChange={(signature) => update('signature_png', signature)} />
+                </div>
               </div>
             )}
 
@@ -286,7 +292,7 @@ export function PatientLinkOnboardingFlow({
                     <ReviewRow title="Address" detail={[answers.address_line_1, answers.city, answers.province].filter(Boolean).join(', ') || 'Not added'} onEdit={() => goTo(steps.indexOf('address'), 'back')} />
                     <ReviewRow title="Medical aid" detail={answers.has_medical_aid ? `${answers.medical_aid_name} · ${answers.medical_aid_number}` : 'No medical aid'} onEdit={() => goTo(steps.indexOf('medical'), 'back')} />
                     <ReviewRow title="Accounts" detail={answers.responsible_choice === 'myself' ? 'Myself' : answers.guardian_full_name || 'Someone else'} onEdit={() => goTo(steps.indexOf('guardian'), 'back')} />
-                    <ReviewRow title="Consent" detail={answers.signed_by_name || 'Not signed'} onEdit={() => goTo(steps.indexOf('consent'), 'back')} />
+                    <ReviewRow title="Consent" detail={answers.signed_by_name && answers.signature_png ? `${answers.signed_by_name} · Signed` : 'Not signed'} onEdit={() => goTo(steps.indexOf('consent'), 'back')} />
                   </>
                 )}
                 {forms.map((form) => (

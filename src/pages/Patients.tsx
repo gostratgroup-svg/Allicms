@@ -13,6 +13,7 @@ import type { Database, Json } from '../lib/database.types'
 import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
 import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
 import { PatientFormAnswersCard } from '../components/PatientFormAnswersCard'
+import { ConsentSignatureView } from '../components/patients/ConsentSignatureView'
 import { CopyPatientLinkButton } from '../components/patients/CopyPatientLinkButton'
 import { PatientLinkAccessControls } from '../components/patients/PatientLinkAccessControls'
 import { type FeedbackCommunicationRow } from '../lib/feedbackCommunication'
@@ -1884,6 +1885,13 @@ export function PatientsPage() {
                     <label><span>Source</span><select value={consentForm.source} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, source: event.target.value }))}>{consentSources.map((source) => <option value={source} key={source}>{formatLabel(source)}</option>)}</select></label>
                     <label className="wide-field"><span>Consent text</span><textarea value={consentForm.consent_text} disabled={isConsentReadOnly} onChange={(event) => setConsentForm((current) => ({ ...current, consent_text: event.target.value }))} /></label>
                   </div>
+                  {selectedConsent && (
+                    <ConsentSignatureView
+                      signedByName={selectedConsent.signed_by_name}
+                      signedAt={selectedConsent.accepted_at}
+                      signatureUrl={selectedConsent.signature_url}
+                    />
+                  )}
                 </Card>
               )}
 

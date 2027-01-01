@@ -5,6 +5,7 @@ import { PatientCaseManagement } from '../components/patients/PatientCaseManagem
 import { CopyPatientLinkButton } from '../components/patients/CopyPatientLinkButton'
 import { PatientLinkAccessControls } from '../components/patients/PatientLinkAccessControls'
 import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
+import { ConsentSignatureView } from '../components/patients/ConsentSignatureView'
 import { Tabs } from '../components/ui'
 import type { Database } from '../lib/database.types'
 import type { FeedbackCommunicationRow } from '../lib/feedbackCommunication'
@@ -247,8 +248,10 @@ const previewHistory = [
 export function PatientFilePreviewPage() {
   const params = new URLSearchParams(window.location.search)
   const requested = (params.get('section') ?? 'process_notes') as PatientCaseSection
-  const requestedWorkspace = params.get('tab') === 'overview' ? 'overview' : 'case_management'
+  const requestedTab = params.get('tab')
+  const requestedWorkspace = requestedTab === 'overview' || requestedTab === 'details' ? requestedTab : 'case_management'
   const [section, setSection] = useState<PatientWorkspaceSection>(requestedWorkspace)
+  const previewSignature = useMemo(() => fictionalSignaturePng(), [])
   const [caseSection, setCaseSection] = useState<PatientCaseSection>(requested)
   const [feedbackItems, setFeedbackItems] = useState(previewFeedback)
   const [notices, setNotices] = useState<AppNotice[]>([])
@@ -360,6 +363,28 @@ export function PatientFilePreviewPage() {
             <small>Internal practice information. Never shared through Patient Link.</small>
           </section>
         </div>
+      ) : section === 'details' ? (
+        <section className="ui-card practice-profile-form-card patient-detail-editor is-saved">
+          <div className="practice-profile-form-header">
+            <div><span>Consents</span><h3>POPIA</h3></div>
+          </div>
+          <div className="patients-record-list">
+            <button className="active" type="button">
+              <strong>POPIA</strong>
+              <span>Accepted · Charl Spurgon</span>
+            </button>
+          </div>
+          <div className="settings-form-grid patients-form-grid">
+            <label><span>Signed by</span><input value="Charl Spurgon" disabled readOnly /></label>
+            <label><span>Source</span><input value="Patient Link" disabled readOnly /></label>
+            <label className="wide-field"><span>Consent text</span><textarea value="I acknowledge the practice POPIA notice and consent to my details being stored and used for my care and billing, and I agree to the practice terms." disabled readOnly /></label>
+          </div>
+          <ConsentSignatureView
+            signedByName="Charl Spurgon"
+            signedAt="2027-01-01T18:40:00.000Z"
+            signatureUrl={previewSignature}
+          />
+        </section>
       ) : section === 'case_management' ? (
         <PatientCaseManagement
           patient={previewPatient}
@@ -408,4 +433,23 @@ export function PatientFilePreviewPage() {
       )}
     </div>
   )
+}
+
+function fictionalSignaturePng() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 180
+  const context = canvas.getContext('2d')
+  if (!context) return ''
+  context.strokeStyle = '#181818'
+  context.lineWidth = 3
+  context.lineCap = 'round'
+  context.lineJoin = 'round'
+  context.beginPath()
+  context.moveTo(48, 118)
+  context.bezierCurveTo(90, 40, 140, 150, 190, 78)
+  context.bezierCurveTo(230, 28, 250, 140, 310, 86)
+  context.bezierCurveTo(360, 42, 390, 130, 470, 92)
+  context.stroke()
+  return canvas.toDataURL('image/png')
 }

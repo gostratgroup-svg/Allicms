@@ -1239,6 +1239,38 @@
   font-weight: 500;
 }
 
+.patient-consent-signature {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.patient-consent-signature span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.patient-consent-signature img {
+  display: block;
+  width: min(100%, 420px);
+  height: 120px;
+  object-fit: contain;
+  object-position: left center;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.patient-consent-signature p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
 .patients-clinical-link {
   align-self: center;
   white-space: nowrap;

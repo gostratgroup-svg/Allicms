@@ -61,6 +61,53 @@ const landingPortal: PatientLinkPortalData = {
     },
     outstanding_balance: 450,
   },
+  appointments: [
+    {
+      id: 'apt-1',
+      start_at: '2027-01-08T08:00:00.000Z',
+      end_at: '2027-01-08T08:45:00.000Z',
+      therapist_name: 'Lebo Mokoena',
+      location_name: 'Gardens rooms',
+      appointment_type: 'follow_up',
+      status: 'confirmed',
+      title: 'Follow-up session',
+    },
+    {
+      id: 'apt-2',
+      start_at: '2026-12-11T09:00:00.000Z',
+      end_at: '2026-12-11T09:45:00.000Z',
+      therapist_name: 'Lebo Mokoena',
+      location_name: 'Gardens rooms',
+      appointment_type: 'follow_up',
+      status: 'completed',
+      title: 'Follow-up session',
+    },
+  ],
+  invoices: [
+    {
+      invoice_number: 'INV-1042',
+      invoice_status: 'issued',
+      payment_status: 'awaiting_payment',
+      invoice_date: '2026-12-11',
+      due_date: '2026-12-18',
+      currency_code: 'ZAR',
+      total_amount: 450,
+      amount_paid: 0,
+      balance_due: 450,
+      lines: [{ procedure_name: 'Follow-up session', quantity: 1, unit_price: 450, line_total: 450, currency_code: 'ZAR' }],
+    },
+  ],
+  receipts: [
+    {
+      receipt_number: 'RCT-1008',
+      receipt_status: 'issued',
+      receipt_date: '2026-11-20',
+      payment_amount: 450,
+      currency_code: 'ZAR',
+      payment_method: 'card',
+      payment_reference: 'Card payment',
+    },
+  ],
 }
 
 const intakeForm: PatientLinkIntake = {
@@ -129,6 +176,21 @@ export function PatientLinkPreviewPage() {
         logoSrc,
         view: 'intake',
         startStep,
+      }
+    }
+    if (state === 'appointments' || state === 'invoices' || state === 'receipts' || state === 'privacy') {
+      return {
+        context: {
+          access_state: 'active',
+          practice: harbourPractice,
+          branding,
+        },
+        portalData,
+        intake: completedIntake,
+        sessionToken: 'preview-session',
+        publicIdentifier: 'preview-patient',
+        logoSrc,
+        view: state,
       }
     }
     if (state === 'complete') {
