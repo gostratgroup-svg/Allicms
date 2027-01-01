@@ -179,6 +179,17 @@ function NavIcon({ icon }: { icon: string }) {
     return <FinanceIcon />
   }
 
+  if (icon === 'resources') {
+    return (
+      <svg {...commonProps}>
+        <path d="M5 7.2h9.2a2 2 0 0 1 2 2V19H7a2 2 0 0 1-2-2V7.2Z" />
+        <path d="M8.2 7.2V5.8A1.8 1.8 0 0 1 10 4h8.2A1.8 1.8 0 0 1 20 5.8V16" />
+        <path d="M8.4 11h5.2" />
+        <path d="M8.4 14.2h5.2" />
+      </svg>
+    )
+  }
+
   if (icon === 'platform-dashboard') {
     return (
       <svg {...commonProps}>
@@ -1515,6 +1526,7 @@ function getRouteIcon(path: string) {
   if (path === '/bookings') return 'blocks'
   if (path === '/patients') return 'person'
   if (path === '/finance') return 'coins'
+  if (path === '/resources') return 'resources'
   if (path === '/settings') return 'gear'
   if (path === '/practice') return 'blocks'
   return 'blocks'
@@ -5894,6 +5906,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-resources', title: 'Practice resources', version: '0.9.3', summary: 'Practices can keep files, links, videos and lists in Resources, then copy a share link for patients.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-onboarding', title: 'Practice onboarding', version: '0.9.2', summary: 'New practices receive an invite to finish their details, then complete branding, banking, VAT, and price lists on first login.', releaseDate: '2026-12-29', visibleToRoles: 'Admin' },
     { id: 'update-email-2', title: 'Patient Link codes and invoice emails', version: '0.9.1', summary: 'Patient Link can email a verification code, and issued invoices can be emailed with the PDF attached.', releaseDate: '2026-12-29', visibleToRoles: 'Admin, Finance, Receptionist' },
     { id: 'update-email-1', title: 'Booking emails', version: '0.9.0', summary: 'Appointment confirmations, changes, cancellations, and reminders can be queued. Patient email stays optional and is encouraged for those messages.', releaseDate: '2026-12-29', visibleToRoles: 'Admin, Therapist, Receptionist' },
