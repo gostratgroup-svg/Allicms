@@ -14,15 +14,22 @@
   font-weight: 700;
 }
 
+.resources-page {
+  min-width: 0;
+}
+
 .resource-toolbar {
   display: flex;
   align-items: end;
   gap: 8px;
   flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
 }
 
 .resource-toolbar .ui-search-bar {
-  flex: 1 1 240px;
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 .resource-filter {
@@ -54,8 +61,10 @@
 
 .resource-toolbar-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-left: auto;
+  min-width: 0;
 }
 
 .resource-grid {
@@ -109,6 +118,7 @@
 .resource-type-link { background: #e7f6ee; }
 .resource-type-video { background: #ffe8dc; }
 .resource-type-list { background: #fff4d8; }
+.resource-type-document { background: #e4f3f1; }
 
 .resource-card-copy {
   display: grid;
@@ -279,13 +289,316 @@
   content: "• ";
 }
 
+.document-editor-overlay,
+.document-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: auto;
+  background: #f4f2fb;
+}
+
+.document-editor-page,
+.document-preview-overlay {
+  min-height: 100%;
+}
+
+.document-editor-page {
+  display: grid;
+  gap: 14px;
+  width: min(1120px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 18px 0 32px;
+}
+
+.document-editor-header,
+.document-preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+  flex-wrap: wrap;
+}
+
+.document-editor-header p,
+.document-preview-toolbar p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.document-editor-header h2,
+.document-preview-toolbar h2 {
+  margin: 2px 0 0;
+}
+
+.document-editor-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.document-editor-fields label {
+  display: grid;
+  gap: 4px;
+}
+
+.document-editor-fields .wide-field {
+  grid-column: 1 / -1;
+}
+
+.document-editor-fields input,
+.document-editor-fields select {
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.document-editor {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.document-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.document-editor-toolbar button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.document-editor-toolbar button.is-active {
+  border-color: var(--indigo);
+  background: #ecebff;
+}
+
+.document-editor-surface {
+  min-height: 420px;
+  padding: 8px 4px 16px;
+  outline: none;
+}
+
+.document-editor-surface h1,
+.branded-document-body h1 {
+  margin: 0 0 12px;
+  font-size: 28px;
+  line-height: 1.25;
+}
+
+.document-editor-surface h2,
+.branded-document-body h2 {
+  margin: 20px 0 8px;
+  font-size: 20px;
+}
+
+.document-editor-surface h3,
+.branded-document-body h3 {
+  margin: 16px 0 8px;
+  font-size: 17px;
+}
+
+.document-editor-surface p,
+.branded-document-body p,
+.document-editor-surface li,
+.branded-document-body li {
+  line-height: 1.6;
+}
+
+.document-editor-surface table,
+.branded-document-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+
+.document-editor-surface th,
+.document-editor-surface td,
+.branded-document-body th,
+.branded-document-body td {
+  border: 1px solid #d7d5ea;
+  padding: 8px;
+  text-align: left;
+}
+
+.document-editor-surface hr,
+.branded-document-body hr {
+  border: 0;
+  border-top: 1px solid #d7d5ea;
+  margin: 18px 0;
+}
+
+.shared-document-page {
+  min-height: 100vh;
+  padding: 24px 16px 40px;
+  background: var(--document-secondary, #f4f2fb);
+}
+
+.branded-document-shell {
+  width: min(860px, 100%);
+  margin: 0 auto;
+}
+
+.branded-document-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.branded-document {
+  display: grid;
+  gap: 22px;
+  padding: 28px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(21, 18, 51, 0.08);
+  color: #1f2937;
+}
+
+.branded-document-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding-bottom: 16px;
+  border-bottom: 4px solid var(--document-accent, #ff8247);
+}
+
+.branded-document-logo {
+  max-width: 160px;
+  max-height: 64px;
+  object-fit: contain;
+}
+
+.branded-document-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--document-primary, #23176f);
+  color: #fff;
+  font-weight: 800;
+}
+
+.branded-document-practice {
+  margin: 0 0 4px;
+  color: var(--document-primary, #23176f);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.branded-document-header h1 {
+  margin: 0;
+  color: var(--document-primary, #23176f);
+}
+
+.branded-document-description,
+.branded-document-footer p {
+  margin: 4px 0 0;
+  color: #4b5563;
+}
+
+.branded-document-body a {
+  color: var(--document-primary, #23176f);
+}
+
+.branded-document-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+  font-size: 13px;
+}
+
+.branded-document-powered a {
+  color: inherit;
+}
+
+.document-preview-overlay {
+  padding: 18px 16px 32px;
+}
+
+@media (max-width: 1100px) {
+  .resource-toolbar-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
 @media (max-width: 720px) {
   .resource-form,
-  .resource-preview {
+  .resource-preview,
+  .document-editor-fields,
+  .branded-document-header,
+  .branded-document-footer {
     grid-template-columns: 1fr;
   }
 
   .resource-toolbar-actions {
     margin-left: 0;
+  }
+
+  .branded-document {
+    padding: 18px;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 14mm 20mm;
+    @bottom-center {
+      content: counter(page);
+      font-size: 11px;
+      color: #4b5563;
+    }
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .branded-document,
+  .branded-document * {
+    visibility: visible;
+  }
+
+  .branded-document {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .no-print,
+  .branded-document-actions,
+  .document-preview-toolbar,
+  .document-editor-overlay {
+    display: none !important;
   }
 }

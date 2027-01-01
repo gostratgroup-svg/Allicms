@@ -84,7 +84,7 @@ export const appRoutes: AppRoute[] = [
     label: 'Resources',
     title: 'Resources',
     accessArea: 'resources',
-    description: 'Practice files, links, videos and lists that staff can share with patients.',
+    description: 'Practice files, links, videos, lists and documents that staff can share with patients.',
     placeholderPattern: 'resources',
   },
   {

@@ -9,6 +9,7 @@ import {
   type EmailKind,
   type VisibleMergeKey,
 } from './templates.ts'
+import { markdownToEditorHtml } from '../noteMarkup.ts'
 import { PRACTICE_EMAIL_LOGO_CID, safeBrandColour, safeEmailImageSrc, safeHttpsUrl } from './practiceEmailBranding.ts'
 
 const BRAND_NAVY = '#23176F'
@@ -262,7 +263,7 @@ function practiceActionLabel(kind: EmailKind) {
 }
 
 function patientActionLabel(kind: EmailKind) {
-  if (kind === 'invoice_available' || kind === 'statement_available' || kind === 'payment_due') return 'Open Patient Link'
+  if (kind === 'invoice_available' || kind === 'statement_available' || kind === 'payment_due' || kind === 'patient_link_resent') return 'Open Patient Link'
   return 'View appointment'
 }
 
@@ -362,7 +363,7 @@ export function renderBrandedEmail(input: {
               <td style="padding:32px;">
                 <h1 style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:22px;line-height:1.3;color:${headingColour};">${escapeHtml(heading)}</h1>
                 ${codeHtml}
-                ${renderHtmlBody(htmlBody, bodyColour)}
+                ${input.kind === 'feedback_communication' ? `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:${bodyColour};">${markdownToEditorHtml(htmlBody)}</div>` : renderHtmlBody(htmlBody, bodyColour)}
                 ${onboardingHtml}
                 ${actionHtml}
                 ${linkHtml}

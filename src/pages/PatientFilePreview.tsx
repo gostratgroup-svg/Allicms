@@ -1,5 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { AppNoticeStack } from '../components/AppNoticeStack'
+import { appNoticeEventName, createAppNoticeId, type AppNotice } from '../lib/appNotice'
 import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
+import { CopyPatientLinkButton } from '../components/patients/CopyPatientLinkButton'
+import { PatientLinkAccessControls } from '../components/patients/PatientLinkAccessControls'
 import { Tabs } from '../components/ui'
 import type { Database } from '../lib/database.types'
 import type { FeedbackCommunicationRow } from '../lib/feedbackCommunication'
@@ -24,7 +28,7 @@ const previewPatient = {
   id_number: null,
   gender: null,
   language: 'English',
-  email: null,
+  email: 'ami.cole@example.test',
   phone: '021 000 0101',
   referral_source: null,
   active_icd10_code: null,
@@ -66,6 +70,17 @@ const previewContact = {
   deleted_at: null,
   created_at: '2026-12-01T08:00:00.000Z',
   updated_at: '2026-12-01T08:00:00.000Z',
+} as ResponsiblePartyRow
+
+const previewSecondContact = {
+  ...previewContact,
+  id: 'party-sam',
+  full_name: 'Sam Cole',
+  email: 'sam.cole@example.test',
+  phone: '021 000 0103',
+  is_primary: false,
+  is_billing_contact: false,
+  relationship_to_patient: 'guardian',
 } as ResponsiblePartyRow
 
 const previewProcessNote = {
@@ -151,7 +166,7 @@ const previewHistory = [
     tenant_id: 'tenant-harbour',
     patient_id: 'pat-ami',
     event_type: 'feedback_communication_sent',
-    event_title: 'Feedback & Communication sent: Home practice for this week',
+    event_title: 'Communication sent',
     event_body: 'Sent by Lebo Mokoena.',
     source_table: 'patient_feedback_communications',
     source_id: 'fb-1',
@@ -160,7 +175,11 @@ const previewHistory = [
     patient_visible_body: null,
     occurred_at: '2026-12-18T10:20:00.000Z',
     created_by_profile_id: 'user-lebo',
-    metadata: {},
+    metadata: {
+      subject: 'Home practice for this week',
+      sender: 'Lebo Mokoena',
+      recipients: ['ami.cole@example.test', 'jordan.cole@example.test'],
+    },
     deleted_at: null,
     created_at: '2026-12-18T10:20:00.000Z',
     updated_at: '2026-12-18T10:20:00.000Z',
@@ -184,14 +203,68 @@ const previewHistory = [
     created_at: '2026-12-18T10:12:00.000Z',
     updated_at: '2026-12-18T10:12:00.000Z',
   },
+  {
+    id: 'hist-3',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    event_type: 'session_completed',
+    event_title: 'Session completed',
+    event_body: 'A session was completed.',
+    source_table: 'sessions',
+    source_id: 'ses-ami',
+    is_patient_visible: true,
+    patient_visible_title: 'Session completed',
+    patient_visible_body: null,
+    occurred_at: '2027-01-01T14:14:14.000Z',
+    created_by_profile_id: 'user-lebo',
+    metadata: { booking_id: 'book-ami' },
+    deleted_at: null,
+    created_at: '2027-01-01T14:14:14.000Z',
+    updated_at: '2027-01-01T14:14:14.000Z',
+  },
+  {
+    id: 'hist-4',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    event_type: 'invoice_created',
+    event_title: 'Draft invoice created',
+    event_body: 'DRAFT-CC0ED6D5 created from the completed session.',
+    source_table: 'invoices',
+    source_id: 'inv-ami',
+    is_patient_visible: false,
+    patient_visible_title: null,
+    patient_visible_body: null,
+    occurred_at: '2027-01-01T14:15:00.000Z',
+    created_by_profile_id: 'user-lebo',
+    metadata: {},
+    deleted_at: null,
+    created_at: '2027-01-01T14:15:00.000Z',
+    updated_at: '2027-01-01T14:15:00.000Z',
+  },
 ] as PatientHistoryEventRow[]
 
 export function PatientFilePreviewPage() {
   const params = new URLSearchParams(window.location.search)
   const requested = (params.get('section') ?? 'process_notes') as PatientCaseSection
-  const [section, setSection] = useState<PatientWorkspaceSection>('case_management')
+  const requestedWorkspace = params.get('tab') === 'overview' ? 'overview' : 'case_management'
+  const [section, setSection] = useState<PatientWorkspaceSection>(requestedWorkspace)
   const [caseSection, setCaseSection] = useState<PatientCaseSection>(requested)
   const [feedbackItems, setFeedbackItems] = useState(previewFeedback)
+  const [notices, setNotices] = useState<AppNotice[]>([])
+
+  useEffect(() => {
+    function handleNotice(event: Event) {
+      const detail = (event as CustomEvent<AppNotice>).detail
+      if (!detail?.message) return
+      const notice = { ...detail, id: detail.id ?? createAppNoticeId() }
+      setNotices((current) => [...current, notice].slice(-4))
+      window.setTimeout(() => {
+        setNotices((current) => current.filter((item) => item.id !== notice.id))
+      }, 5200)
+    }
+    window.addEventListener(appNoticeEventName, handleNotice)
+    return () => window.removeEventListener(appNoticeEventName, handleNotice)
+  }, [])
   const workspaceTabs = useMemo(() => ([
     { id: 'overview' as const, label: 'Overview' },
     { id: 'details' as const, label: 'Personal Details' },
@@ -201,11 +274,34 @@ export function PatientFilePreviewPage() {
 
   return (
     <div className="patients-engine-page" style={{ padding: 16, maxWidth: 980, margin: '0 auto' }}>
+      <div className="topbar-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+        <AppNoticeStack
+          notices={notices}
+          firstName="Lebo"
+          timeZone="Africa/Johannesburg"
+          showGreeting={false}
+          onDismissNotice={(id) => setNotices((current) => current.filter((notice) => notice.id !== id))}
+        />
+      </div>
+      <div className="practice-location-cards" style={{ marginBottom: 16 }}>
+        <div className="patient-list-row active">
+          <button type="button">
+            <div>
+              <strong>Ami Cole</strong>
+              <span>HAH-0007 · Child</span>
+            </div>
+          </button>
+          <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />
+        </div>
+      </div>
       <div className="patients-file-header">
         <div>
           <span>Patient File</span>
           <h2>Ami Cole</h2>
-          <small>PT-1042 · Fictional preview</small>
+          <small className="patient-number-with-copy">
+            HAH-0007 · Fictional preview
+            <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />
+          </small>
         </div>
         <Tabs
           className="patients-workspace-tabs"
@@ -215,7 +311,52 @@ export function PatientFilePreviewPage() {
           items={workspaceTabs}
         />
       </div>
-      {section === 'case_management' ? (
+      <PatientLinkAccessControls
+        patientId="pat-ami"
+        canManage
+        previewStatus={{ active: true, active_until: '2027-01-31T00:00:00.000Z', link_status: 'active' }}
+      />
+      {section === 'overview' ? (
+        <div className="patient-overview-workspace">
+          <div className="patient-overview-details-grid">
+            <section className="ui-card patient-overview-card">
+              <div className="patient-overview-card-heading">
+                <div><span>Patient details</span><h3>Amina Cole</h3></div>
+              </div>
+              <dl className="patient-overview-detail-list">
+                <div><dt>Patient number</dt><dd>HAH-0007</dd></div>
+                <div><dt>Date of birth</dt><dd>12/04/2016</dd></div>
+                <div><dt>Cellphone</dt><dd>021 000 0101</dd></div>
+                <div><dt>Email</dt><dd>Not captured</dd></div>
+              </dl>
+            </section>
+            <section className="ui-card patient-overview-card">
+              <div className="patient-overview-card-heading">
+                <div>
+                  <span>Parent / Guardian</span>
+                  <h3>Jordan Cole</h3>
+                </div>
+              </div>
+              <dl className="patient-overview-detail-list">
+                <div><dt>Relationship</dt><dd>Parent</dd></div>
+                <div><dt>Cellphone</dt><dd>021 000 0102</dd></div>
+                <div><dt>Email</dt><dd>jordan.cole@example.test</dd></div>
+                <div><dt>Contact type</dt><dd>Primary contact</dd></div>
+              </dl>
+            </section>
+          </div>
+          <section className="ui-card patient-overview-note-card" aria-labelledby="booking-intake-note-heading">
+            <div className="patient-overview-card-heading">
+              <div>
+                <span>Internal note</span>
+                <h3 id="booking-intake-note-heading">Booking intake note</h3>
+              </div>
+            </div>
+            <p>Referral from school. Assessment for speech delay and classroom listening.</p>
+            <small>Internal practice information. Never shared through Patient Link.</small>
+          </section>
+        </div>
+      ) : section === 'case_management' ? (
         <PatientCaseManagement
           patient={previewPatient}
           tenantId="tenant-harbour"
@@ -230,10 +371,32 @@ export function PatientFilePreviewPage() {
           processNoteSkips={[]}
           sessionFeedback={[]}
           feedbackItems={feedbackItems}
-          contacts={[previewContact]}
+          contacts={[previewContact, previewSecondContact]}
           practiceName="Harbour Allied Health"
           historyEvents={previewHistory}
           previewNoteBodies={{ 'note-process-1': 'Reviewed goals and planned home practice.' }}
+          previewHistorySessions={{
+            'hist-3': {
+              sessionId: 'ses-ami',
+              bookingId: 'book-ami',
+              startAt: '2027-01-01T10:00:00',
+              endAt: '2027-01-01T11:00:00',
+              service: 'Speech therapy session',
+              therapist: 'Lebo Mokoena',
+              place: 'Room 2',
+              missingBooking: false,
+            },
+          }}
+          previewHistoryCommunications={{
+            'hist-1': {
+              sender: 'Lebo Mokoena',
+              recipients: ['ami.cole@example.test', 'jordan.cole@example.test'],
+              subject: 'Home practice for this week',
+              body: 'Please try the breathing exercise twice a day. A short practice after school is enough, and you can send a note if anything feels unclear.',
+              resources: [{ title: 'Home programme: pencil grasp', shareUrl: 'https://app.allidesk.co.za/r/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
+              deliveryStatus: 'Email sent',
+            },
+          }}
           onFeedbackSent={(item) => setFeedbackItems((current) => [item, ...current])}
         />
       ) : (

@@ -1,4 +1,4 @@
-export const RESOURCE_TYPES = ['file', 'link', 'video', 'list'] as const
+export const RESOURCE_TYPES = ['file', 'link', 'video', 'list', 'document'] as const
 export type ResourceType = (typeof RESOURCE_TYPES)[number]
 
 export const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
@@ -6,6 +6,7 @@ export const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
   link: 'Link',
   video: 'Video',
   list: 'List',
+  document: 'Document',
 }
 
 export const RESOURCE_FILE_ACCEPT = [
@@ -33,6 +34,8 @@ export type PracticeResource = {
   category: string | null
   tags: string[]
   body_text: string | null
+  body_html: string | null
+  body_json: unknown
   source_url: string | null
   storage_bucket: string | null
   storage_path: string | null
@@ -63,6 +66,8 @@ export type ResourceDraft = {
   category: string
   tags: string
   body_text: string
+  body_html: string
+  body_json: unknown
   source_url: string
 }
 
@@ -73,6 +78,8 @@ export const emptyResourceDraft: ResourceDraft = {
   category: '',
   tags: '',
   body_text: '',
+  body_html: '',
+  body_json: null,
   source_url: '',
 }
 
@@ -175,6 +182,7 @@ export function resourceMatchesQuery(resource: PracticeResource, query: string) 
     resource.original_filename ?? '',
     resource.source_url ?? '',
     resource.body_text ?? '',
+    resource.body_html ?? '',
     ...(resource.tags ?? []),
   ].some((value) => value.toLowerCase().includes(needle))
 }
@@ -266,6 +274,8 @@ export function fictionalPracticeResources(): PracticeResource[] {
       category: 'Occupational therapy',
       tags: ['home programme', 'fine motor'],
       body_text: null,
+      body_html: null,
+      body_json: null,
       source_url: null,
       storage_bucket: 'practice-resources',
       storage_path: 'tenant/tenant-harbour-kids/resources/res-home-programme/pencil-grasp.pdf',
@@ -289,6 +299,8 @@ export function fictionalPracticeResources(): PracticeResource[] {
       category: 'Speech therapy',
       tags: ['speech', 'homework'],
       body_text: null,
+      body_html: null,
+      body_json: null,
       source_url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
       storage_bucket: null,
       storage_path: null,
@@ -312,6 +324,8 @@ export function fictionalPracticeResources(): PracticeResource[] {
       category: 'School support',
       tags: ['school', 'sensory'],
       body_text: null,
+      body_html: null,
+      body_json: null,
       source_url: 'https://example.org/harbour-kids/classroom-sensory-strategies',
       storage_bucket: null,
       storage_path: null,
@@ -341,6 +355,8 @@ export function fictionalPracticeResources(): PracticeResource[] {
         '- [ ] Pack sensory tool in school bag',
         '- [ ] Check visual timetable',
       ].join('\n'),
+      body_html: null,
+      body_json: null,
       source_url: null,
       storage_bucket: null,
       storage_path: null,
@@ -364,6 +380,8 @@ export function fictionalPracticeResources(): PracticeResource[] {
       category: 'Home programme',
       tags: ['holiday'],
       body_text: null,
+      body_html: null,
+      body_json: null,
       source_url: null,
       storage_bucket: 'practice-resources',
       storage_path: 'tenant/tenant-harbour-kids/resources/res-archived-pack/holiday-pack.pdf',
@@ -376,6 +394,45 @@ export function fictionalPracticeResources(): PracticeResource[] {
       created_by_profile_id: 'staff-leah',
       created_at: '2026-11-30T09:00:00.000Z',
       updated_at: '2026-12-28T16:00:00.000Z',
+      created_by_name: 'Leah Mokoena',
+    },
+    {
+      id: 'res-morning-document',
+      tenant_id: 'tenant-harbour-kids',
+      title: 'Home programme: morning regulation',
+      resource_type: 'document',
+      description: 'A branded caregiver handout that can be shared or printed.',
+      category: 'Home programme',
+      tags: ['document', 'regulation'],
+      body_text: 'Home programme: morning regulation. Offer a drink of water. Do five wall pushes.',
+      body_html: [
+        '<h1>Home programme: morning regulation</h1>',
+        '<p>This sheet is for caregivers supporting <strong>Ami Cole</strong> before school. Keep the steps short and predictable.</p>',
+        '<h2>Before leaving home</h2>',
+        '<ul><li>Offer a drink of water</li><li>Do <em>five wall pushes</em></li><li>Pack the labelled sensory tool</li></ul>',
+        '<h2>If the morning feels rushed</h2>',
+        '<ol><li>Pause at the front door</li><li>Name one feeling word</li><li>Use the visual timetable together</li></ol>',
+        '<hr>',
+        '<h2>Weekly practice log</h2>',
+        '<table><thead><tr><th>Day</th><th>Completed</th><th>Notes</th></tr></thead><tbody>',
+        '<tr><td>Monday</td><td>Yes</td><td>Used the visual timetable</td></tr>',
+        '<tr><td>Tuesday</td><td>Partly</td><td>Needed a quieter start</td></tr>',
+        '</tbody></table>',
+        '<p>Questions? Read the practice guide at <a href="https://harbourkids.example/morning-regulation">harbourkids.example/morning-regulation</a>.</p>',
+      ].join(''),
+      body_json: null,
+      source_url: null,
+      storage_bucket: null,
+      storage_path: null,
+      original_filename: null,
+      content_type: null,
+      file_size_bytes: null,
+      share_token: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+      is_active: true,
+      archived_at: null,
+      created_by_profile_id: 'staff-leah',
+      created_at: '2026-12-23T09:10:00.000Z',
+      updated_at: '2026-12-23T09:10:00.000Z',
       created_by_name: 'Leah Mokoena',
     },
   ]

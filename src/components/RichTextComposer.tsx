@@ -1,11 +1,11 @@
-import { useRef } from 'react'
-import type { ReactNode } from 'react'
-import { PencilIcon } from './icons'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { BoldIcon, ItalicIcon, ListIcon, ListOrderedIcon, PencilIcon } from './icons'
+import { editorHtmlToMarkdown, markdownToEditorHtml } from '../lib/noteMarkup'
 
 type RichTextComposerProps = {
   value: string
   onChange: (value: string) => void
-  onSave: () => void
+  onSave?: () => void
   onEdit?: () => void
   onComplete?: () => void
   disabled?: boolean
@@ -14,92 +14,114 @@ type RichTextComposerProps = {
   placeholder?: string
   ariaLabel: string
   saveLabel?: string
-}
-
-function renderInline(value: string): ReactNode[] {
-  return value.split(/(\*\*.*?\*\*|https?:\/\/[^\s]+)/g).filter(Boolean).map((part, index) => {
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={`${part}-${index}`}>{part.slice(2, -2)}</strong>
-    if (/^https?:\/\//.test(part)) return <a href={part} target="_blank" rel="noreferrer" key={`${part}-${index}`}>{part}</a>
-    return part
-  })
+  minHeight?: number
 }
 
 function FormattedNote({ value }: { value: string }) {
-  return (
-    <div className="rich-text-composer-preview">
-      {value.split('\n').map((line, index) => {
-        const bullet = line.match(/^[-•]\s+(.*)$/)
-        const numbered = line.match(/^(\d+)\.\s+(.*)$/)
-        if (bullet) return <div className="formatted-note-list-line" key={index}><span>•</span><p>{renderInline(bullet[1])}</p></div>
-        if (numbered) return <div className="formatted-note-list-line" key={index}><span>{numbered[1]}.</span><p>{renderInline(numbered[2])}</p></div>
-        return line ? <p key={index}>{renderInline(line)}</p> : <br key={index} />
-      })}
-    </div>
-  )
+  return <div className="rich-text-composer-preview" dangerouslySetInnerHTML={{ __html: markdownToEditorHtml(value) }} />
 }
 
-export function RichTextComposer({ value, onChange, onSave, onEdit, onComplete, disabled = false, readOnly = false, saving = false, placeholder, ariaLabel, saveLabel = 'Save' }: RichTextComposerProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+export function RichTextComposer({
+  value,
+  onChange,
+  onEdit,
+  onComplete,
+  disabled = false,
+  readOnly = false,
+  saving = false,
+  placeholder,
+  ariaLabel,
+  minHeight = 240,
+}: RichTextComposerProps) {
+  const editorRef = useRef<HTMLDivElement>(null)
+  const lastValueRef = useRef(value)
+  const [active, setActive] = useState({ bold: false, italic: false, bullet: false, numbered: false })
 
-  const replaceSelection = (before: string, after = before, fallback = '') => {
-    const textarea = textareaRef.current
-    if (!textarea || disabled || readOnly) return
-    const start = textarea.selectionStart
-    const end = textarea.selectionEnd
-    const selected = value.slice(start, end) || fallback
-    const nextValue = `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`
-    onChange(nextValue)
-    requestAnimationFrame(() => {
-      textarea.focus()
-      textarea.setSelectionRange(start + before.length, start + before.length + selected.length)
+  const syncActive = () => {
+    setActive({
+      bold: document.queryCommandState('bold'),
+      italic: document.queryCommandState('italic'),
+      bullet: document.queryCommandState('insertUnorderedList'),
+      numbered: document.queryCommandState('insertOrderedList'),
     })
   }
 
-  const formatLines = (ordered: boolean) => {
-    const textarea = textareaRef.current
-    if (!textarea || disabled || readOnly) return
-    const start = textarea.selectionStart
-    const end = textarea.selectionEnd
-    const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1
-    const nextBreak = value.indexOf('\n', end)
-    const lineEnd = nextBreak === -1 ? value.length : nextBreak
-    const selectedLines = value.slice(lineStart, lineEnd).split('\n')
-    const formatted = selectedLines.map((line, index) => `${ordered ? `${index + 1}.` : '-'} ${line.replace(/^(?:-|\d+\.)\s+/, '')}`).join('\n')
-    onChange(`${value.slice(0, lineStart)}${formatted}${value.slice(lineEnd)}`)
-    requestAnimationFrame(() => {
-      textarea.focus()
-      textarea.setSelectionRange(lineStart, lineStart + formatted.length)
-    })
+  const emitChange = () => {
+    const editor = editorRef.current
+    if (!editor) return
+    const next = editorHtmlToMarkdown(editor)
+    lastValueRef.current = next
+    onChange(next)
+    syncActive()
+  }
+
+  useLayoutEffect(() => {
+    const editor = editorRef.current
+    if (!editor || readOnly) return
+    if (value === lastValueRef.current && editor.innerHTML) return
+    editor.innerHTML = markdownToEditorHtml(value)
+    lastValueRef.current = value
+  }, [readOnly, value])
+
+  useEffect(() => {
+    if (!readOnly) editorRef.current?.focus()
+  }, [readOnly])
+
+  const runCommand = (command: string) => {
+    const editor = editorRef.current
+    if (!editor || disabled || readOnly) return
+    editor.focus()
+    document.execCommand(command)
+    emitChange()
   }
 
   return (
-    <div className="rich-text-composer">
+    <div className={`rich-text-composer${readOnly ? ' is-readonly' : ''}`}>
+      {(!readOnly || onComplete || onEdit) && (
       <div className="rich-text-composer-toolbar" role="toolbar" aria-label="Text formatting">
         {!readOnly && (
           <div className="rich-text-composer-tools">
-            <button type="button" disabled={disabled} onClick={() => replaceSelection('**', '**', 'bold text')} aria-label="Bold" title="Bold"><strong>B</strong></button>
-            <button type="button" disabled={disabled} onClick={() => formatLines(false)} aria-label="Bulleted list" title="Bulleted list">•</button>
-            <button type="button" disabled={disabled} onClick={() => formatLines(true)} aria-label="Numbered list" title="Numbered list">1.</button>
+            <button type="button" className={active.bold ? 'is-active' : undefined} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand('bold')} aria-label="Bold" aria-pressed={active.bold} title="Bold">
+              <BoldIcon />
+            </button>
+            <button type="button" className={active.italic ? 'is-active' : undefined} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand('italic')} aria-label="Italic" aria-pressed={active.italic} title="Italic">
+              <ItalicIcon />
+            </button>
+            <button type="button" className={active.bullet ? 'is-active' : undefined} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand('insertUnorderedList')} aria-label="Bulleted list" aria-pressed={active.bullet} title="Bulleted list">
+              <ListIcon />
+            </button>
+            <button type="button" className={active.numbered ? 'is-active' : undefined} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => runCommand('insertOrderedList')} aria-label="Numbered list" aria-pressed={active.numbered} title="Numbered list">
+              <ListOrderedIcon />
+            </button>
           </div>
         )}
-        {readOnly ? (
+        {readOnly && (
           <div className="rich-text-composer-saved-actions">
             {onComplete && <button className="rich-text-composer-complete" type="button" disabled={disabled || saving} onClick={onComplete}>{saving ? 'Saving' : 'Complete'}</button>}
             {onEdit && <button className="rich-text-composer-edit" type="button" disabled={disabled} onClick={onEdit} aria-label="Edit note" title="Edit"><PencilIcon /></button>}
           </div>
-        ) : (
-          <button className="rich-text-composer-save" type="button" disabled={disabled || saving || !value.trim()} onClick={onSave}>{saving ? 'Saving' : saveLabel}</button>
         )}
       </div>
+      )}
       {readOnly ? <FormattedNote value={value} /> : (
-        <textarea
-          ref={textareaRef}
-          rows={7}
-          value={value}
-          disabled={disabled}
-          placeholder={placeholder}
+        <div
+          ref={editorRef}
+          className="rich-text-composer-editor"
+          contentEditable={!disabled}
+          role="textbox"
+          aria-multiline="true"
           aria-label={ariaLabel}
-          onChange={(event) => onChange(event.target.value)}
+          data-placeholder={placeholder}
+          style={{ minHeight }}
+          onInput={emitChange}
+          onKeyUp={syncActive}
+          onMouseUp={syncActive}
+          onPaste={(event) => {
+            event.preventDefault()
+            const text = event.clipboardData.getData('text/plain')
+            document.execCommand('insertText', false, text)
+          }}
+          suppressContentEditableWarning
         />
       )}
     </div>

@@ -5,6 +5,9 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { SessionWrapUpWizard } from '../components/SessionWrapUpWizard'
+import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
+import { BookingFormsPanel } from '../components/BookingFormsPanel'
+import { PatientFormAnswersCard } from '../components/PatientFormAnswersCard'
 import { Button, ButtonLink, Card, StatusBadge, SearchBar, Tabs } from '../components/ui'
 import { FinanceIcon, MailIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { FeedbackCommunicationComposer, FeedbackCommunicationList } from '../components/patients/FeedbackCommunicationComposer'
@@ -2063,6 +2066,19 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
               </div>
             )}
 
+            {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking?.id} />}
+            {selectedBooking && (
+              <BookingFormsPanel
+                tenantId={activeTenant?.id}
+                patientId={selectedPatient?.id}
+                bookingId={selectedBooking.id}
+                canEdit
+              />
+            )}
+            {selectedPatient && sessions.filter((session) => session.patient_id === selectedPatient.id && session.session_status === 'completed').length === 0 && (
+              <PatientFormAnswersCard patientId={selectedPatient.id} />
+            )}
+
             {selectedSection === 'details' && (selectedBooking ? (isEditingSessionDetails && selectedSession ? (
               <div className="settings-form-grid booking-form-grid session-details-editor">
                 <label><span>Patient</span><input value={formatPatientName(selectedPatient)} readOnly /></label>
@@ -2198,20 +2214,27 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
               )}
               <div className="session-note-types">
                 <section>
-                  <button className="session-note-add" type="button" disabled={!canManageSession || saving} onClick={() => openNoteComposer('planning')}>+ Add Session Planning</button>
+                  {activeNoteComposer !== 'planning' && (
+                    <button className="session-note-add" type="button" disabled={!canManageSession || saving} onClick={() => openNoteComposer('planning')}>+ Add Session Planning</button>
+                  )}
                   <span>Internal</span>
                   {activeNoteComposer === 'planning' && (
                     <div className="session-note-composer">
                       <RichTextComposer
                         value={noteBody}
                         onChange={setNoteBody}
-                        onSave={saveOperationalNote}
                         onEdit={() => setIsEditingNoteComposer(true)}
                         readOnly={Boolean(noteId) && !isEditingNoteComposer}
                         disabled={!canManageSession || saving}
                         saving={saving}
                         ariaLabel="Session planning"
                       />
+                      {isEditingNoteComposer && (
+                        <div className="patients-case-composer-actions">
+                          <Button variant="ghost" disabled={saving} onClick={() => setActiveNoteComposer(null)}>Cancel</Button>
+                          <Button disabled={saving} onClick={() => void saveOperationalNote()}>{saving ? 'Saving' : 'Save draft'}</Button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </section>
@@ -2237,7 +2260,9 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 )}
                 <section>
                   <div className="session-note-action-line">
-                    <button className="session-note-add" type="button" disabled={!canViewClinical || saving} onClick={() => openNoteComposer('process_note')}>+ Add Process Note</button>
+                    {activeNoteComposer !== 'process_note' && (
+                      <button className="session-note-add" type="button" disabled={!canViewClinical || saving} onClick={() => openNoteComposer('process_note')}>+ Add Process Note</button>
+                    )}
                     {hasSavedProcessNote ? (
                       <StatusBadge tone="success">Saved</StatusBadge>
                     ) : processNoteSkipped ? (
@@ -2250,17 +2275,29 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                   {activeNoteComposer === 'process_note' && (
                     <div className="session-note-composer">
                       {loadingClinicalNote ? <LoadingState title="Loading process note" /> : (
-                        <RichTextComposer
-                          value={clinicalNoteBody}
-                          onChange={setClinicalNoteBody}
-                          onSave={() => saveClinicalComposer(false)}
-                          onEdit={clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status) ? undefined : () => setIsEditingNoteComposer(true)}
-                          onComplete={clinicalNote && ['draft', 'in_progress'].includes(clinicalNote.note_status) && !isEditingNoteComposer ? () => saveClinicalComposer(true) : undefined}
-                          readOnly={!isEditingNoteComposer}
-                          disabled={saving || Boolean(clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status))}
-                          saving={saving}
-                          ariaLabel="Process note"
-                        />
+                        <>
+                          <RichTextComposer
+                            value={clinicalNoteBody}
+                            onChange={setClinicalNoteBody}
+                            onEdit={clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status) ? undefined : () => setIsEditingNoteComposer(true)}
+                            readOnly={!isEditingNoteComposer}
+                            disabled={saving || Boolean(clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status))}
+                            saving={saving}
+                            ariaLabel="Process note"
+                          />
+                          {isEditingNoteComposer && (
+                            <div className="patients-case-composer-actions">
+                              <Button variant="ghost" disabled={saving} onClick={() => setActiveNoteComposer(null)}>Cancel</Button>
+                              <Button variant="secondary" disabled={saving || !clinicalNoteBody.trim()} onClick={() => void saveClinicalComposer(false)}>Save draft</Button>
+                              <Button disabled={saving || !clinicalNoteBody.trim()} onClick={() => void saveClinicalComposer(true)}>Complete note</Button>
+                            </div>
+                          )}
+                          {!isEditingNoteComposer && clinicalNote && ['draft', 'in_progress'].includes(clinicalNote.note_status) && (
+                            <div className="patients-case-composer-actions">
+                              <Button disabled={saving} onClick={() => void saveClinicalComposer(true)}>Complete note</Button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}

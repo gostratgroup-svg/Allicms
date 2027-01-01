@@ -17,6 +17,15 @@ import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
+import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
+import { BookingFormsPanel, saveBookingFormAttachments } from '../components/BookingFormsPanel'
+import type { PracticeFormSummary } from '../lib/practiceForms'
+import { BookingIntakeNoteField } from '../components/BookingIntakeNoteField'
+import {
+  buildBookingIntakeNoteInsert,
+  findBookingIntakeNote,
+  shouldInsertBookingIntakeNote,
+} from '../lib/bookingIntakeNote'
 import { SessionsPage } from './Sessions'
 
 type BookingRow = Database['public']['Tables']['bookings']['Row']
@@ -33,6 +42,7 @@ type BookingWorkflowEventInsert = Database['public']['Tables']['booking_workflow
 type BookingWorkflowEventRow = Database['public']['Tables']['booking_workflow_events']['Row']
 type PatientRow = Database['public']['Tables']['patients']['Row']
 type PatientInsert = Database['public']['Tables']['patients']['Insert']
+type PatientHistoryEventRow = Database['public']['Tables']['patient_history_events']['Row']
 type PatientHistoryEventInsert = Database['public']['Tables']['patient_history_events']['Insert']
 type ResponsiblePartyRow = Database['public']['Tables']['responsible_parties']['Row']
 type ResponsiblePartyInsert = Database['public']['Tables']['responsible_parties']['Insert']
@@ -742,6 +752,8 @@ export function BookingsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [formState, setFormState] = useState<BookingFormState>(emptyBookingForm)
   const [procedureSelections, setProcedureSelections] = useState<ProcedureSelection[]>([])
+  const [pendingFormIds, setPendingFormIds] = useState<string[]>([])
+  const [availableForms, setAvailableForms] = useState<PracticeFormSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [bookingsLocked, setBookingsLocked] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -757,8 +769,9 @@ export function BookingsPage() {
   const [hoveredCalendarSlot, setHoveredCalendarSlot] = useState<CalendarHoverSlot | null>(null)
   const [inlinePatientOpen, setInlinePatientOpen] = useState(false)
   const [includeGuardian, setIncludeGuardian] = useState(false)
-  const [includePatientNote, setIncludePatientNote] = useState(false)
   const [inlinePatientForm, setInlinePatientForm] = useState<InlinePatientFormState>(emptyInlinePatientForm)
+  const [internalPatientNotes, setInternalPatientNotes] = useState<PatientHistoryEventRow[]>([])
+  const [bookingIntakeNoteDraft, setBookingIntakeNoteDraft] = useState('')
   const [savingInlinePatient, setSavingInlinePatient] = useState(false)
   const [pendingGuardianPatientId, setPendingGuardianPatientId] = useState<string | null>(null)
   const [inlinePatientError, setInlinePatientError] = useState('')
@@ -827,6 +840,10 @@ export function BookingsPage() {
   const selectedBookingWorkflowEvents = useMemo(
     () => bookingWorkflowEvents.filter((event) => event.booking_id === selectedBookingId),
     [bookingWorkflowEvents, selectedBookingId],
+  )
+  const selectedInternalPatientNote = useMemo(
+    () => findBookingIntakeNote(internalPatientNotes, formState.patient_id),
+    [formState.patient_id, internalPatientNotes],
   )
   const selectedPatient = useMemo(
     () => patients.find((patient) => patient.id === formState.patient_id) ?? null,
@@ -971,6 +988,10 @@ export function BookingsPage() {
         const gate = await priceGate.rpc('practice_bookings_locked', { target_tenant_id: tenantId })
         if (!gate.error) setBookingsLocked(gate.data === true)
       }
+      if (supabaseClient && tenantId) {
+        const formsResult = await supabaseClient.rpc('list_practice_forms', { target_tenant_id: tenantId })
+        if (!formsResult.error && Array.isArray(formsResult.data)) setAvailableForms(formsResult.data as PracticeFormSummary[])
+      }
 
       const [
         patientsResult,
@@ -991,6 +1012,7 @@ export function BookingsPage() {
         notesResult,
         clinicalNotesResult,
         taskDispositionsResult,
+        internalPatientNotesResult,
       ] = await Promise.all([
         supabaseClient
           .from('patients')
@@ -1117,11 +1139,20 @@ export function BookingsPage() {
               .is('deleted_at', null)
               .contains('metadata', { task_type: 'process_note', disposition: 'skipped' })
           : notesEmptyResult,
+        canReadInternalNotes
+          ? supabaseClient
+              .from('patient_history_events')
+              .select('id, tenant_id, patient_id, event_type, event_title, event_body, source_table, source_id, is_patient_visible, patient_visible_title, patient_visible_body, occurred_at, created_by_profile_id, metadata, deleted_at, created_at, updated_at')
+              .eq('tenant_id', tenantId)
+              .eq('event_type', 'internal_patient_note')
+              .is('deleted_at', null)
+              .order('updated_at', { ascending: false })
+          : notesEmptyResult,
       ])
 
       if (!isMounted) return
 
-      const firstError = patientsResult.error || responsiblePartiesResult.error || therapistsResult.error || locationsResult.error || priceListsResult.error || priceListItemsResult.error || bookingsResult.error || sessionsResult.error || invoiceStatusesResult.error || billingFlagSettingsResult.error || invoiceLineStatusesResult.error || sessionProcedureStatusesResult.error || proceduresResult.error || statusHistoryResult.error || workflowEventsResult.error || notesResult.error || clinicalNotesResult.error || taskDispositionsResult.error
+      const firstError = patientsResult.error || responsiblePartiesResult.error || therapistsResult.error || locationsResult.error || priceListsResult.error || priceListItemsResult.error || bookingsResult.error || sessionsResult.error || invoiceStatusesResult.error || billingFlagSettingsResult.error || invoiceLineStatusesResult.error || sessionProcedureStatusesResult.error || proceduresResult.error || statusHistoryResult.error || workflowEventsResult.error || notesResult.error || clinicalNotesResult.error || taskDispositionsResult.error || internalPatientNotesResult.error
       if (firstError) {
         setLoadError(firstError.message)
         setLoading(false)
@@ -1152,6 +1183,7 @@ export function BookingsPage() {
           .filter((note) => isSkippedProcessNote(note.metadata))
           .map((note) => note.session_id),
       ))
+      setInternalPatientNotes((internalPatientNotesResult.data ?? []) as PatientHistoryEventRow[])
 
       const defaultPriceList = nextPriceLists.find((priceList) => priceList.is_default) ?? nextPriceLists[0] ?? null
       const firstBooking = nextBookings.find((booking) => booking.start_at?.slice(0, 10) === selectedDate) ?? nextBookings[0] ?? null
@@ -1175,6 +1207,12 @@ export function BookingsPage() {
     const booking = bookings.find((currentBooking) => currentBooking.id === selectedBookingId) ?? null
     if (!booking) return
     setFormState(formFromBooking(booking, note))
+    if (supabase) {
+      void supabase.rpc('get_booking_forms', { target_booking_id: booking.id }).then((result) => {
+        const rows = Array.isArray(result.data) ? result.data as Array<{ form_id: string }> : []
+        setPendingFormIds(rows.map((row) => row.form_id))
+      })
+    }
     setProcedureSelections(
       bookingProcedures
         .filter((procedure) => procedure.booking_id === booking.id && procedure.price_list_item_id)
@@ -1216,6 +1254,7 @@ export function BookingsPage() {
       ?? (activeLocations.length === 1 ? activeLocations[0] : null)
     const requestedPatient = requestedPatientId ? patients.find((patient) => patient.id === requestedPatientId) ?? null : null
     setSelectedBookingId(null)
+    setPendingFormIds([])
     pendingCreatedBookingId.current = null
     setFormState({
       ...emptyBookingForm,
@@ -1229,8 +1268,8 @@ export function BookingsPage() {
     setProcedureSelections([])
     setInlinePatientOpen(false)
     setIncludeGuardian(false)
-    setIncludePatientNote(false)
     setInlinePatientForm(emptyInlinePatientForm)
+    setBookingIntakeNoteDraft('')
     setPendingGuardianPatientId(null)
     setInlinePatientError('')
     setInlinePatientSuccess('')
@@ -1301,6 +1340,7 @@ export function BookingsPage() {
   const selectPatientForBooking = (patient: PatientRow) => {
     updateFormField('patient_id', patient.id)
     setInlinePatientOpen(false)
+    setBookingIntakeNoteDraft('')
   }
 
   const openInlinePatientForm = () => {
@@ -1308,11 +1348,60 @@ export function BookingsPage() {
     updateFormField('patient_id', '')
     setInlinePatientOpen(true)
     setIncludeGuardian(false)
-    setIncludePatientNote(false)
     setInlinePatientForm(emptyInlinePatientForm)
+    setBookingIntakeNoteDraft('')
     setPendingGuardianPatientId(null)
     setInlinePatientError('')
     setInlinePatientSuccess('')
+  }
+
+  const persistBookingIntakeNote = async (patientId: string, draft: string) => {
+    if (!activeTenant?.id || !supabase || !canManagePatients) {
+      return { note: findBookingIntakeNote(internalPatientNotes, patientId), error: '' }
+    }
+
+    const localNote = findBookingIntakeNote(internalPatientNotes, patientId)
+    if (!shouldInsertBookingIntakeNote(localNote, draft)) {
+      return { note: localNote, error: '' }
+    }
+
+    const existingNoteResult = await supabase
+      .from('patient_history_events')
+      .select('id, tenant_id, patient_id, event_type, event_title, event_body, source_table, source_id, is_patient_visible, patient_visible_title, patient_visible_body, occurred_at, created_by_profile_id, metadata, deleted_at, created_at, updated_at')
+      .eq('tenant_id', activeTenant.id)
+      .eq('patient_id', patientId)
+      .eq('event_type', 'internal_patient_note')
+      .is('deleted_at', null)
+      .order('updated_at', { ascending: false })
+
+    if (existingNoteResult.error) {
+      return { note: localNote, error: existingNoteResult.error.message }
+    }
+
+    const existingNote = findBookingIntakeNote((existingNoteResult.data ?? []) as PatientHistoryEventRow[], patientId)
+    if (existingNote) {
+      setInternalPatientNotes((current) => [existingNote, ...current.filter((note) => note.id !== existingNote.id)])
+      return { note: existingNote, error: '' }
+    }
+
+    const noteResult = await supabase
+      .from('patient_history_events')
+      .insert(buildBookingIntakeNoteInsert({
+        tenantId: activeTenant.id,
+        patientId,
+        noteText: draft,
+        createdByProfileId: profile?.id ?? null,
+      }))
+      .select()
+      .single()
+
+    if (noteResult.error || !noteResult.data) {
+      return { note: null, error: noteResult.error?.message ?? 'The booking intake note could not be saved.' }
+    }
+
+    const savedNote = noteResult.data as PatientHistoryEventRow
+    setInternalPatientNotes((current) => [savedNote, ...current.filter((note) => note.id !== savedNote.id)])
+    return { note: savedNote, error: '' }
   }
 
   const updateInlinePatientField = <Field extends keyof InlinePatientFormState>(field: Field, value: InlinePatientFormState[Field]) => {
@@ -1407,46 +1496,11 @@ export function BookingsPage() {
     }
 
     if (internalNote) {
-      const existingNoteResult = await supabase
-        .from('patient_history_events')
-        .select('id')
-        .eq('tenant_id', activeTenant.id)
-        .eq('patient_id', savedPatient.id)
-        .eq('event_type', 'internal_patient_note')
-        .eq('source_table', 'patients')
-        .eq('source_id', savedPatient.id)
-        .is('deleted_at', null)
-        .maybeSingle()
-
-      if (existingNoteResult.error) {
-        setInlinePatientError(`Patient created and selected, but the internal note could not be checked: ${existingNoteResult.error.message}. Try again; the patient will not be duplicated.`)
+      const noteSave = await persistBookingIntakeNote(savedPatient.id, internalNote)
+      if (noteSave.error) {
+        setInlinePatientError(`Patient created and selected, but the booking intake note could not be saved: ${noteSave.error}. Try again; the patient and note will not be duplicated.`)
         setSavingInlinePatient(false)
         return
-      }
-
-      if (!existingNoteResult.data) {
-        const noteResult = await supabase.from('patient_history_events').insert({
-          tenant_id: activeTenant.id,
-          patient_id: savedPatient.id,
-          event_type: 'internal_patient_note',
-          event_title: 'Internal patient note',
-          event_body: internalNote,
-          source_table: 'patients',
-          source_id: savedPatient.id,
-          is_patient_visible: false,
-          metadata: {
-            source: 'booking_panel',
-            note_kind: 'initial_patient_note',
-            visibility: 'internal',
-          },
-          created_by_profile_id: profile?.id ?? null,
-        } satisfies PatientHistoryEventInsert)
-
-        if (noteResult.error) {
-          setInlinePatientError(`Patient created and selected, but the internal note could not be saved: ${noteResult.error.message}. Try again; the patient and note will not be duplicated.`)
-          setSavingInlinePatient(false)
-          return
-        }
       }
     }
 
@@ -1491,8 +1545,8 @@ export function BookingsPage() {
     setPendingGuardianPatientId(null)
     setInlinePatientOpen(false)
     setIncludeGuardian(false)
-    setIncludePatientNote(false)
     setInlinePatientForm(emptyInlinePatientForm)
+    setBookingIntakeNoteDraft('')
     setInlinePatientSuccess(`${formatPatientName(savedPatient)} was created and selected.`)
     setSuccessMessage(`${formatPatientName(savedPatient)} was created and selected. Save the booking when the appointment details are ready.`)
     setSavingInlinePatient(false)
@@ -1818,6 +1872,16 @@ export function BookingsPage() {
     const savedBooking = bookingResult.data as BookingRow
     if (isNewBooking) pendingCreatedBookingId.current = savedBooking.id
 
+    if (isNewBooking && canManagePatients && bookingIntakeNoteDraft.trim()) {
+      const noteSave = await persistBookingIntakeNote(savedBooking.patient_id, bookingIntakeNoteDraft)
+      if (noteSave.error) {
+        setSaveError(`Booking created, but the booking intake note could not be saved: ${noteSave.error}`)
+        setSaving(false)
+        return
+      }
+      setBookingIntakeNoteDraft('')
+    }
+
     let savedProcedures: BookingProcedureRow[] = bookingProcedures.filter((procedure) => procedure.booking_id === savedBooking.id)
     if (canReadPricing) {
       const existingProcedures = bookingProcedures.filter((procedure) => procedure.booking_id === savedBooking.id)
@@ -1978,6 +2042,9 @@ export function BookingsPage() {
       ...currentProcedures.filter((procedure) => procedure.booking_id !== savedBooking.id),
       ...savedProcedures,
     ])
+    if (pendingFormIds.length > 0) {
+      await saveBookingFormAttachments(savedBooking.id, pendingFormIds)
+    }
     setSelectedBookingId(savedBooking.id)
     setSuccessMessage(isNewBooking ? 'Booking created.' : 'Booking updated.')
     setIsEditorDirty(false)
@@ -2306,13 +2373,41 @@ export function BookingsPage() {
               </div>
             </div>
             {selectedPatient && <p className="booking-email-helper">{PATIENT_EMAIL_HELPER_TEXT}</p>}
+            {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking?.id} />}
+            <div className="booking-forms-picker">
+              <span>Attach forms</span>
+              {availableForms.filter((form) => form.is_active).map((form) => (
+                <label className="external-patient-link-intake-check" key={form.id}>
+                  <input
+                    type="checkbox"
+                    checked={pendingFormIds.includes(form.id)}
+                    disabled={!canEditSelectedBooking || saving}
+                    onChange={(event) => setPendingFormIds((current) => event.target.checked ? [...current, form.id] : current.filter((id) => id !== form.id))}
+                  />
+                  <span>{form.name}</span>
+                </label>
+              ))}
+            </div>
+            {!selectedBooking && selectedPatient && !inlinePatientOpen && (canReadInternalNotes || canManagePatients) && (
+              <BookingIntakeNoteField
+                value={bookingIntakeNoteDraft}
+                existingNote={selectedInternalPatientNote?.event_body}
+                patientId={selectedPatient.id}
+                canEdit={canManagePatients}
+                disabled={saving}
+                onChange={(value) => {
+                  setBookingIntakeNoteDraft(value)
+                  setIsEditorDirty(true)
+                }}
+              />
+            )}
 
             <div className="settings-form-grid booking-form-grid">
               {inlinePatientOpen && (
                 <section className="wide-field booking-inline-patient" aria-label="New patient">
                   <div className="booking-inline-patient-heading">
                     <div><span>New patient</span><strong>Basic patient details</strong></div>
-                    <button type="button" disabled={savingInlinePatient} onClick={() => { setInlinePatientOpen(false); setIncludeGuardian(false); setIncludePatientNote(false); setPendingGuardianPatientId(null); setInlinePatientError('') }}>Cancel</button>
+                    <button type="button" disabled={savingInlinePatient} onClick={() => { setInlinePatientOpen(false); setIncludeGuardian(false); setPendingGuardianPatientId(null); setInlinePatientError('') }}>Cancel</button>
                   </div>
                   <div className="booking-inline-patient-grid">
                     <label><span>First name *</span><input autoFocus value={inlinePatientForm.first_name} disabled={savingInlinePatient || Boolean(pendingGuardianPatientId)} onChange={(event) => updateInlinePatientField('first_name', event.target.value)} /></label>
@@ -2323,8 +2418,13 @@ export function BookingsPage() {
                   <p className="booking-email-helper">{PATIENT_EMAIL_HELPER_TEXT}</p>
                   <div className="booking-inline-optional-actions">
                     {!includeGuardian && <button className="booking-add-guardian" type="button" disabled={savingInlinePatient} onClick={() => { setIncludeGuardian(true); setIsEditorDirty(true) }}>+ Add Parent / Guardian</button>}
-                    {!includePatientNote && <button className="booking-add-guardian" type="button" disabled={savingInlinePatient} onClick={() => { setIncludePatientNote(true); setIsEditorDirty(true) }}>+ Add Note</button>}
                   </div>
+                  <BookingIntakeNoteField
+                    value={inlinePatientForm.internal_note}
+                    canEdit={canManagePatients}
+                    disabled={savingInlinePatient}
+                    onChange={(value) => updateInlinePatientField('internal_note', value)}
+                  />
                   {includeGuardian && (
                     <div className="booking-inline-guardian">
                       <div className="booking-inline-patient-heading"><strong>Parent / Guardian</strong><button type="button" disabled={savingInlinePatient} onClick={() => { setIncludeGuardian(false); setInlinePatientError('') }}>Remove</button></div>
@@ -2334,21 +2434,6 @@ export function BookingsPage() {
                         <label><span>Guardian email</span><input type="email" value={inlinePatientForm.guardian_email} disabled={savingInlinePatient} onChange={(event) => updateInlinePatientField('guardian_email', event.target.value)} /></label>
                         <label><span>Guardian cellphone</span><input type="tel" value={inlinePatientForm.guardian_phone} disabled={savingInlinePatient} onChange={(event) => updateInlinePatientField('guardian_phone', event.target.value)} /></label>
                       </div>
-                    </div>
-                  )}
-                  {includePatientNote && (
-                    <div className="booking-inline-note">
-                      <label>
-                        <span>Internal patient note</span>
-                        <textarea
-                          rows={3}
-                          value={inlinePatientForm.internal_note}
-                          disabled={savingInlinePatient}
-                          placeholder="Add a quick internal note"
-                          onChange={(event) => updateInlinePatientField('internal_note', event.target.value)}
-                        />
-                      </label>
-                      <button type="button" disabled={savingInlinePatient} onClick={() => { setIncludePatientNote(false); updateInlinePatientField('internal_note', '') }}>Remove note</button>
                     </div>
                   )}
                   <div className="booking-inline-patient-actions">
@@ -2370,6 +2455,19 @@ export function BookingsPage() {
               {selectedBooking && canReadInternalNotes && <label className="wide-field"><span>Internal administrative note</span><textarea value={formState.internal_admin_note} disabled={!canEditSelectedBooking || saving} onChange={(event) => updateFormField('internal_admin_note', event.target.value)} /></label>}
             </div>
           </Card>
+
+          {selectedBooking && selectedPatient && (
+            <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking.id} />
+          )}
+
+          {selectedBooking && (
+            <BookingFormsPanel
+              tenantId={activeTenant?.id}
+              patientId={selectedBooking.patient_id}
+              bookingId={selectedBooking.id}
+              canEdit={canManageBookings}
+            />
+          )}
 
           {selectedBooking && (
             <Card className="patients-foundation-card">

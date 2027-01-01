@@ -147,6 +147,53 @@ export function MailIcon({ className, size = 16 }: FinanceIconProps) {
   )
 }
 
+export function BoldIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 5h6.2a3.4 3.4 0 0 1 0 6.8H7z" />
+      <path d="M7 11.8h7.1a3.6 3.6 0 0 1 0 7.2H7z" />
+    </svg>
+  )
+}
+
+export function ItalicIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 5h8" />
+      <path d="M6 19h8" />
+      <path d="M14 5 10 19" />
+    </svg>
+  )
+}
+
+export function ListIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 7h11M9 12h11M9 17h11" />
+      <path d="M5 7h.01M5 12h.01M5 17h.01" />
+    </svg>
+  )
+}
+
+export function ListOrderedIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 7h10M10 12h10M10 17h10" />
+      <path d="M4 6.5h1.5V10" />
+      <path d="M4 13.2c.4-.5 1.6-.5 1.8.2.2.8-1.8 1.3-1.8 2.3H6" />
+      <path d="M4 18.2c.5-.4 1.7-.3 1.7.5 0 .6-.6.8-1.1.8.6 0 1.3.2 1.3.9 0 .8-1.3.9-1.9.4" />
+    </svg>
+  )
+}
+
+export function PaperclipIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m21 12.5-8.5 8.5a5 5 0 0 1-7.1-7.1L14 5.3a3.2 3.2 0 0 1 4.5 4.5L10 18.3a1.4 1.4 0 0 1-2-2L16.2 8" />
+    </svg>
+  )
+}
+
 export function PlusIcon({ className, size = 16 }: FinanceIconProps) {
   return (
     <svg
