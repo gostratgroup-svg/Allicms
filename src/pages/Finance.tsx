@@ -6,6 +6,7 @@ import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
 import { CloseButton } from '../components/CloseButton'
+import { InvoiceDraftReview } from '../components/finance/InvoiceDraftReview'
 import { Button, ButtonLink, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -777,8 +778,11 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   const [patientHistoryEvents, setPatientHistoryEvents] = useState<PatientHistoryEventRow[]>([])
   const [billingFlagMetadata, setBillingFlagMetadata] = useState<Json | null>(null)
   const requestedFinanceSection = searchParams.get('section')
-  const [activeSection, setActiveSection] = useState<FinanceSection>(embeddedPatientAccountId || requestedFinanceSection === 'accounts' ? 'accounts' : 'invoices')
-  const [selectedInvoiceId, setSelectedInvoiceId] = useState(searchParams.get('invoice') ?? '')
+  const requestedInvoiceId = searchParams.get('invoice')
+  const [activeSection, setActiveSection] = useState<FinanceSection>(
+    embeddedPatientAccountId || (requestedFinanceSection === 'accounts' && !requestedInvoiceId) ? 'accounts' : 'invoices',
+  )
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState(requestedInvoiceId ?? '')
   const [selectedInvoiceDetail, setSelectedInvoiceDetail] = useState<InvoiceDetail | null>(null)
   const [selectedPaymentId, setSelectedPaymentId] = useState(searchParams.get('payment') ?? '')
   const [invoicePatientFilter, setInvoicePatientFilter] = useState('all')
@@ -1339,7 +1343,11 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
       }
       setSelectedInvoiceDetail(detail)
       setInvoiceForm(getEmptyInvoiceForm(detail))
-      setLineDrafts((lineResult.data ?? []).map((line, index) => getInitialLineDraft(line, index + 1)))
+      setLineDrafts((lineResult.data ?? []).map((line, index) => {
+        const draft = getInitialLineDraft(line, index + 1)
+        if (!draft.change_reason.trim()) draft.change_reason = 'Draft invoice review'
+        return draft
+      }))
     } catch (error) {
       setActionError(getFriendlyFinanceError(error, 'Invoice details could not be loaded.'))
     } finally {
@@ -1815,7 +1823,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
       return
     }
     if (!invoiceForm.patient_full_name.trim()) {
-      setActionError('Recipient snapshot requires a patient name.')
+      setActionError('This invoice is missing the patient name. Fix it on the patient file.')
       return
     }
     setSaving(true)
@@ -1907,12 +1915,24 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   const saveLineDraft = async (draft: LineDraft) => {
     if (!supabase || !activeTenant?.id || !selectedInvoiceDetail || !selectedIsEditable || saving) return
     const existingLine = draft.id ? selectedInvoiceDetail.lines.find((line) => line.id === draft.id) : undefined
-    if (draft.id && !hasMeaningfulLineChanges(existingLine, draft)) {
+    const draftToCompare = {
+      ...draft,
+      procedure_name: draft.procedure_name.trim() || draft.description.trim(),
+      description: draft.description.trim() || draft.procedure_name.trim(),
+      change_reason: draft.change_reason.trim() || existingLine?.change_reason || 'Draft invoice review',
+    }
+    if (draft.id && !hasMeaningfulLineChanges(existingLine, draftToCompare)) {
       setSuccessMessage('No invoice line changes to save.')
       setActionError('')
       return
     }
-    const validationMessage = validateLineDraft(draft)
+    const draftToSave = {
+      ...draft,
+      procedure_name: draft.procedure_name.trim() || draft.description.trim(),
+      description: draft.description.trim() || draft.procedure_name.trim(),
+      change_reason: draft.change_reason.trim() || 'Draft invoice review',
+    }
+    const validationMessage = validateLineDraft(draftToSave)
     if (validationMessage) {
       setActionError(validationMessage)
       return
@@ -1930,19 +1950,19 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
       const commonPayload = {
         tenant_id: activeTenant.id,
         invoice_id: selectedInvoiceDetail.invoice.id,
-        service_date: draft.service_date || null,
-        procedure_name: draft.procedure_name.trim(),
-        procedure_code: draft.procedure_code.trim() || null,
-        description: draft.description.trim() || null,
-        icd10_code: draft.icd10_code.trim() || null,
-        quantity: toNumber(draft.quantity, 1),
-        unit_price: toMoneyNumber(draft.unit_price),
-        discount_amount: toMoneyNumber(draft.discount_amount),
-        adjustment_amount: toMoneyNumber(draft.adjustment_amount),
-        tax_rate: toNumber(draft.tax_rate),
-        line_order: Math.max(1, Math.round(toNumber(draft.line_order, selectedInvoiceDetail.lines.length + 1))),
+        service_date: draftToSave.service_date || null,
+        procedure_name: draftToSave.procedure_name.trim(),
+        procedure_code: draftToSave.procedure_code.trim() || null,
+        description: draftToSave.description.trim() || null,
+        icd10_code: draftToSave.icd10_code.trim() || null,
+        quantity: toNumber(draftToSave.quantity, 1),
+        unit_price: toMoneyNumber(draftToSave.unit_price),
+        discount_amount: toMoneyNumber(draftToSave.discount_amount),
+        adjustment_amount: toMoneyNumber(draftToSave.adjustment_amount),
+        tax_rate: toNumber(draftToSave.tax_rate),
+        line_order: Math.max(1, Math.round(toNumber(draftToSave.line_order, selectedInvoiceDetail.lines.length + 1))),
         differs_from_source: true,
-        change_reason: draft.change_reason.trim() || 'Draft invoice review',
+        change_reason: draftToSave.change_reason.trim() || 'Draft invoice review',
         updated_by_profile_id: profile?.id ?? null,
       }
 
@@ -2587,92 +2607,37 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 </div>
               )}
               {selectedIsEditable && (
-                <>
-              <Card className="finance-panel">
-                <div className="finance-panel-header">
-                  <div>
-                    <p>Draft review</p>
-                    <h3>Recipient, issuer and terms</h3>
-                  </div>
-                </div>
-                <div className="invoice-edit-grid">
-                  <label><span>Due date</span><input type="date" value={invoiceForm.due_date} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, due_date: event.target.value }))} /></label>
-                  <label><span>Payment terms days</span><input type="number" min="0" value={invoiceForm.payment_terms_days} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, payment_terms_days: event.target.value }))} /></label>
-                  <label><span>Patient snapshot</span><input value={invoiceForm.patient_full_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, patient_full_name: event.target.value }))} /></label>
-                  <label><span>Responsible party snapshot</span><input value={invoiceForm.responsible_party_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, responsible_party_name: event.target.value }))} /></label>
-                  <label><span>Relationship</span><input value={invoiceForm.relationship_to_patient} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, relationship_to_patient: event.target.value }))} /></label>
-                  <label><span>Billing email</span><input type="email" value={invoiceForm.billing_email} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_email: event.target.value }))} /></label>
-                  <label><span>Billing phone</span><input value={invoiceForm.billing_phone} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_phone: event.target.value }))} /></label>
-                  <label><span>Organisation</span><input value={invoiceForm.organisation_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, organisation_name: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Billing address snapshot</span><textarea value={invoiceForm.billing_address} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, billing_address: event.target.value }))} /></label>
-                  <label><span>Practice display</span><input value={invoiceForm.practice_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_name: event.target.value }))} /></label>
-                  <label><span>Practice email</span><input type="email" value={invoiceForm.practice_email} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_email: event.target.value }))} /></label>
-                  <label><span>Practice phone</span><input value={invoiceForm.practice_phone} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, practice_phone: event.target.value }))} /></label>
-                  <label><span>Therapist name</span><input value={invoiceForm.therapist_name} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, therapist_name: event.target.value }))} /></label>
-                  <label><span>Therapist practice number</span><input value={invoiceForm.therapist_practice_number} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, therapist_practice_number: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Payment instructions</span><textarea value={invoiceForm.payment_instructions} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, payment_instructions: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Invoice notes</span><textarea value={invoiceForm.invoice_notes} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, invoice_notes: event.target.value }))} /></label>
-                  <label className="wide-field"><span>Draft edit reason</span><input value={invoiceForm.manual_edit_reason} disabled={!selectedIsEditable} onChange={(event) => setInvoiceForm((current) => ({ ...current, manual_edit_reason: event.target.value }))} /></label>
-                </div>
-                <div className="finance-actions-row">
-                  <Button variant="secondary" onClick={saveInvoiceDraft} disabled={saving}>Save draft details</Button>
-                  {selectedInvoice.invoice_status === 'review_required' && (
-                    <Button variant="secondary" onClick={() => void markInvoiceReadyToConfirm()} disabled={saving}>Mark Ready to Confirm</Button>
-                  )}
-                  <Button onClick={() => setConfirmReviewOpen(true)} disabled={saving || !confirmableStatuses.includes(selectedInvoice.invoice_status)}>Review and confirm</Button>
-                  {canManageFinance && (
-                    <Button variant="secondary" onClick={() => setVoidDialogOpen(true)} disabled={saving || !selectedInvoiceCanVoid}>Void Invoice</Button>
-                  )}
-                </div>
-                {selectedIsEditable && confirmationBlocker && selectedInvoice.invoice_status !== 'review_required' && (
-                  <div className="finance-warning-box">
-                    <strong>Before confirmation</strong>
-                    <span>{confirmationBlocker}</span>
-                  </div>
-                )}
-              </Card>
-
-              <Card className="finance-panel">
-                <div className="finance-panel-header">
-                  <div>
-                    <p>Invoice lines</p>
-                    <h3>Delivered procedures and invoice-only adjustments</h3>
-                  </div>
-                  {selectedIsEditable && <Button variant="secondary" onClick={addManualLine}>Add line</Button>}
-                </div>
-                <div className="invoice-line-list">
-                  {lineDrafts.length ? lineDrafts.map((draft, index) => (
-                    <article key={draft.id ?? `new-${index}`} className="invoice-line-editor">
-                      <div className="invoice-line-fields">
-                        <label><span>Procedure</span><input value={draft.procedure_name} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'procedure_name', event.target.value)} /></label>
-                        <label><span>Code</span><input value={draft.procedure_code} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'procedure_code', event.target.value)} /></label>
-                        <label><span>Service date</span><input type="date" value={draft.service_date} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'service_date', event.target.value)} /></label>
-                        <label><span>ICD-10</span><input value={draft.icd10_code} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'icd10_code', event.target.value)} /></label>
-                        <label><span>Qty</span><input type="number" min="0.01" step="0.01" value={draft.quantity} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'quantity', event.target.value)} /></label>
-                        <label><span>Unit price</span><input type="number" min="0" step="0.01" value={draft.unit_price} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'unit_price', event.target.value)} /></label>
-                        <label><span>Discount</span><input type="number" min="0" step="0.01" value={draft.discount_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'discount_amount', event.target.value)} /></label>
-                        <label><span>Adjustment</span><input type="number" step="0.01" value={draft.adjustment_amount} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'adjustment_amount', event.target.value)} /></label>
-                        <label><span>Tax %</span><input type="number" min="0" step="0.01" value={draft.tax_rate} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'tax_rate', event.target.value)} /></label>
-                        <label><span>Order</span><input type="number" min="1" value={draft.line_order} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'line_order', event.target.value)} /></label>
-                        <label className="wide-field"><span>Description</span><textarea value={draft.description} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'description', event.target.value)} /></label>
-                        <label className="wide-field"><span>Change reason</span><input value={draft.change_reason} disabled={!selectedIsEditable} onChange={(event) => updateLineDraft(index, 'change_reason', event.target.value)} /></label>
-                      </div>
-                      <div className="invoice-line-actions">
-                        <strong>{formatMoney(selectedInvoiceDetail.lines.find((line) => line.id === draft.id)?.line_total ?? getLinePreviewTotal(draft), selectedInvoice.currency_code)}</strong>
-                        {selectedIsEditable && (
-                          <>
-                            <Button variant="secondary" onClick={() => saveLineDraft(draft)} disabled={saving}>Save line</Button>
-                            <Button variant="ghost" onClick={() => removeLineDraft(draft)} disabled={saving}>Remove</Button>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  )) : (
-                    <EmptyState title="No invoice lines" description="Draft invoices require at least one invoice line before confirmation." />
-                  )}
-                </div>
-              </Card>
-                </>
+                <InvoiceDraftReview
+                  patientId={selectedInvoice.patient_id}
+                  currencyCode={selectedInvoice.currency_code}
+                  form={invoiceForm}
+                  lines={lineDrafts}
+                  lineTotals={lineDrafts.map((draft) => selectedInvoiceDetail.lines.find((line) => line.id === draft.id)?.line_total ?? getLinePreviewTotal(draft))}
+                  editable={selectedIsEditable}
+                  saving={saving}
+                  canManageFinance={canManageFinance}
+                  canVoid={selectedInvoiceCanVoid}
+                  invoiceStatus={selectedInvoice.invoice_status}
+                  confirmationBlocker={confirmationBlocker}
+                  canConfirm={confirmableStatuses.includes(selectedInvoice.invoice_status)}
+                  formatMoney={formatMoney}
+                  onDueDateChange={(value) => setInvoiceForm((current) => ({ ...current, due_date: value }))}
+                  onNotesChange={(value) => setInvoiceForm((current) => ({ ...current, invoice_notes: value }))}
+                  onSaveDetails={() => void saveInvoiceDraft()}
+                  onLineChange={(index, field, value) => updateLineDraft(index, field, value)}
+                  onSaveLine={(index) => {
+                    const draft = lineDrafts[index]
+                    if (draft) void saveLineDraft(draft)
+                  }}
+                  onRemoveLine={(index) => {
+                    const draft = lineDrafts[index]
+                    if (draft) void removeLineDraft(draft)
+                  }}
+                  onAddLine={addManualLine}
+                  onMarkReady={() => void markInvoiceReadyToConfirm()}
+                  onConfirm={() => setConfirmReviewOpen(true)}
+                  onVoid={() => setVoidDialogOpen(true)}
+                />
               )}
 
               {voidDialogOpen && selectedInvoice && (
