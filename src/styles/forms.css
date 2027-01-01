@@ -1,0 +1,152 @@
+.onboarding-outstanding-notice {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid #f0c48a;
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.onboarding-outstanding-notice strong {
+  font-size: 13px;
+}
+
+.onboarding-outstanding-notice p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.onboarding-outstanding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.practice-forms-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.practice-forms-list {
+  display: grid;
+  gap: 8px;
+}
+
+.practice-forms-list button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.practice-forms-list button.active {
+  border-color: var(--indigo);
+}
+
+.practice-form-question {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.practice-form-question label:not(.practice-number-toggle),
+.practice-form-fill-card label,
+.external-patient-link-intake-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.practice-form-question .practice-number-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.practice-form-question input,
+.practice-form-question select,
+.practice-form-question textarea,
+.practice-form-fill-card input,
+.practice-form-fill-card select,
+.practice-form-fill-card textarea {
+  width: 100%;
+}
+
+.practice-form-question-warning {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.practice-form-fill-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 16, 48, 0.45);
+}
+
+.practice-form-fill-card {
+  width: min(920px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 28px;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.practice-form-fill-form {
+  grid-template-columns: 1fr;
+}
+
+.practice-form-fill-card .external-patient-link-intake-form {
+  display: grid;
+  gap: 12px;
+}
+
+.practice-form-profile-ref {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #f4f2fb;
+}
+
+.booking-forms-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.patient-form-answers-card {
+  display: grid;
+  gap: 12px;
+}
+
+.patient-form-submission {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.consent-placeholder-slot {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+}

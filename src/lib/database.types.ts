@@ -13418,36 +13418,42 @@ export type Database = {
       }
       user_todos: {
         Row: {
+          booking_id: string | null
           completed_at: string | null
           created_at: string
           deleted_at: string | null
           due_date: string | null
           id: string
           patient_id: string | null
+          source_kind: string | null
           tenant_id: string
           title: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          booking_id?: string | null
           completed_at?: string | null
           created_at?: string
           deleted_at?: string | null
           due_date?: string | null
           id?: string
           patient_id?: string | null
+          source_kind?: string | null
           tenant_id: string
           title: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          booking_id?: string | null
           completed_at?: string | null
           created_at?: string
           deleted_at?: string | null
           due_date?: string | null
           id?: string
           patient_id?: string | null
+          source_kind?: string | null
           tenant_id?: string
           title?: string
           updated_at?: string
@@ -15081,8 +15087,32 @@ export type Database = {
         Args: { target_bucket_id: string }
         Returns: number
       }
+      get_booking_forms: {
+        Args: { target_booking_id: string }
+        Returns: Json
+      }
+      get_patient_form_submissions: {
+        Args: { target_patient_id: string }
+        Returns: Json
+      }
+      get_patient_link_forms: {
+        Args: { session_token_input: string; target_public_identifier: string }
+        Returns: Json
+      }
       get_patient_link_intake: {
         Args: { session_token_input: string; target_public_identifier: string }
+        Returns: Json
+      }
+      get_patient_onboarding_status: {
+        Args: { target_patient_id: string }
+        Returns: Json
+      }
+      get_practice_form: {
+        Args: { target_form_id: string }
+        Returns: Json
+      }
+      get_staff_form_fill: {
+        Args: { target_booking_id?: string; target_form_id: string; target_patient_id: string }
         Returns: Json
       }
       get_patient_link_portal_data: {
@@ -15340,6 +15370,24 @@ export type Database = {
         }
         Returns: string
       }
+      list_practice_forms: {
+        Args: { target_tenant_id: string }
+        Returns: Json
+      }
+      save_patient_form_as_staff: {
+        Args: {
+          answers_input: Json
+          complete_input?: boolean
+          target_booking_id?: string
+          target_form_id: string
+          target_patient_id: string
+        }
+        Returns: Json
+      }
+      save_practice_form: {
+        Args: { form_input: Json; questions_input: Json; target_tenant_id: string }
+        Returns: Json
+      }
       send_patient_feedback_communication: {
         Args: {
           body_input: string
@@ -15369,6 +15417,23 @@ export type Database = {
           target_template_field_id: string
         }
         Returns: string
+      }
+      send_patient_onboarding_link: {
+        Args: { target_patient_id: string }
+        Returns: Json
+      }
+      set_booking_forms: {
+        Args: { form_ids: string[]; target_booking_id: string }
+        Returns: Json
+      }
+      submit_patient_link_form: {
+        Args: {
+          answers_input: Json
+          session_token_input: string
+          target_form_id: string
+          target_public_identifier: string
+        }
+        Returns: Json
       }
       submit_patient_link_intake: {
         Args: { intake_input: Json; session_token_input: string; target_public_identifier: string }

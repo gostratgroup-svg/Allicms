@@ -11,6 +11,8 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { PATIENT_EMAIL_HELPER_TEXT } from '../lib/notifications/bookingContact'
 import type { Database, Json } from '../lib/database.types'
 import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
+import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
+import { PatientFormAnswersCard } from '../components/PatientFormAnswersCard'
 import { type FeedbackCommunicationRow } from '../lib/feedbackCommunication'
 import {
   defaultCaseSection,
@@ -1511,6 +1513,7 @@ export function PatientsPage() {
                 <span>Patient File</span>
                 <h2>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient details'}</h2>
                 <small>{selectedPatient?.patient_number || 'No patient number'}</small>
+                {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} compact />}
               </div>
               <Tabs
                 className="patients-workspace-tabs"
@@ -1698,6 +1701,7 @@ export function PatientsPage() {
                     )}
                     <small>Internal practice information. Never shared through Patient Link.</small>
                   </Card>
+                  {selectedPatient && <PatientFormAnswersCard patientId={selectedPatient.id} />}
                 </div>
               )}
 

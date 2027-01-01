@@ -17,6 +17,9 @@ import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
+import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
+import { BookingFormsPanel, saveBookingFormAttachments } from '../components/BookingFormsPanel'
+import type { PracticeFormSummary } from '../lib/practiceForms'
 import { SessionsPage } from './Sessions'
 
 type BookingRow = Database['public']['Tables']['bookings']['Row']
@@ -742,6 +745,8 @@ export function BookingsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [formState, setFormState] = useState<BookingFormState>(emptyBookingForm)
   const [procedureSelections, setProcedureSelections] = useState<ProcedureSelection[]>([])
+  const [pendingFormIds, setPendingFormIds] = useState<string[]>([])
+  const [availableForms, setAvailableForms] = useState<PracticeFormSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [bookingsLocked, setBookingsLocked] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -971,6 +976,10 @@ export function BookingsPage() {
         const gate = await priceGate.rpc('practice_bookings_locked', { target_tenant_id: tenantId })
         if (!gate.error) setBookingsLocked(gate.data === true)
       }
+      if (supabaseClient && tenantId) {
+        const formsResult = await supabaseClient.rpc('list_practice_forms', { target_tenant_id: tenantId })
+        if (!formsResult.error && Array.isArray(formsResult.data)) setAvailableForms(formsResult.data as PracticeFormSummary[])
+      }
 
       const [
         patientsResult,
@@ -1175,6 +1184,12 @@ export function BookingsPage() {
     const booking = bookings.find((currentBooking) => currentBooking.id === selectedBookingId) ?? null
     if (!booking) return
     setFormState(formFromBooking(booking, note))
+    if (supabase) {
+      void supabase.rpc('get_booking_forms', { target_booking_id: booking.id }).then((result) => {
+        const rows = Array.isArray(result.data) ? result.data as Array<{ form_id: string }> : []
+        setPendingFormIds(rows.map((row) => row.form_id))
+      })
+    }
     setProcedureSelections(
       bookingProcedures
         .filter((procedure) => procedure.booking_id === booking.id && procedure.price_list_item_id)
@@ -1216,6 +1231,7 @@ export function BookingsPage() {
       ?? (activeLocations.length === 1 ? activeLocations[0] : null)
     const requestedPatient = requestedPatientId ? patients.find((patient) => patient.id === requestedPatientId) ?? null : null
     setSelectedBookingId(null)
+    setPendingFormIds([])
     pendingCreatedBookingId.current = null
     setFormState({
       ...emptyBookingForm,
@@ -1978,6 +1994,9 @@ export function BookingsPage() {
       ...currentProcedures.filter((procedure) => procedure.booking_id !== savedBooking.id),
       ...savedProcedures,
     ])
+    if (pendingFormIds.length > 0) {
+      await saveBookingFormAttachments(savedBooking.id, pendingFormIds)
+    }
     setSelectedBookingId(savedBooking.id)
     setSuccessMessage(isNewBooking ? 'Booking created.' : 'Booking updated.')
     setIsEditorDirty(false)
@@ -2306,6 +2325,21 @@ export function BookingsPage() {
               </div>
             </div>
             {selectedPatient && <p className="booking-email-helper">{PATIENT_EMAIL_HELPER_TEXT}</p>}
+            {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking?.id} />}
+            <div className="booking-forms-picker">
+              <span>Attach forms</span>
+              {availableForms.filter((form) => form.is_active).map((form) => (
+                <label className="external-patient-link-intake-check" key={form.id}>
+                  <input
+                    type="checkbox"
+                    checked={pendingFormIds.includes(form.id)}
+                    disabled={!canEditSelectedBooking || saving}
+                    onChange={(event) => setPendingFormIds((current) => event.target.checked ? [...current, form.id] : current.filter((id) => id !== form.id))}
+                  />
+                  <span>{form.name}</span>
+                </label>
+              ))}
+            </div>
 
             <div className="settings-form-grid booking-form-grid">
               {inlinePatientOpen && (
@@ -2370,6 +2404,19 @@ export function BookingsPage() {
               {selectedBooking && canReadInternalNotes && <label className="wide-field"><span>Internal administrative note</span><textarea value={formState.internal_admin_note} disabled={!canEditSelectedBooking || saving} onChange={(event) => updateFormField('internal_admin_note', event.target.value)} /></label>}
             </div>
           </Card>
+
+          {selectedBooking && selectedPatient && (
+            <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking.id} />
+          )}
+
+          {selectedBooking && (
+            <BookingFormsPanel
+              tenantId={activeTenant?.id}
+              patientId={selectedBooking.patient_id}
+              bookingId={selectedBooking.id}
+              canEdit={canManageBookings}
+            />
+          )}
 
           {selectedBooking && (
             <Card className="patients-foundation-card">

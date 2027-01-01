@@ -5,6 +5,9 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { SessionWrapUpWizard } from '../components/SessionWrapUpWizard'
+import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
+import { BookingFormsPanel } from '../components/BookingFormsPanel'
+import { PatientFormAnswersCard } from '../components/PatientFormAnswersCard'
 import { Button, ButtonLink, Card, StatusBadge, SearchBar, Tabs } from '../components/ui'
 import { FinanceIcon, MailIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { FeedbackCommunicationComposer, FeedbackCommunicationList } from '../components/patients/FeedbackCommunicationComposer'
@@ -2061,6 +2064,19 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                   </div>
                 )}
               </div>
+            )}
+
+            {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking?.id} />}
+            {selectedBooking && (
+              <BookingFormsPanel
+                tenantId={activeTenant?.id}
+                patientId={selectedPatient?.id}
+                bookingId={selectedBooking.id}
+                canEdit
+              />
+            )}
+            {selectedPatient && sessions.filter((session) => session.patient_id === selectedPatient.id && session.session_status === 'completed').length === 0 && (
+              <PatientFormAnswersCard patientId={selectedPatient.id} />
             )}
 
             {selectedSection === 'details' && (selectedBooking ? (isEditingSessionDetails && selectedSession ? (
