@@ -2,6 +2,24 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Json } from './database.types'
 import { readFunctionInvokeError } from './functionErrors'
+import {
+  collectSuperAdminQueueSignals,
+  STUCK_PENDING_HOURS,
+  type CommunicationQueueSignalRow,
+  type SuperAdminQueueSignal,
+  type WorkflowQueueSignalRow,
+} from './superAdminQueue'
+
+export {
+  collectSuperAdminQueueSignals,
+  CONSUMED_WORKFLOW_EVENT_TYPES,
+  isPendingCommunicationStatus,
+  PENDING_COMMUNICATION_STATUSES,
+  PENDING_QUEUE_EXPLANATION,
+  STUCK_PENDING_HOURS,
+  workflowOutboxEventHasConsumer,
+} from './superAdminQueue'
+export type { SuperAdminQueueSignal } from './superAdminQueue'
 
 function looseClient() {
   const client = requireClient()
@@ -96,14 +114,6 @@ export type SuperAdminHealthPractice = {
   severity: 'danger' | 'warning'
   issues: SuperAdminHealthIssue[]
 }
-
-export type SuperAdminQueueSignal = {
-  tenant_id: string
-  failed_count: number
-  stuck_count: number
-}
-
-export const STUCK_PENDING_HOURS = 24
 
 export type SuperAdminAuditLog = {
   id: string
@@ -442,59 +452,28 @@ export function formatPlanLimits(plan: Pick<SuperAdminPlan, 'user_min' | 'user_m
   return `${plan.user_min}+ users`
 }
 
-function isOlderThanStuckThreshold(value: string | null | undefined, now: number) {
-  if (!value) return false
-  const timestamp = new Date(value).getTime()
-  return !Number.isNaN(timestamp) && now - timestamp >= STUCK_PENDING_HOURS * 60 * 60 * 1000
-}
-
 export async function listSuperAdminQueueSignals() {
   const client = requireClient()
   const [{ data: workflowRows, error: workflowError }, { data: communicationRows, error: communicationError }] = await Promise.all([
     client
       .from('workflow_event_outbox')
-      .select('tenant_id, processing_status, available_at, created_at, locked_at')
+      .select('tenant_id, event_type, idempotency_key, processing_status, available_at, created_at, locked_at')
       .is('deleted_at', null)
       .in('processing_status', ['pending', 'scheduled', 'processing', 'failed', 'dead_lettered']),
     client
       .from('communication_requests')
       .select('tenant_id, status, scheduled_send_at, created_at, locked_at')
       .is('deleted_at', null)
-      .in('status', ['draft', 'ready', 'scheduled', 'processing', 'failed']),
+      .in('status', ['ready', 'scheduled', 'processing', 'failed']),
   ])
 
   if (workflowError) throw new Error(readErrorMessage(workflowError, 'Workflow health could not be loaded.'))
   if (communicationError) throw new Error(readErrorMessage(communicationError, 'Notification health could not be loaded.'))
 
-  const now = Date.now()
-  const signals = new Map<string, SuperAdminQueueSignal>()
-  const bump = (tenantId: string, field: 'failed_count' | 'stuck_count') => {
-    const current = signals.get(tenantId) ?? { tenant_id: tenantId, failed_count: 0, stuck_count: 0 }
-    current[field] += 1
-    signals.set(tenantId, current)
-  }
-
-  for (const row of workflowRows ?? []) {
-    if (row.processing_status === 'failed' || row.processing_status === 'dead_lettered') {
-      bump(row.tenant_id, 'failed_count')
-      continue
-    }
-    const stuckFrom = row.processing_status === 'processing' ? row.locked_at || row.available_at || row.created_at : row.available_at || row.created_at
-    if (isOlderThanStuckThreshold(stuckFrom, now)) bump(row.tenant_id, 'stuck_count')
-  }
-
-  for (const row of communicationRows ?? []) {
-    if (row.status === 'failed') {
-      bump(row.tenant_id, 'failed_count')
-      continue
-    }
-    const stuckFrom = row.status === 'processing'
-      ? row.locked_at || row.scheduled_send_at || row.created_at
-      : row.scheduled_send_at || row.created_at
-    if (isOlderThanStuckThreshold(stuckFrom, now)) bump(row.tenant_id, 'stuck_count')
-  }
-
-  return [...signals.values()]
+  return collectSuperAdminQueueSignals(
+    (workflowRows ?? []) as WorkflowQueueSignalRow[],
+    (communicationRows ?? []) as CommunicationQueueSignalRow[],
+  )
 }
 
 export function buildSuperAdminHealthPractices(

@@ -9,6 +9,7 @@ import {
   createSuperAdminTenant,
   listPracticeOnboarding,
   listSuperAdminTenants,
+  PENDING_QUEUE_EXPLANATION,
   planOptions,
   setupReadyCount,
   tenantStatusOptions,
@@ -127,7 +128,7 @@ export function SuperAdminPage() {
               <span>Staff</span>
               <span>Patients</span>
               <span>Onboarding</span>
-              <span>Health</span>
+              <span title={PENDING_QUEUE_EXPLANATION}>Health</span>
             </div>
             {filteredTenants.map((tenant) => {
               const health = practiceHealth(tenant)
@@ -144,7 +145,9 @@ export function SuperAdminPage() {
                   <StatusBadge tone={onboardingByTenant[tenant.tenant_id] === 'setup_done' || !onboardingByTenant[tenant.tenant_id] ? 'success' : 'warning'}>
                     {formatOnboardingStatus(onboardingByTenant[tenant.tenant_id])}
                   </StatusBadge>
-                  <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
+                  <span title={health.label.endsWith(' pending') ? PENDING_QUEUE_EXPLANATION : undefined}>
+                    <StatusBadge tone={health.tone}>{health.label}</StatusBadge>
+                  </span>
                 </Link>
               )
             })}
