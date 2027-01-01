@@ -14736,6 +14736,10 @@ export type Database = {
         Args: { target_resource_id: string }
         Returns: Database["public"]["Tables"]["practice_resources"]["Row"]
       }
+      delete_practice_resource: {
+        Args: { target_resource_id: string }
+        Returns: Database["public"]["Tables"]["practice_resources"]["Row"]
+      }
       assert_assessment_definition_version_is_draft: {
         Args: { target_definition_version_id: string }
         Returns: undefined

@@ -332,6 +332,27 @@ export function MoreIcon({ className, size = 16 }: FinanceIconProps) {
   )
 }
 
+export function DownloadIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 4.5v10" />
+      <path d="m8 11 4 4 4-4" />
+      <path d="M5 18.5h14" />
+    </svg>
+  )
+}
+
 export function TrashIcon({ className, size = 18 }: FinanceIconProps) {
   return (
     <svg

@@ -8,7 +8,8 @@ This change adds a migration file and an Edge Function. Neither has been applied
 
 - Open **Resources** in the sidebar, after Finance and before Practice.
 - Search the library and filter by type or active/archived status.
-- Add, edit, archive and restore resources. Admin, therapist and receptionist can manage. Every tenant member, including finance, can view.
+- Add, edit, restore and delete resources. Admin, therapist and receptionist can manage. Every tenant member, including finance, can view.
+- Delete asks for confirmation, then soft-deletes the resource. Apply `supabase/migrations/20270101205000_delete_practice_resource.sql` before delete will work in a live practice. This file has not been applied.
 - New resources are Documents, Files, Links or Videos. Existing List resources stay available to preview, share, edit and archive, and can be copied into a new Document.
 - Copy a share link for a patient email.
 
@@ -70,5 +71,6 @@ const text = `${composerText}\n\n${renderResourcesEmailText(attachedResources)}`
 
 1. Apply `supabase/migrations/20270101151000_practice_resources.sql` if it is not already applied.
 2. Apply `supabase/migrations/20270101180000_practice_resource_documents.sql`.
-3. Deploy `supabase/functions/resource-share`.
-4. Confirm the public app origin is the same host patients will open, for example `https://app.allidesk.co.za`.
+3. Apply `supabase/migrations/20270101205000_delete_practice_resource.sql` before staff can delete resources.
+4. Deploy `supabase/functions/resource-share`.
+5. Confirm the public app origin is the same host patients will open, for example `https://app.allidesk.co.za`.

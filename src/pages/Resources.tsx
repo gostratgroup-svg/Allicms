@@ -1,10 +1,10 @@
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseButton } from '../components/CloseButton'
-import { EyeIcon, LinkIcon, MoreIcon, PrintIcon } from '../components/icons'
+import { DownloadIcon, LinkIcon, PencilIcon, RefreshIcon, TrashIcon } from '../components/icons'
 import { Button, IconButton, SearchBar, StatusBadge } from '../components/ui'
 import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { BrandedDocument } from '../components/resources/BrandedDocument'
@@ -18,13 +18,18 @@ import {
 } from '../lib/practiceDocumentBranding'
 import { formatFileSize } from '../lib/storageDocuments'
 import {
-  archivePracticeResource,
   createStaffResourceFileUrl,
+  deletePracticeResource,
   loadPracticeResources,
   restorePracticeResource,
   savePracticeResource,
   validateResourceDraft,
 } from '../lib/resourcesClient'
+import {
+  buildResourceDocumentPdfBytes,
+  downloadBlob,
+  resourcePdfFilename,
+} from '../lib/resourceDocumentPdf'
 import {
   CREATABLE_RESOURCE_TYPES,
   RESOURCE_FILE_ACCEPT,
@@ -48,7 +53,6 @@ import {
   type PracticeResource,
   type ResourceDraft,
   type ResourceSortDirection,
-  type ResourceSortKey,
   type ResourceType,
 } from '../lib/resources'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -56,12 +60,6 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 type StatusFilter = 'active' | 'archived' | 'all'
 
 const RESOURCE_PAGE_SIZE = 20
-
-function formatResourceDate(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })
-}
 
 function resourceSummary(resource: PracticeResource) {
   return resource.description
@@ -205,72 +203,6 @@ function ListPreview({ body }: { body: string | null }) {
   )
 }
 
-function ResourceOverflowMenu({
-  resource,
-  canManage,
-  onEdit,
-  onArchive,
-  onRestore,
-  onConvert,
-}: {
-  resource: PracticeResource
-  canManage: boolean
-  onEdit: () => void
-  onArchive: () => void
-  onRestore: () => void
-  onConvert: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
-  if (!canManage) return null
-
-  return (
-    <div className="resource-overflow" ref={menuRef}>
-      <IconButton
-        label={`More actions for ${resource.title}`}
-        title="More actions"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <MoreIcon />
-      </IconButton>
-      {open && (
-        <div className="resource-overflow-menu" role="menu">
-          {resource.is_active && (
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); onEdit() }}>Edit</button>
-          )}
-          {resource.resource_type === 'list' && resource.is_active && (
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); onConvert() }}>Convert to Document</button>
-          )}
-          {resource.is_active ? (
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); onArchive() }}>Archive</button>
-          ) : (
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); onRestore() }}>Restore</button>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
 export function ResourcesPage() {
   const { activeTenant, profile } = useAuth()
   const authorization = useAuthorization()
@@ -286,8 +218,7 @@ export function ResourcesPage() {
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<ResourceType | 'all'>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
-  const [sortKey, setSortKey] = useState<ResourceSortKey>('updated')
-  const [sortDirection, setSortDirection] = useState<ResourceSortDirection>('desc')
+  const [sortDirection, setSortDirection] = useState<ResourceSortDirection>('asc')
   const [visibleCount, setVisibleCount] = useState(RESOURCE_PAGE_SIZE)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -298,6 +229,8 @@ export function ResourcesPage() {
   const [saving, setSaving] = useState(false)
   const [preview, setPreview] = useState<PracticeResource | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
+  const [pendingDelete, setPendingDelete] = useState<PracticeResource | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [branding, setBranding] = useState<PracticeDocumentBranding>(fictionalPracticeDocumentBranding())
 
   const loadResources = useCallback(async () => {
@@ -354,26 +287,21 @@ export function ResourcesPage() {
   const visibleResources = useMemo(
     () => sortResources(
       filterResources(resources, { query, type: typeFilter, status: statusFilter }),
-      sortKey,
+      'title',
       sortDirection,
     ),
-    [query, resources, sortDirection, sortKey, statusFilter, typeFilter],
+    [query, resources, sortDirection, statusFilter, typeFilter],
   )
 
   useEffect(() => {
     setVisibleCount(RESOURCE_PAGE_SIZE)
-  }, [query, sortDirection, sortKey, statusFilter, typeFilter])
+  }, [query, sortDirection, statusFilter, typeFilter])
 
   const pagedResources = visibleResources.slice(0, visibleCount)
   const hasActiveFilters = Boolean(query.trim()) || typeFilter !== 'all' || statusFilter !== 'active'
 
-  const toggleSort = (key: ResourceSortKey) => {
-    if (sortKey === key) {
-      setSortDirection((current) => current === 'asc' ? 'desc' : 'asc')
-      return
-    }
-    setSortKey(key)
-    setSortDirection(key === 'title' ? 'asc' : 'desc')
+  const toggleTitleSort = () => {
+    setSortDirection((current) => current === 'asc' ? 'desc' : 'asc')
   }
 
   const openCreate = () => {
@@ -397,6 +325,7 @@ export function ResourcesPage() {
 
   useEscapeToClose(closeEditor, editorOpen && draft.resource_type === 'document' && !saving)
   useEscapeToClose(() => setPreview(null), Boolean(preview && preview.resource_type === 'document'))
+  useEscapeToClose(() => { if (!deleting) setPendingDelete(null) }, Boolean(pendingDelete))
 
   const persistDraft = async (nextDraft: ResourceDraft, nextFile: File | null, editingResource: PracticeResource | null) => {
     const validationError = validateResourceDraft(nextDraft, nextFile, Boolean(editingResource))
@@ -477,21 +406,27 @@ export function ResourcesPage() {
     showSuccessNotice('Document created from this list. The original list was kept.')
   }
 
-  const archiveResource = async (resource: PracticeResource) => {
+  const deleteResource = async (resource: PracticeResource) => {
     if (fixtureMode) {
-      setResources((current) => current.map((item) => item.id === resource.id
-        ? { ...item, is_active: false, archived_at: new Date().toISOString() }
-        : item))
-      showSuccessNotice('Resource archived.')
+      setResources((current) => current.filter((item) => item.id !== resource.id))
+      setPendingDelete(null)
+      showSuccessNotice('Resource deleted.')
       return
     }
     if (!supabase) return
+    setDeleting(true)
     try {
-      await archivePracticeResource(supabase, resource.id)
+      await deletePracticeResource(supabase, resource.id)
       await loadResources()
-      showSuccessNotice('Resource archived.')
+      setPendingDelete(null)
+      showSuccessNotice('Resource deleted.')
     } catch (error) {
-      showErrorNotice(error instanceof Error ? error.message : 'The resource could not be archived.')
+      const message = error instanceof Error ? error.message : 'The resource could not be deleted.'
+      showErrorNotice(/delete_practice_resource|schema cache|does not exist/i.test(message)
+        ? 'Delete is not available yet. Apply the delete resource migration, then try again.'
+        : message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -528,9 +463,31 @@ export function ResourcesPage() {
     }
   }
 
-  const printDocument = async (resource: PracticeResource) => {
-    await openPreview(resource)
-    window.setTimeout(() => window.print(), 50)
+  const downloadResource = async (resource: PracticeResource) => {
+    if (resource.resource_type === 'document') {
+      const bytes = buildResourceDocumentPdfBytes(resource, branding)
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), resourcePdfFilename(resource.title))
+      showSuccessNotice('PDF downloaded.')
+      return
+    }
+
+    if (resource.resource_type !== 'file') return
+
+    if (fixtureMode) {
+      showErrorNotice('File download needs storage in this preview.')
+      return
+    }
+
+    if (!supabase) return
+    try {
+      const signedUrl = await createStaffResourceFileUrl(supabase, resource)
+      const response = await fetch(signedUrl)
+      if (!response.ok) throw new Error('The file could not be downloaded.')
+      downloadBlob(await response.blob(), resource.original_filename || `${resource.title}.pdf`)
+      showSuccessNotice('File downloaded.')
+    } catch (error) {
+      showErrorNotice(error instanceof Error ? error.message : 'The file could not be downloaded.')
+    }
   }
 
   const copyShareLink = async (resource: PracticeResource) => {
@@ -618,24 +575,18 @@ export function ResourcesPage() {
         <div className="resource-table" role="table" aria-label="Practice resources">
           <div className="resource-table-head" role="row">
             <span role="columnheader">Type</span>
-            <span role="columnheader" aria-sort={sortKey === 'title' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}>
-              <button type="button" className="resource-sort-button" onClick={() => toggleSort('title')}>
-                Title{sortKey === 'title' ? (sortDirection === 'asc' ? ' ↑' : ' ↓') : ''}
+            <span role="columnheader" aria-sort={sortDirection === 'asc' ? 'ascending' : 'descending'}>
+              <button type="button" className="resource-sort-button" onClick={toggleTitleSort}>
+                Title{sortDirection === 'asc' ? ' ↑' : ' ↓'}
               </button>
             </span>
-            <span role="columnheader">Category</span>
-            <span role="columnheader">Tags</span>
+            <span role="columnheader">Category / Tags</span>
             <span role="columnheader">Status</span>
-            <span role="columnheader">Added by</span>
-            <span role="columnheader" aria-sort={sortKey === 'updated' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}>
-              <button type="button" className="resource-sort-button" onClick={() => toggleSort('updated')}>
-                Updated{sortKey === 'updated' ? (sortDirection === 'asc' ? ' ↑' : ' ↓') : ''}
-              </button>
-            </span>
             <span role="columnheader">Actions</span>
           </div>
           {pagedResources.map((resource) => {
             const tags = visibleResourceTags(resource.tags)
+            const canDownload = resource.resource_type === 'document' || resource.resource_type === 'file'
             return (
               <div className="resource-table-row" role="row" key={resource.id}>
                 <div className="resource-table-type" role="cell">
@@ -647,11 +598,11 @@ export function ResourcesPage() {
                     <small>{resourceSummary(resource)}</small>
                   </button>
                 </div>
-                <div className="resource-table-category" role="cell">{resource.category || '—'}</div>
-                <div className="resource-table-tags" role="cell">
-                  {tags.shown.length ? tags.shown.map((tag) => (
+                <div className="resource-table-meta" role="cell">
+                  {resource.category && <span className="resource-table-category">{resource.category}</span>}
+                  {tags.shown.map((tag) => (
                     <span className="resource-tag-chip" key={tag}>{tag}</span>
-                  )) : <span className="resource-table-muted">—</span>}
+                  ))}
                   {tags.extra > 0 && (
                     <span className="resource-tag-chip is-more" aria-label={`${tags.extra} more tags`}>
                       +{tags.extra}
@@ -663,28 +614,36 @@ export function ResourcesPage() {
                     {resource.is_active ? 'Active' : 'Archived'}
                   </StatusBadge>
                 </div>
-                <div className="resource-table-author" role="cell">{resource.created_by_name || 'Practice staff'}</div>
-                <div className="resource-table-updated" role="cell">{formatResourceDate(resource.updated_at)}</div>
                 <div className="resource-table-actions" role="cell">
-                  <IconButton label={`Preview ${resource.title}`} title="Preview" onClick={() => void openPreview(resource)}>
-                    <EyeIcon size={16} />
-                  </IconButton>
-                  {resource.resource_type === 'document' && (
-                    <IconButton label={`Print ${resource.title}`} title="Print" onClick={() => void printDocument(resource)}>
-                      <PrintIcon />
-                    </IconButton>
-                  )}
                   <IconButton label={`Copy link for ${resource.title}`} title="Copy link" onClick={() => void copyShareLink(resource)}>
                     <LinkIcon />
                   </IconButton>
-                  <ResourceOverflowMenu
-                    resource={resource}
-                    canManage={canManage}
-                    onEdit={() => openEdit(resource)}
-                    onArchive={() => void archiveResource(resource)}
-                    onRestore={() => void restoreResource(resource)}
-                    onConvert={() => void convertListToDocument(resource)}
-                  />
+                  {canDownload ? (
+                    <IconButton
+                      label={resource.resource_type === 'document' ? `Download PDF for ${resource.title}` : `Download ${resource.title}`}
+                      title={resource.resource_type === 'document' ? 'Download PDF' : 'Download'}
+                      onClick={() => void downloadResource(resource)}
+                    >
+                      <DownloadIcon />
+                    </IconButton>
+                  ) : (
+                    <span className="resource-action-slot" aria-hidden="true" />
+                  )}
+                  {canManage && resource.is_active && (
+                    <IconButton label={`Edit ${resource.title}`} title="Edit" onClick={() => openEdit(resource)}>
+                      <PencilIcon size={16} />
+                    </IconButton>
+                  )}
+                  {canManage && !resource.is_active && (
+                    <IconButton label={`Restore ${resource.title}`} title="Restore" onClick={() => void restoreResource(resource)}>
+                      <RefreshIcon />
+                    </IconButton>
+                  )}
+                  {canManage && (
+                    <IconButton label={`Delete ${resource.title}`} title="Delete" onClick={() => setPendingDelete(resource)}>
+                      <TrashIcon size={16} />
+                    </IconButton>
+                  )}
                 </div>
               </div>
             )
@@ -822,7 +781,7 @@ export function ResourcesPage() {
             <div className="resource-form-actions">
               <CloseButton label="Close document preview" onClick={() => setPreview(null)} />
               <Button variant="secondary" onClick={() => void copyShareLink(preview)}>Copy share link</Button>
-              <Button onClick={() => window.print()}>Print</Button>
+              <Button onClick={() => void downloadResource(preview)}>Download PDF</Button>
             </div>
           </div>
           <BrandedDocument
@@ -833,6 +792,24 @@ export function ResourcesPage() {
             showActions={false}
           />
         </div>
+      )}
+
+      {pendingDelete && (
+        <ResourceModal
+          eyebrow="Resources"
+          title="Delete resource"
+          onClose={() => { if (!deleting) setPendingDelete(null) }}
+        >
+          <div className="resource-preview">
+            <p>Delete <strong>{pendingDelete.title}</strong>? It will leave the library and shared links will stop working.</p>
+            <div className="resource-form-actions">
+              <Button variant="secondary" onClick={() => setPendingDelete(null)} disabled={deleting}>Cancel</Button>
+              <Button onClick={() => void deleteResource(pendingDelete)} disabled={deleting}>
+                {deleting ? 'Deleting…' : 'Delete'}
+              </Button>
+            </div>
+          </div>
+        </ResourceModal>
       )}
 
       {preview && preview.resource_type !== 'document' && (
