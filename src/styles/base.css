@@ -270,18 +270,38 @@ button:disabled {
   outline-offset: 1px;
 }
 
-.rich-text-composer textarea {
+.rich-text-composer textarea,
+.rich-text-composer-editor {
   width: 100%;
   min-height: 240px;
   padding: 14px 16px;
   border: 0;
   outline: 0;
   resize: none;
-  overflow: hidden;
+  overflow: auto;
   background: white;
   color: var(--ink);
   font: inherit;
   line-height: 1.6;
+}
+
+.rich-text-composer-editor:empty:before,
+.rich-text-composer-editor[data-placeholder]:not(:focus):has(> p:only-child > br:only-child):before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+}
+
+.rich-text-composer-editor p,
+.rich-text-composer-preview p {
+  margin: 0 0 6px;
+}
+
+.rich-text-composer-editor ul,
+.rich-text-composer-editor ol,
+.rich-text-composer-preview ul,
+.rich-text-composer-preview ol {
+  margin: 0 0 8px;
+  padding-left: 1.3em;
 }
 
 

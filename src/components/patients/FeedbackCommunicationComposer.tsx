@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MailIcon, PaperclipIcon, PlusIcon } from '../icons'
+import { RichTextComposer } from '../RichTextComposer'
 import { ResourcePicker } from '../resources/ResourcePicker'
 import { Button, ButtonLink, Card, ModalCloseButton } from '../ui'
 import { useAuth } from '../../auth/AuthContext'
@@ -51,17 +52,6 @@ type FeedbackCommunicationComposerProps = {
   onDraftChange?: (dirty: boolean) => void
 }
 
-function useAutoGrow(value: string, minHeight: number) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    const textarea = ref.current
-    if (!textarea) return
-    textarea.style.height = 'auto'
-    textarea.style.height = `${Math.max(textarea.scrollHeight, minHeight)}px`
-  }, [minHeight, value])
-  return ref
-}
-
 export function FeedbackCommunicationComposer({
   tenantId,
   patient,
@@ -90,7 +80,6 @@ export function FeedbackCommunicationComposer({
   const [recipients, setRecipients] = useState<FeedbackRecipient[]>(() => defaultFeedbackRecipients(patient, contacts))
   const [resources, setResources] = useState<ShareableResource[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const messageRef = useAutoGrow(body, 200)
   const options = useMemo(() => listFeedbackRecipientOptions(patient, contacts), [contacts, patient])
   const previewBody = useMemo(() => {
     const resourceText = resources.length
@@ -310,16 +299,17 @@ export function FeedbackCommunicationComposer({
         <span>Subject</span>
         <input value={subject} disabled={sending} onChange={(event) => { setSubject(event.target.value); setPreviewOpen(false) }} />
       </label>
-      <label className="patients-feedback-field">
+      <div className="patients-feedback-field">
         <span>Message</span>
-        <textarea
-          ref={messageRef}
-          rows={7}
+        <RichTextComposer
           value={body}
+          onChange={(next) => { setBody(next); setPreviewOpen(false) }}
           disabled={sending}
-          onChange={(event) => { setBody(event.target.value); setPreviewOpen(false) }}
+          ariaLabel="Feedback message"
+          placeholder="Write the message the patient will receive"
+          minHeight={200}
         />
-      </label>
+      </div>
       <div className="patients-feedback-attach-row">
         <input
           ref={fileInputRef}

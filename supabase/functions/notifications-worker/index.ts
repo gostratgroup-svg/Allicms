@@ -391,17 +391,48 @@ async function prepareFeedbackCommunication(
   if (!feedback || feedback.deleted_at) return 'skipped'
 
   const context = await loadPracticeContext(supabase, event.tenant_id, feedback.patient_id, null, null)
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   const metadataRecipients = Array.isArray(feedback.metadata?.recipients)
     ? feedback.metadata.recipients.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
     : []
   const fallbackRecipient = resolveNotificationRecipient(context.patient, context.contacts)
-  const recipients = metadataRecipients.length
+  const recipients = (metadataRecipients.length
     ? metadataRecipients.map((email) => email.trim().toLowerCase())
     : feedback.recipient_email
       ? [feedback.recipient_email.trim().toLowerCase()]
       : fallbackRecipient.email
         ? [fallbackRecipient.email]
         : []
+  ).filter((email) => emailPattern.test(email))
+
+  const resourceIds = Array.isArray(feedback.metadata?.resource_ids)
+    ? feedback.metadata.resource_ids.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : []
+  let emailBody = feedback.body
+  if (resourceIds.length) {
+    const resourceResult = await supabase
+      .from('practice_resources')
+      .select('id, title, resource_type, source_url, share_token, tenant_id, is_active, deleted_at')
+      .eq('tenant_id', event.tenant_id)
+      .in('id', resourceIds)
+      .eq('is_active', true)
+      .is('deleted_at', null)
+    const owned = (resourceResult.data ?? []) as Array<{
+      id: string
+      title: string
+      resource_type: string
+      source_url: string | null
+      share_token: string
+    }>
+    const lines = owned.map((resource) => {
+      const shareUrl = resource.resource_type === 'link' || resource.resource_type === 'video'
+        ? (resource.source_url ?? '')
+        : `https://app.allidesk.co.za/r/${resource.share_token}`
+      const safeUrl = /^https:\/\/[^\s]+$/i.test(shareUrl) ? shareUrl : ''
+      return safeUrl ? `- ${resource.title}: ${safeUrl}` : ''
+    }).filter(Boolean)
+    if (lines.length) emailBody = `${feedback.body.trim()}\n\nResources from your practice\n${lines.join('\n')}`
+  }
 
   if (!recipients.length) {
     await supabase.from('patient_feedback_communications').update({
@@ -419,7 +450,7 @@ async function prepareFeedbackCommunication(
     merge: {
       practice_name: context.practiceName,
       custom_subject: feedback.subject,
-      custom_body: feedback.body,
+      custom_body: emailBody,
     },
   })
 
@@ -438,7 +469,7 @@ async function prepareFeedbackCommunication(
         ...rendered.merge,
         email_kind: 'feedback_communication',
         custom_subject: feedback.subject,
-        custom_body: feedback.body,
+        custom_body: emailBody,
         feedback_id: feedback.id,
         reply_to: context.replyTo ?? '',
       },

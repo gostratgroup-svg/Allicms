@@ -180,7 +180,8 @@ export function readFeedbackMetadataResources(metadata: Json | null | undefined)
     if (!item || typeof item !== 'object' || Array.isArray(item)) return []
     const title = typeof (item as { title?: unknown }).title === 'string' ? (item as { title: string }).title : 'Attachment'
     const shareUrl = typeof (item as { shareUrl?: unknown }).shareUrl === 'string' ? (item as { shareUrl: string }).shareUrl : ''
-    return shareUrl ? [{ title, shareUrl }] : []
+    const safeUrl = /^https:\/\/[^\s]+$/i.test(shareUrl) || shareUrl.startsWith('/r/')
+    return safeUrl ? [{ title, shareUrl }] : []
   })
 }
 
@@ -224,21 +225,15 @@ export async function sendFeedbackCommunication(
     throw new Error('Enter a valid email address for each recipient.')
   }
 
-  const body = buildFeedbackEmailBody(input.body, input.resources ?? [])
   const result = await supabase.rpc('send_patient_feedback_communication', {
     target_tenant_id: input.tenantId,
     target_patient_id: input.patientId,
     subject_input: input.subject,
-    body_input: body,
+    body_input: input.body,
     session_id_input: input.sessionId ?? undefined,
     booking_id_input: input.bookingId ?? undefined,
     recipient_emails_input: recipients,
     resource_ids_input: input.resourceIds ?? undefined,
-    resources_input: (input.resources ?? []).map((resource) => ({
-      id: resource.id,
-      title: resource.title,
-      shareUrl: resource.shareUrl,
-    })),
   })
   if (result.error) throw new Error(result.error.message)
   return result.data as FeedbackCommunicationRow

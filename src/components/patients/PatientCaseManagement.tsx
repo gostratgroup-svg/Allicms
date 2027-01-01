@@ -274,7 +274,6 @@ export function PatientCaseManagement({
     <section className="patients-file-section">
       <div className="patients-file-section-heading">
         <div>
-          <span>Patient file</span>
           <h3>Case Management</h3>
         </div>
       </div>
@@ -311,7 +310,6 @@ export function PatientCaseManagement({
                   value={composerBody}
                   onChange={setComposerBody}
                   onEdit={activeNote && !isEditableProcessNoteStatus(activeNote.note_status) ? undefined : () => setComposerEditing(true)}
-                  onComplete={activeNote && isEditableProcessNoteStatus(activeNote.note_status) && !composerEditing ? () => void saveProcessNote(true) : undefined}
                   readOnly={!composerEditing}
                   disabled={composerSaving || !canManageClinical || Boolean(activeNote && !isEditableProcessNoteStatus(activeNote.note_status))}
                   saving={composerSaving}

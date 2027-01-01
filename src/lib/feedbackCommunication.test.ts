@@ -33,6 +33,13 @@ test('feedback email preview uses the subject, body and AlliDesk footer', () => 
   })
   assert.equal(preview.subject, 'Home practice for this week')
   assert.match(preview.html, /Please try the breathing exercise twice a day/)
+  const formatted = previewFeedbackEmail({
+    practiceName: 'Harbour Allied Health',
+    subject: 'Home practice for this week',
+    body: 'Please try **turn-taking** twice a day.',
+  })
+  assert.match(formatted.html, /<strong>turn-taking<\/strong>/)
+  assert.doesNotMatch(formatted.html, /\*\*turn-taking\*\*/)
   assert.match(preview.html, /Harbour Allied Health/)
   assert.match(preview.html, /Powered by AlliDesk/)
   assert.match(preview.html, /https:\/\/allidesk.co.za/)

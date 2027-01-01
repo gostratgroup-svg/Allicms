@@ -166,12 +166,31 @@ export function PatientHistoryFeed({
             : feedback.recipient_email ? [feedback.recipient_email] : [])
           : []
         const requestEmails = (requestsResult.data ?? []).map((row) => row.recipient_email).filter((email): email is string => Boolean(email))
+        const resourceIds = feedback?.metadata && typeof feedback.metadata === 'object' && !Array.isArray(feedback.metadata) && Array.isArray((feedback.metadata as { resource_ids?: unknown }).resource_ids)
+          ? ((feedback.metadata as { resource_ids: unknown[] }).resource_ids.filter((item): item is string => typeof item === 'string'))
+          : []
+        let resources = feedback ? readFeedbackMetadataResources(feedback.metadata) : []
+        if (resourceIds.length && supabase) {
+          const resourceResult = await supabase
+            .from('practice_resources')
+            .select('id, title, resource_type, source_url, share_token')
+            .eq('tenant_id', tenantId)
+            .in('id', resourceIds)
+            .eq('is_active', true)
+            .is('deleted_at', null)
+          resources = (resourceResult.data ?? []).flatMap((resource) => {
+            const shareUrl = resource.resource_type === 'link' || resource.resource_type === 'video'
+              ? (resource.source_url ?? '')
+              : `/r/${resource.share_token}`
+            return shareUrl ? [{ title: resource.title, shareUrl }] : []
+          })
+        }
         nextCommunications[event.id] = {
           sender: feedback?.author_display_name || String(metadataObject(event.metadata).sender ?? 'Practice staff'),
           recipients: recipients.length ? recipients : requestEmails,
           subject: feedback?.subject || event.event_title.replace(/^Feedback & Communication sent:\s*/, ''),
           body: feedback?.body || event.event_body || '',
-          resources: feedback ? readFeedbackMetadataResources(feedback.metadata) : [],
+          resources,
           deliveryStatus: summariseDeliveryStatus(
             (requestsResult.data ?? []).map((row) => row.delivery_status || row.status),
             feedback ? formatFeedbackEmailStatus(feedback.email_status) : null,
@@ -197,7 +216,7 @@ export function PatientHistoryFeed({
         if (isSessionCompletedHistoryEvent(event)) {
           const card = sessionCards[event.id]
           return (
-            <article className="patients-history-session-card practice-calendar-event status-completed past-or-completed" key={event.id}>
+            <article className="patients-history-session-card practice-calendar-event status-completed" key={event.id}>
               <div className="patients-history-session-body">
                 <strong>{formatHistoryTimeRange(card?.startAt ?? null, card?.endAt ?? null)}</strong>
                 <span>{card?.service || 'Loading session details…'}</span>
@@ -205,7 +224,7 @@ export function PatientHistoryFeed({
                 {card?.missingBooking && <small>The linked booking could not be loaded. The session can still be opened if it is still on file.</small>}
               </div>
               <div className="patients-history-session-side">
-                <StatusBadge tone="neutral">Completed</StatusBadge>
+                <StatusBadge tone="success">Completed</StatusBadge>
                 {card?.sessionId && <ButtonLink variant="ghost" to={`/bookings/sessions?session=${card.sessionId}`}>Open session</ButtonLink>}
               </div>
             </article>

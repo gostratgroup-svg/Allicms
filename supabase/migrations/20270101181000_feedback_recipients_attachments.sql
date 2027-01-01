@@ -41,7 +41,10 @@ declare
   email_item text;
   primary_email text;
   primary_type text;
-  resources_json jsonb := coalesce(resources_input, '[]'::jsonb);
+  resources_json jsonb := '[]'::jsonb;
+  resource_row public.practice_resources%rowtype;
+  resource_id uuid;
+  share_url text;
 begin
   if auth.uid() is null then
     raise exception 'Authentication required';
@@ -136,8 +139,29 @@ begin
     end if;
   end if;
 
-  if resources_json is null or jsonb_typeof(resources_json) <> 'array' then
-    resources_json := '[]'::jsonb;
+  -- Ignore client-supplied titles and URLs. Only tenant-owned resources are stored.
+  if resource_ids_input is not null then
+    foreach resource_id in array resource_ids_input loop
+      select * into resource_row
+      from public.practice_resources
+      where id = resource_id
+        and tenant_id = target_tenant_id
+        and deleted_at is null
+        and is_active = true;
+      if resource_row.id is null then
+        raise exception 'One of the selected resources is not available in this practice.';
+      end if;
+      if resource_row.resource_type in ('link', 'video') then
+        share_url := resource_row.source_url;
+      else
+        share_url := '/r/' || resource_row.share_token;
+      end if;
+      resources_json := resources_json || jsonb_build_array(jsonb_build_object(
+        'id', resource_row.id,
+        'title', resource_row.title,
+        'shareUrl', share_url
+      ));
+    end loop;
   end if;
 
   insert into public.patient_feedback_communications (

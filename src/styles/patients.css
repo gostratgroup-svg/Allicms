@@ -1115,10 +1115,10 @@
   gap: 12px;
   min-height: 84px;
   padding: 12px 14px;
-  border: 1px solid rgba(108, 111, 127, 0.2);
-  border-left: 4px solid #818493;
+  border: 1px solid rgba(19, 97, 58, 0.16);
+  border-left: 4px solid #25864a;
   border-radius: 6px;
-  background: #f1f1f4;
+  background: #f3faf6;
   box-shadow: none;
 }
 
