@@ -35,12 +35,14 @@
 
 .onboarding-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
 
 .onboarding-card label,
 .onboarding-inline label {
   display: grid;
   gap: 6px;
+  align-content: start;
 }
 
 .onboarding-card input,
