@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { coarseUserAgent, currentPatientLinkUrl, formatPatientLinkUntil } from './patientLinkAccess.ts'
+import { coarseUserAgent, currentPatientLinkUrl, formatPatientLinkUntil, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName } from './patientLinkAccess.ts'
 
 test('copied Patient Link urls use the current origin when a window exists', () => {
   assert.equal(
@@ -16,4 +16,17 @@ test('coarse user agent keeps browser and device family only', () => {
 
 test('staff Patient Link status formats the expiry date', () => {
   assert.match(formatPatientLinkUntil('2027-01-31T00:00:00.000Z'), /2027/)
+})
+
+test('Patient Link display names prefer the preferred name then first name', () => {
+  assert.equal(patientLinkPatientDisplayName({ preferred_name: 'Ami', first_name: 'Amina', last_name: 'Cole' }), 'Ami Cole')
+  assert.equal(patientLinkPatientDisplayName({ first_name: 'Charl', last_name: 'Spurgon' }), 'Charl Spurgon')
+  assert.equal(patientLinkPatientDisplayName({ display_name: 'Amina Cole' }), 'Amina Cole')
+})
+
+test('Patient Link sections stay gated until intake and onboarding forms are complete', () => {
+  assert.equal(patientLinkOnboardingOutstanding(null), true)
+  assert.equal(patientLinkOnboardingOutstanding({ ok: true, requires_intake: true, details_submitted: false } as never), true)
+  assert.equal(patientLinkOnboardingOutstanding({ ok: true, requires_intake: true, requires_forms: true, forms: [{ form_id: 'form-1' }] }), true)
+  assert.equal(patientLinkOnboardingOutstanding({ ok: true, requires_intake: false, requires_forms: false, forms: [] }), false)
 })

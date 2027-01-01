@@ -4,6 +4,7 @@ import { appNoticeEventName, createAppNoticeId, type AppNotice } from '../lib/ap
 import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
 import { CopyPatientLinkButton } from '../components/patients/CopyPatientLinkButton'
 import { PatientLinkAccessControls } from '../components/patients/PatientLinkAccessControls'
+import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
 import { Tabs } from '../components/ui'
 import type { Database } from '../lib/database.types'
 import type { FeedbackCommunicationRow } from '../lib/feedbackCommunication'
@@ -33,7 +34,7 @@ const previewPatient = {
   referral_source: null,
   active_icd10_code: null,
   assigned_therapist_profile_id: null,
-  intake_sent_at: null,
+  intake_sent_at: '2026-12-28T08:00:00.000Z',
   intake_started_at: null,
   intake_completed_at: null,
   reviewed_at: null,
@@ -294,15 +295,18 @@ export function PatientFilePreviewPage() {
           <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />
         </div>
       </div>
-      <div className="patients-file-header">
-        <div>
-          <span>Patient File</span>
-          <h2>Ami Cole</h2>
-          <small className="patient-number-with-copy">
-            HAH-0007 · Fictional preview
-            <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />
-          </small>
+      <div className="patients-file-workspace-head">
+        <div className="patients-file-header">
+          <div>
+            <span>Patient File</span>
+            <h2>Ami Cole</h2>
+            <small className="patient-number-with-copy">
+              HAH-0007 · Fictional preview
+              <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" showLabel />
+            </small>
+          </div>
         </div>
+        <OnboardingOutstandingNotice patient={previewPatient} previewStatus="sent" compact />
         <Tabs
           className="patients-workspace-tabs"
           label="Patient file sections"

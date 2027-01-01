@@ -2,7 +2,7 @@ import { BookingFormsPanel } from '../components/BookingFormsPanel'
 import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
 import { PatientFormAnswersCard } from '../components/PatientFormAnswersCard'
 import { PersonalTodoList } from '../components/overview/PersonalTodoList'
-import { Card, StatusBadge } from '../components/ui'
+import { Card, Tabs } from '../components/ui'
 import { AppShell, MainContent, Topbar } from '../layout/AppShell'
 import { PracticeSidebar, practiceNavigationItems } from '../layout/PracticeSidebar'
 import { appRoutes } from '../routes/appRoutes'
@@ -91,15 +91,28 @@ export function OnboardingPreviewPage() {
 
         {view === 'profile' && (
           <div className="patients-file-workspace">
-            <div className="patients-file-header">
-              <div>
-                <span>Patient File</span>
-                <h2>Ami Cole</h2>
-                <small>PT-1042</small>
+            <div className="patients-file-workspace-head">
+              <div className="patients-file-header">
+                <div>
+                  <span>Patient File</span>
+                  <h2>Ami Cole</h2>
+                  <small>PT-1042</small>
+                </div>
               </div>
-              <StatusBadge tone="warning">Onboarding sent</StatusBadge>
+              <OnboardingOutstandingNotice patient={previewPatient} previewStatus="sent" />
+              <Tabs
+                className="patients-workspace-tabs"
+                label="Patient file sections"
+                value="overview"
+                onChange={() => undefined}
+                items={[
+                  { id: 'overview', label: 'Overview' },
+                  { id: 'details', label: 'Personal Details' },
+                  { id: 'accounts', label: 'Accounts' },
+                  { id: 'case_management', label: 'Case Management' },
+                ]}
+              />
             </div>
-            <OnboardingOutstandingNotice patient={previewPatient} previewStatus="sent" />
             <PatientFormAnswersCard
               patientId="pat-ami"
               previewSubmissions={[{

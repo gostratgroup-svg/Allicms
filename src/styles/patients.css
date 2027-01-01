@@ -518,13 +518,27 @@
   min-width: 0;
 }
 
+.patients-file-workspace-head {
+  display: grid;
+  gap: 10px;
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
 .patients-file-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--line);
+}
+
+.patients-file-workspace-head .onboarding-outstanding-notice {
+  width: 100%;
+  margin: 0;
+}
+
+.patients-file-workspace-head .patients-workspace-tabs {
+  width: 100%;
 }
 
 .patients-file-header span,
@@ -553,12 +567,62 @@
 .patient-number-with-copy {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .patient-link-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 28px;
   height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--indigo);
+  cursor: pointer;
+}
+
+.patient-link-copy-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+}
+
+.patient-link-copy-button.is-labeled {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.patient-link-copy-button.is-labeled svg {
+  width: 14px;
+  height: 14px;
+}
+
+.patient-link-copy-button:hover:not(:disabled),
+.patient-link-copy-button:focus-visible {
+  border-color: rgba(252, 132, 76, 0.72);
+  background: #fff7f2;
+  color: var(--indigo);
+  box-shadow: var(--shadow-hover);
+}
+
+.patient-link-copy-button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.patient-link-copy-button:disabled {
+  cursor: default;
+  opacity: 0.62;
 }
 
 .patient-link-access-controls {
@@ -618,12 +682,21 @@
   min-height: 32px;
   height: 32px;
   padding: 0;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
   background: white;
+  color: var(--indigo);
   box-shadow: none;
+}
+
+.practice-location-cards .patient-list-row .patient-link-copy-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
 }
 
 .patients-detail-tabs {

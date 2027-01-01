@@ -1,27 +1,87 @@
 .onboarding-outstanding-notice {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0;
-  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-height: 38px;
+  margin: 8px 0;
+  padding: 4px 6px 4px 10px;
   border: 1px solid #f0c48a;
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
 }
 
-.onboarding-outstanding-notice strong {
-  font-size: 13px;
+.onboarding-outstanding-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
 }
 
-.onboarding-outstanding-notice p {
-  margin: 0;
+.onboarding-outstanding-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #d97706;
+}
+
+.onboarding-outstanding-notice strong {
   font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.onboarding-outstanding-notice .ui-status-badge {
+  min-height: 18px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.onboarding-outstanding-detail {
+  color: var(--color-warning-text);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .onboarding-outstanding-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.onboarding-outstanding-action.ui-button {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 8px;
+  gap: 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.onboarding-outstanding-action.ui-button svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .onboarding-outstanding-notice {
+    align-items: flex-start;
+    padding: 8px 8px 8px 10px;
+  }
+
+  .onboarding-outstanding-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
 }
 
 .practice-forms-layout {
