@@ -262,13 +262,24 @@ export function PatientFilePreviewPage() {
       const detail = (event as CustomEvent<AppNotice>).detail
       if (!detail?.message) return
       const notice = { ...detail, id: detail.id ?? createAppNoticeId() }
-      setNotices((current) => [...current, notice].slice(-4))
-      window.setTimeout(() => {
-        setNotices((current) => current.filter((item) => item.id !== notice.id))
-      }, 5200)
+      setNotices((current) => [...current.filter((item) => item.id !== notice.id), notice].slice(-4))
+      if (notice.tone === 'success') {
+        window.setTimeout(() => {
+          setNotices((current) => current.filter((item) => item.id !== notice.id))
+        }, 5200)
+      }
+    }
+    function handleDismiss(event: Event) {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id
+      if (!id) return
+      setNotices((current) => current.filter((item) => item.id !== id))
     }
     window.addEventListener(appNoticeEventName, handleNotice)
-    return () => window.removeEventListener(appNoticeEventName, handleNotice)
+    window.addEventListener('allidesk:notice-dismiss', handleDismiss)
+    return () => {
+      window.removeEventListener(appNoticeEventName, handleNotice)
+      window.removeEventListener('allidesk:notice-dismiss', handleDismiss)
+    }
   }, [])
   const workspaceTabs = useMemo(() => ([
     { id: 'overview' as const, label: 'Overview' },
@@ -309,6 +320,14 @@ export function PatientFilePreviewPage() {
               <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" showLabel />
             </small>
           </div>
+          <PatientLinkAccessControls
+            patientId="pat-ami"
+            canManage
+            previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            previewStatus={previewLinkOff
+              ? { active: false, active_until: null, link_status: 'revoked' }
+              : { active: true, active_until: null, link_status: 'active' }}
+          />
         </div>
         <OnboardingOutstandingNotice patient={previewPatient} previewStatus="sent" compact />
         <Tabs
@@ -319,13 +338,6 @@ export function PatientFilePreviewPage() {
           items={workspaceTabs}
         />
       </div>
-      <PatientLinkAccessControls
-        patientId="pat-ami"
-        canManage
-        previewStatus={previewLinkOff
-          ? { active: false, active_until: null, link_status: 'revoked' }
-          : { active: true, active_until: null, link_status: 'active' }}
-      />
       {section === 'overview' ? (
         <div className="patient-overview-workspace">
           <div className="patient-overview-details-grid">
