@@ -717,8 +717,13 @@ a.ui-button:focus-visible {
 .rich-text-composer {
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: white;
+}
+
+.rich-text-composer:focus-within {
+  border-color: rgba(153, 153, 237, 0.9);
+  box-shadow: 0 0 0 3px var(--color-focus);
 }
 
 .rich-text-composer-toolbar {
@@ -726,9 +731,15 @@ a.ui-button:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--line);
   background: rgba(246, 246, 252, 0.9);
+}
+
+.rich-text-composer-toolbar svg {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 
 .rich-text-composer-tools,
@@ -753,10 +764,10 @@ a.ui-button:focus-visible {
 }
 
 .rich-text-composer-preview {
-  min-height: 96px;
-  padding: 12px;
+  min-height: 160px;
+  padding: 14px 16px;
   color: var(--ink);
-  line-height: 1.55;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 

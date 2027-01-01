@@ -24,7 +24,7 @@ const previewPatient = {
   id_number: null,
   gender: null,
   language: 'English',
-  email: null,
+  email: 'ami.cole@example.test',
   phone: '021 000 0101',
   referral_source: null,
   active_icd10_code: null,
@@ -66,6 +66,17 @@ const previewContact = {
   deleted_at: null,
   created_at: '2026-12-01T08:00:00.000Z',
   updated_at: '2026-12-01T08:00:00.000Z',
+} as ResponsiblePartyRow
+
+const previewSecondContact = {
+  ...previewContact,
+  id: 'party-sam',
+  full_name: 'Sam Cole',
+  email: 'sam.cole@example.test',
+  phone: '021 000 0103',
+  is_primary: false,
+  is_billing_contact: false,
+  relationship_to_patient: 'guardian',
 } as ResponsiblePartyRow
 
 const previewProcessNote = {
@@ -151,7 +162,7 @@ const previewHistory = [
     tenant_id: 'tenant-harbour',
     patient_id: 'pat-ami',
     event_type: 'feedback_communication_sent',
-    event_title: 'Feedback & Communication sent: Home practice for this week',
+    event_title: 'Communication sent',
     event_body: 'Sent by Lebo Mokoena.',
     source_table: 'patient_feedback_communications',
     source_id: 'fb-1',
@@ -160,7 +171,11 @@ const previewHistory = [
     patient_visible_body: null,
     occurred_at: '2026-12-18T10:20:00.000Z',
     created_by_profile_id: 'user-lebo',
-    metadata: {},
+    metadata: {
+      subject: 'Home practice for this week',
+      sender: 'Lebo Mokoena',
+      recipients: ['ami.cole@example.test', 'jordan.cole@example.test'],
+    },
     deleted_at: null,
     created_at: '2026-12-18T10:20:00.000Z',
     updated_at: '2026-12-18T10:20:00.000Z',
@@ -183,6 +198,44 @@ const previewHistory = [
     deleted_at: null,
     created_at: '2026-12-18T10:12:00.000Z',
     updated_at: '2026-12-18T10:12:00.000Z',
+  },
+  {
+    id: 'hist-3',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    event_type: 'session_completed',
+    event_title: 'Session completed',
+    event_body: 'A session was completed.',
+    source_table: 'sessions',
+    source_id: 'ses-ami',
+    is_patient_visible: true,
+    patient_visible_title: 'Session completed',
+    patient_visible_body: null,
+    occurred_at: '2027-01-01T14:14:14.000Z',
+    created_by_profile_id: 'user-lebo',
+    metadata: { booking_id: 'book-ami' },
+    deleted_at: null,
+    created_at: '2027-01-01T14:14:14.000Z',
+    updated_at: '2027-01-01T14:14:14.000Z',
+  },
+  {
+    id: 'hist-4',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    event_type: 'invoice_created',
+    event_title: 'Draft invoice created',
+    event_body: 'DRAFT-CC0ED6D5 created from the completed session.',
+    source_table: 'invoices',
+    source_id: 'inv-ami',
+    is_patient_visible: false,
+    patient_visible_title: null,
+    patient_visible_body: null,
+    occurred_at: '2027-01-01T14:15:00.000Z',
+    created_by_profile_id: 'user-lebo',
+    metadata: {},
+    deleted_at: null,
+    created_at: '2027-01-01T14:15:00.000Z',
+    updated_at: '2027-01-01T14:15:00.000Z',
   },
 ] as PatientHistoryEventRow[]
 
@@ -230,10 +283,32 @@ export function PatientFilePreviewPage() {
           processNoteSkips={[]}
           sessionFeedback={[]}
           feedbackItems={feedbackItems}
-          contacts={[previewContact]}
+          contacts={[previewContact, previewSecondContact]}
           practiceName="Harbour Allied Health"
           historyEvents={previewHistory}
           previewNoteBodies={{ 'note-process-1': 'Reviewed goals and planned home practice.' }}
+          previewHistorySessions={{
+            'hist-3': {
+              sessionId: 'ses-ami',
+              bookingId: 'book-ami',
+              startAt: '2027-01-01T10:00:00',
+              endAt: '2027-01-01T11:00:00',
+              service: 'Speech therapy session',
+              therapist: 'Lebo Mokoena',
+              place: 'Room 2',
+              missingBooking: false,
+            },
+          }}
+          previewHistoryCommunications={{
+            'hist-1': {
+              sender: 'Lebo Mokoena',
+              recipients: ['ami.cole@example.test', 'jordan.cole@example.test'],
+              subject: 'Home practice for this week',
+              body: 'Please try the breathing exercise twice a day. A short practice after school is enough, and you can send a note if anything feels unclear.',
+              resources: [{ title: 'Home programme: pencil grasp', shareUrl: 'https://app.allidesk.co.za/r/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
+              deliveryStatus: 'Email sent',
+            },
+          }}
           onFeedbackSent={(item) => setFeedbackItems((current) => [item, ...current])}
         />
       ) : (
