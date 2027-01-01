@@ -7,6 +7,15 @@ import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon, TrashIcon } from '../components/icons'
 import { CloseButton } from '../components/CloseButton'
 import { Button, Card, StatusBadge } from '../components/ui'
+import { BookingContactPicker } from '../components/BookingContactPicker'
+import {
+  defaultBookingContactIds,
+  listBookingProfileContacts,
+  readBookingNotificationRecipients,
+  selectedBookingRecipients,
+  selectedIdsFromSavedRecipients,
+  writeBookingNotificationRecipients,
+} from '../lib/bookingNotificationContacts'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { PATIENT_EMAIL_HELPER_TEXT, isValidEmailAddress } from '../lib/notifications/bookingContact'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -49,6 +58,7 @@ type PatientInsert = Database['public']['Tables']['patients']['Insert']
 type PatientHistoryEventRow = Database['public']['Tables']['patient_history_events']['Row']
 type PatientHistoryEventInsert = Database['public']['Tables']['patient_history_events']['Insert']
 type ResponsiblePartyRow = Database['public']['Tables']['responsible_parties']['Row']
+type EmergencyContactRow = Database['public']['Tables']['patient_emergency_contacts']['Row']
 type ResponsiblePartyInsert = Database['public']['Tables']['responsible_parties']['Insert']
 type TherapistRow = Database['public']['Tables']['therapist_profiles']['Row']
 type LocationRow = Database['public']['Tables']['practice_locations']['Row']
@@ -746,6 +756,8 @@ export function BookingsPage() {
   const [bookingStatusHistory, setBookingStatusHistory] = useState<BookingStatusHistoryRow[]>([])
   const [bookingWorkflowEvents, setBookingWorkflowEvents] = useState<BookingWorkflowEventRow[]>([])
   const [responsibleParties, setResponsibleParties] = useState<ResponsiblePartyRow[]>([])
+  const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContactRow[]>([])
+  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([])
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null)
   const [selectedDate, setSelectedDate] = useState(() => formatDateInTimeZone(new Date(), activeTenant?.time_zone))
   const [calendarMode, setCalendarMode] = useState<CalendarMode>(() => (
@@ -859,6 +871,16 @@ export function BookingsPage() {
       ?? responsibleParties.find((party) => party.patient_id === formState.patient_id)
       ?? null,
     [formState.patient_id, responsibleParties],
+  )
+  const bookingProfileContacts = useMemo(
+    () => selectedPatient
+      ? listBookingProfileContacts({
+        patient: selectedPatient,
+        responsibleParties,
+        emergencyContacts,
+      })
+      : [],
+    [emergencyContacts, responsibleParties, selectedPatient],
   )
   const selectedTherapist = useMemo(
     () => therapists.find((therapist) => therapist.id === formState.therapist_profile_id) ?? null,
@@ -1007,6 +1029,7 @@ export function BookingsPage() {
       const [
         patientsResult,
         responsiblePartiesResult,
+        emergencyContactsResult,
         therapistsResult,
         locationsResult,
         priceListsResult,
@@ -1038,6 +1061,11 @@ export function BookingsPage() {
           .is('deleted_at', null)
           .order('is_billing_contact', { ascending: false })
           .order('is_primary', { ascending: false }),
+        supabaseClient
+          .from('patient_emergency_contacts')
+          .select('id, tenant_id, patient_id, full_name, phone, relationship_to_patient, email, notes, is_primary, metadata, created_by_profile_id, updated_by_profile_id, deleted_at, created_at, updated_at')
+          .eq('tenant_id', tenantId)
+          .is('deleted_at', null),
         supabaseClient
           .from('therapist_profiles')
           .select('id, tenant_id, user_id, display_name, profession, qualifications, bio, default_appointment_duration_minutes, default_billing_rate, practice_number, billing_name, billing_email, billing_phone, calendar_color, is_active, metadata, deleted_at, created_at, updated_at')
@@ -1163,7 +1191,7 @@ export function BookingsPage() {
 
       if (!isMounted) return
 
-      const firstError = patientsResult.error || responsiblePartiesResult.error || therapistsResult.error || locationsResult.error || priceListsResult.error || priceListItemsResult.error || bookingsResult.error || sessionsResult.error || invoiceStatusesResult.error || billingFlagSettingsResult.error || invoiceLineStatusesResult.error || sessionProcedureStatusesResult.error || proceduresResult.error || statusHistoryResult.error || workflowEventsResult.error || notesResult.error || clinicalNotesResult.error || taskDispositionsResult.error || internalPatientNotesResult.error
+      const firstError = patientsResult.error || responsiblePartiesResult.error || emergencyContactsResult.error || therapistsResult.error || locationsResult.error || priceListsResult.error || priceListItemsResult.error || bookingsResult.error || sessionsResult.error || invoiceStatusesResult.error || billingFlagSettingsResult.error || invoiceLineStatusesResult.error || sessionProcedureStatusesResult.error || proceduresResult.error || statusHistoryResult.error || workflowEventsResult.error || notesResult.error || clinicalNotesResult.error || taskDispositionsResult.error || internalPatientNotesResult.error
       if (firstError) {
         setLoadError(firstError.message)
         setLoading(false)
@@ -1172,6 +1200,7 @@ export function BookingsPage() {
 
       setPatients((patientsResult.data ?? []) as PatientRow[])
       setResponsibleParties((responsiblePartiesResult.data ?? []) as ResponsiblePartyRow[])
+      setEmergencyContacts((emergencyContactsResult.data ?? []) as EmergencyContactRow[])
       setTherapists((therapistsResult.data ?? []) as TherapistRow[])
       setLocations((locationsResult.data ?? []) as LocationRow[])
       const nextPriceLists = (priceListsResult.data ?? []) as PriceListRow[]
@@ -1218,6 +1247,14 @@ export function BookingsPage() {
     const booking = bookings.find((currentBooking) => currentBooking.id === selectedBookingId) ?? null
     if (!booking) return
     setFormState(formFromBooking(booking, note))
+    const bookingPatient = patients.find((patient) => patient.id === booking.patient_id)
+    const contacts = bookingPatient
+      ? listBookingProfileContacts({ patient: bookingPatient, responsibleParties, emergencyContacts })
+      : []
+    const savedRecipients = readBookingNotificationRecipients(booking.metadata)
+    setSelectedContactIds(savedRecipients.length
+      ? selectedIdsFromSavedRecipients(contacts, savedRecipients)
+      : bookingPatient ? defaultBookingContactIds(bookingPatient, contacts) : [])
     if (supabase) {
       void supabase.rpc('get_booking_forms', { target_booking_id: booking.id }).then((result) => {
         const rows = Array.isArray(result.data) ? result.data as Array<{ form_id: string }> : []
@@ -1240,7 +1277,7 @@ export function BookingsPage() {
           metadata: procedure.metadata,
         })),
     )
-  }, [bookingNotes, bookingProcedures, bookings, selectedBookingId])
+  }, [bookingNotes, bookingProcedures, bookings, emergencyContacts, patients, responsibleParties, selectedBookingId])
 
   useEffect(() => {
     if (!isEditorOpen || selectedBookingId || !authenticatedTherapist) return
@@ -1277,6 +1314,12 @@ export function BookingsPage() {
       price_list_id: defaultPriceList?.id ?? '',
     })
     setProcedureSelections([])
+    if (requestedPatient) {
+      const contacts = listBookingProfileContacts({ patient: requestedPatient, responsibleParties, emergencyContacts })
+      setSelectedContactIds(defaultBookingContactIds(requestedPatient, contacts))
+    } else {
+      setSelectedContactIds([])
+    }
     setInlinePatientOpen(false)
     setIncludeGuardian(false)
     setInlinePatientForm(emptyInlinePatientForm)
@@ -1352,6 +1395,8 @@ export function BookingsPage() {
     updateFormField('patient_id', patient.id)
     setInlinePatientOpen(false)
     setBookingIntakeNoteDraft('')
+    const contacts = listBookingProfileContacts({ patient, responsibleParties, emergencyContacts })
+    setSelectedContactIds(defaultBookingContactIds(patient, contacts))
   }
 
   const openInlinePatientForm = () => {
@@ -1852,6 +1897,10 @@ export function BookingsPage() {
       draft_invoice_ready: procedureSelections.length > 0,
       patient_link_visible: true,
       updated_by_profile_id: profile?.id ?? null,
+      metadata: writeBookingNotificationRecipients(
+        selectedBooking?.metadata ?? {},
+        selectedBookingRecipients(bookingProfileContacts, selectedContactIds),
+      ) as BookingRow['metadata'],
     }
 
     const bookingIdToUpdate = selectedBooking?.id ?? pendingCreatedBookingId.current
@@ -2388,6 +2437,18 @@ export function BookingsPage() {
               </div>
             </div>
             {selectedPatient && <p className="booking-email-helper">{PATIENT_EMAIL_HELPER_TEXT}</p>}
+            {selectedPatient && (
+              <BookingContactPicker
+                patientId={selectedPatient.id}
+                contacts={bookingProfileContacts}
+                selectedIds={selectedContactIds}
+                disabled={!canEditSelectedBooking || saving}
+                onChange={(nextIds) => {
+                  setSelectedContactIds(nextIds)
+                  setIsEditorDirty(true)
+                }}
+              />
+            )}
             {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking?.id} />}
             <div className="booking-forms-picker">
               <span>Attach forms</span>

@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.1
 import { buildFinancialPdfBytes } from '../../../src/lib/financePdf.ts'
 import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename, type InvoicePdfIssuer, type InvoicePdfLine, type InvoicePdfParty } from '../../../src/lib/invoicePdf.ts'
 import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
+import { readBookingNotificationRecipients } from '../../../src/lib/bookingNotificationContacts.ts'
 import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
 import {
   PRACTICE_EMAIL_LOGO_CID,
@@ -510,8 +511,9 @@ async function prepareBooking(
     appointment_mode: string
     start_at: string | null
     timezone: string | null
+    metadata: unknown
     deleted_at: string | null
-  }>(supabase, 'bookings', input.bookingId, input.tenantId, 'id, tenant_id, patient_id, therapist_profile_id, practice_location_id, booking_status, appointment_mode, start_at, timezone, deleted_at')
+  }>(supabase, 'bookings', input.bookingId, input.tenantId, 'id, tenant_id, patient_id, therapist_profile_id, practice_location_id, booking_status, appointment_mode, start_at, timezone, metadata, deleted_at')
 
   if (!booking || booking.deleted_at) return 'skipped'
   const epoch = eventStartEpoch(input.idempotencyKey)
@@ -524,7 +526,14 @@ async function prepareBooking(
   const settingEnabled = input.kind === 'appointment_reminder'
     ? context.settings.appointment_reminder_enabled
     : context.settings.appointment_booked_enabled
-  const recipient = resolveNotificationRecipient(context.patient, context.contacts)
+  const savedRecipients = readBookingNotificationRecipients(booking.metadata)
+  const recipient = savedRecipients[0]
+    ? {
+      email: savedRecipients[0].email,
+      recipientType: savedRecipients[0].recipientType,
+      responsiblePartyId: savedRecipients[0].responsiblePartyId,
+    }
+    : resolveNotificationRecipient(context.patient, context.contacts)
   const patientLink = await ensurePatientLink(supabase, input.tenantId, booking.patient_id, recipient.responsiblePartyId, context)
   const when = formatAppointmentWhen(booking.start_at ?? '', context.timeZone)
   const link = patientLinkUrl(patientLink?.public_identifier)
@@ -553,20 +562,35 @@ async function prepareBooking(
     },
   })
 
-  return insertRequest(supabase, {
-    tenantId: input.tenantId,
-    kind: input.kind,
-    idempotencyKey: requestKey(input.kind, input.idempotencyKey),
-    recipient,
-    subject: rendered.subject,
-    merge: rendered.merge,
-    templateId: context.templates[templateKeyForKind(input.kind)]?.id ?? null,
-    enabled: settingEnabled && context.templates[templateKeyForKind(input.kind)]?.active !== false,
-    relatedPatientId: booking.patient_id,
-    relatedBookingId: booking.id,
-    relatedPatientLinkId: patientLink?.id ?? null,
-    replyTo: context.replyTo,
-  })
+  const enabled = settingEnabled && context.templates[templateKeyForKind(input.kind)]?.active !== false
+  const recipients = savedRecipients.length
+    ? savedRecipients.map((item) => ({
+      email: item.email,
+      recipientType: item.recipientType,
+      responsiblePartyId: item.responsiblePartyId,
+    }))
+    : [recipient]
+  let outcome: 'queued' | 'blocked' | 'skipped' = 'skipped'
+  for (const [index, nextRecipient] of recipients.entries()) {
+    const result = await insertRequest(supabase, {
+      tenantId: input.tenantId,
+      kind: input.kind,
+      idempotencyKey: index === 0
+        ? requestKey(input.kind, input.idempotencyKey)
+        : `${requestKey(input.kind, input.idempotencyKey)}:${nextRecipient.email}`,
+      recipient: nextRecipient,
+      subject: rendered.subject,
+      merge: rendered.merge,
+      templateId: context.templates[templateKeyForKind(input.kind)]?.id ?? null,
+      enabled,
+      relatedPatientId: booking.patient_id,
+      relatedBookingId: booking.id,
+      relatedPatientLinkId: patientLink?.id ?? null,
+      replyTo: context.replyTo,
+    })
+    if (result === 'queued') outcome = 'queued'
+  }
+  return outcome
 }
 
 async function prepareInvoice(
