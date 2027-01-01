@@ -139,6 +139,35 @@ test('today wrap-up count leaves out sessions that have not finished yet', () =>
   assert.deepEqual(items.map((item) => item.sessionId), ['ses-ended'])
 })
 
+test('today wrap-up count includes ended bookings that do not have a session yet', () => {
+  const items = selectTodayWrapUpSessions({
+    todayKey: '2027-01-01',
+    timeZone: 'Africa/Johannesburg',
+    now: new Date('2027-01-01T16:30:00+02:00'),
+    patientNameById: new Map([
+      ['pat-1', 'Ami Cole'],
+      ['pat-2', 'Ben Hart'],
+      ['pat-3', 'Drew Mokoena'],
+      ['pat-4', 'Cara Nguyen'],
+      ['pat-5', 'Eden Peters'],
+    ]),
+    bookings: [
+      { id: 'book-ami', patient_id: 'pat-1', booking_status: 'confirmed', start_at: '2027-01-01T09:00:00+02:00', end_at: '2027-01-01T10:00:00+02:00' },
+      { id: 'book-ben', patient_id: 'pat-2', booking_status: 'scheduled', start_at: '2027-01-01T11:00:00+02:00', end_at: '2027-01-01T12:00:00+02:00' },
+      { id: 'book-drew', patient_id: 'pat-3', booking_status: 'confirmed', start_at: '2027-01-01T14:00:00+02:00', end_at: '2027-01-01T15:00:00+02:00' },
+      { id: 'book-later', patient_id: 'pat-4', booking_status: 'confirmed', start_at: '2027-01-01T17:00:00+02:00', end_at: '2027-01-01T18:00:00+02:00' },
+      { id: 'book-cancel', patient_id: 'pat-5', booking_status: 'cancelled', start_at: '2027-01-01T08:00:00+02:00', end_at: '2027-01-01T09:00:00+02:00' },
+      { id: 'book-noshow', patient_id: 'pat-5', booking_status: 'no_show', start_at: '2027-01-01T10:00:00+02:00', end_at: '2027-01-01T11:00:00+02:00' },
+    ],
+    sessions: [
+      { id: 'ses-ami', booking_id: 'book-ami', patient_id: 'pat-1', session_status: 'not_started' },
+    ],
+  })
+
+  assert.deepEqual(items.map((item) => item.bookingId), ['book-ami', 'book-ben', 'book-drew'])
+  assert.equal(items.find((item) => item.bookingId === 'book-ben')?.sessionId, '')
+})
+
 test('resource links are appended to the feedback body', () => {
   assert.equal(
     appendResourcesToFeedbackBody('Please try this at home.', 'Resources from your practice\n- Home programme: https://example.test/r/abc'),

@@ -294,11 +294,11 @@
   },
   "49": {
     "title": "You can now find Wrap up today next to Open calendar",
-    "description": "The button sits with today’s appointments, and it only appears when a finished session still needs wrap-up.",
+    "description": "The button sits with today’s appointments, and the number includes finished visits that still need wrap-up, even if the session was never opened.",
     "steps": [
       "Open Overview.",
-      "Look beside Open calendar. Wrap up today shows how many of today’s finished sessions still need wrap-up.",
-      "Click the button to finish those sessions.",
+      "Look beside Open calendar. Wrap up today shows how many of today’s finished appointments still need wrap-up.",
+      "Click the button to finish those appointments.",
       "When nothing is left to wrap up, the button is hidden."
     ],
     "area": "Bookings"
