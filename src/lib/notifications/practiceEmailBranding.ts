@@ -125,9 +125,11 @@ export async function downloadPracticeEmailLogo(
   logoPath: string | null | undefined,
 ): Promise<PracticeEmailLogoFile | null> {
   const objectPath = safePracticeLogoPath(logoPath)
-  const download = supabase.storage.from(PRACTICE_LOGO_BUCKET).download
-  if (!objectPath || typeof download !== 'function') return null
-  const result = await download(objectPath)
+  if (!objectPath) return null
+  const bucket = supabase.storage.from(PRACTICE_LOGO_BUCKET)
+  if (typeof bucket.download !== 'function') return null
+  // Call as a method so storage-js keeps its `this` binding.
+  const result = await bucket.download(objectPath)
   if (result.error || !result.data) return null
   const bytes = new Uint8Array(await result.data.arrayBuffer())
   if (!bytes.byteLength || bytes.byteLength > PRACTICE_EMAIL_LOGO_MAX_BYTES) return null

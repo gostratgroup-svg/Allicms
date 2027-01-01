@@ -29,7 +29,7 @@ import {
   readableBrandAccent,
   stripPatientLinkCopy,
 } from './emailLayout.ts'
-import { safeHttpsUrl, safePracticeLogoPath } from './practiceEmailBranding.ts'
+import { downloadPracticeEmailLogo, safeHttpsUrl, safePracticeLogoPath } from './practiceEmailBranding.ts'
 
 test('patient email is optional and the helper text encourages confirmations', () => {
   assert.match(PATIENT_EMAIL_HELPER_TEXT, /optional/i)
@@ -424,4 +424,52 @@ test('logo path, signed url length, greeting, and dangling copy helpers stay str
   assert.equal(safeHttpsUrl(longUrl), longUrl)
   assert.equal(safeHttpsUrl(`${longUrl}${'b'.repeat(4000)}`), '')
   assert.equal(stripPatientLinkCopy('You can view the appointment here:\n', []), '')
+})
+
+test('practice logo download keeps the storage client this binding', async () => {
+  const logoPath = 'tenant/11111111-1111-4111-8111-111111111111/practice-assets/22222222-2222-4222-8222-222222222222/logo.png'
+  const png = Uint8Array.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde,
+  ])
+
+  const bucket = {
+    _getFinalPath(path: string) {
+      return `practice-assets/${path}`
+    },
+    async download(path: string) {
+      this._getFinalPath(path)
+      return {
+        data: new Blob([png], { type: 'image/png' }),
+        error: null,
+      }
+    },
+    async createSignedUrl() {
+      return { data: { signedUrl: 'https://example.supabase.co/logo.png' }, error: null }
+    },
+  }
+
+  const supabase = {
+    from() {
+      throw new Error('logo download should not query tables')
+    },
+    storage: {
+      from(name: string) {
+        assert.equal(name, 'practice-assets')
+        return bucket
+      },
+    },
+  }
+
+  const detached = bucket.download
+  await assert.rejects(() => detached(logoPath), /_getFinalPath|undefined/)
+
+  const logo = await downloadPracticeEmailLogo(supabase, logoPath)
+  assert.ok(logo)
+  assert.equal(logo?.filename, 'logo.png')
+  assert.equal(logo?.contentType, 'image/png')
+  assert.equal(logo?.width, 1)
+  assert.equal(logo?.height, 1)
 })
