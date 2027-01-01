@@ -2440,19 +2440,126 @@ body:has(.practice-session-panel) .topbar-notice {
   outline: none;
 }
 
+.session-completion-backdrop {
+  z-index: 120;
+}
+
 .session-completion-modal {
-  width: min(680px, calc(100vw - 36px));
-  max-height: calc(100vh - 36px);
-  overflow-y: auto;
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
 }
 
 .session-completion-modal h2 {
-  margin: 0 0 var(--space-4);
+  margin: 0;
 }
 
-.session-completion-modal .finance-actions-row {
+.session-completion-body {
+  gap: 10px;
+}
+
+.session-completion-assumption,
+.session-completion-note small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.session-completion-details-toggle {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--indigo);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.session-completion-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.session-completion-details input,
+.session-completion-details select {
+  min-width: 0;
+  width: 100%;
+}
+
+.session-completion-note,
+.session-completion-todos {
+  display: grid;
+  gap: 6px;
+}
+
+.session-completion-note span,
+.session-completion-todos > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.session-completion-note textarea,
+.session-completion-todo-row input {
+  width: 100%;
+}
+
+.session-completion-todo-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.session-completion-todo-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-completion-todo-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #fbfbfe;
+  font-size: 13px;
+}
+
+.session-completion-todo-list button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.session-completion-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.session-completion-footer {
   justify-content: flex-end;
-  margin-top: var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .session-completion-todo-row,
+  .session-completion-details {
+    grid-template-columns: 1fr;
+  }
 }
 
 .session-modal-detail-grid {

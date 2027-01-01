@@ -42,6 +42,9 @@ import {
 } from '../components/clinical-assessments/ClinicalAssessmentWorkspace'
 import { Button, ButtonLink, Card, SearchBar, StatusBadge } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { getPracticeTimeZone } from '../lib/overview'
+import { getDisplayedSessionStatus } from '../lib/sessionStatus'
+import { useNow } from '../lib/useNow'
 import { formatFileSize, uploadDocumentFile } from '../lib/storageDocuments'
 import type { Database, Json } from '../lib/database.types'
 
@@ -1824,6 +1827,7 @@ export function ClinicalPage() {
                   encounters={patientEncounters}
                   bookings={selectedPatientBookings}
                   sessions={selectedPatientSessions}
+                  timeZone={getPracticeTimeZone(activeTenant?.time_zone)}
                   therapists={therapists}
                   selectedEncounterId={selectedEncounterId}
                   selectedEncounter={selectedEncounter}
@@ -1991,6 +1995,7 @@ function ClinicalEncountersSection(props: {
   encounters: ClinicalEncounter[]
   bookings: BookingRow[]
   sessions: SessionRow[]
+  timeZone: string
   therapists: TherapistRow[]
   selectedEncounterId: string
   selectedEncounter: ClinicalEncounter | null
@@ -2000,6 +2005,7 @@ function ClinicalEncountersSection(props: {
   onChange: (form: EncounterForm) => void
   onCreate: () => void
 }) {
+  const now = useNow()
   return (
     <Card className="practice-profile-form-card">
       <div className="practice-profile-form-header">
@@ -2021,7 +2027,7 @@ function ClinicalEncountersSection(props: {
           <label><span>Visibility</span><select disabled={!props.canManage || props.saving} value={props.formState.clinical_visibility} onChange={(event) => props.onChange({ ...props.formState, clinical_visibility: event.target.value })}>{visibilityOptions.map((option) => <option value={option} key={option}>{formatLabel(option)}</option>)}</select></label>
           <label><span>Occurred at</span><input type="datetime-local" disabled={!props.canManage || props.saving} value={props.formState.occurred_at} onChange={(event) => props.onChange({ ...props.formState, occurred_at: event.target.value })} /></label>
           <label><span>Related booking</span><select disabled={!props.canManage || props.saving} value={props.formState.booking_id} onChange={(event) => props.onChange({ ...props.formState, booking_id: event.target.value })}><option value="">None</option>{props.bookings.map((booking) => <option value={booking.id} key={booking.id}>{formatDateTime(booking.start_at)} · {formatLabel(booking.booking_type)}</option>)}</select></label>
-          <label><span>Related session</span><select disabled={!props.canManage || props.saving} value={props.formState.session_id} onChange={(event) => props.onChange({ ...props.formState, session_id: event.target.value })}><option value="">None</option>{props.sessions.map((session) => <option value={session.id} key={session.id}>{formatDateTime(session.scheduled_start_at)} · {formatLabel(session.session_status)}</option>)}</select></label>
+          <label><span>Related session</span><select disabled={!props.canManage || props.saving} value={props.formState.session_id} onChange={(event) => props.onChange({ ...props.formState, session_id: event.target.value })}><option value="">None</option>{props.sessions.map((session) => <option value={session.id} key={session.id}>{formatDateTime(session.scheduled_start_at)} · {getDisplayedSessionStatus({ sessionStatus: session.session_status, startAt: session.scheduled_start_at, endAt: session.scheduled_end_at, now, timeZone: props.timeZone }).label}</option>)}</select></label>
           <label><span>Practitioner</span><select disabled={!props.canManage || props.saving} value={props.formState.responsible_therapist_profile_id} onChange={(event) => props.onChange({ ...props.formState, responsible_therapist_profile_id: event.target.value })}><option value="">Not assigned</option>{props.therapists.map((therapist) => <option value={therapist.id} key={therapist.id}>{therapist.display_name}</option>)}</select></label>
           <label className="wide-field"><span>Summary</span><textarea disabled={!props.canManage || props.saving} value={props.formState.summary} onChange={(event) => props.onChange({ ...props.formState, summary: event.target.value })} /></label>
         </div>

@@ -14,7 +14,6 @@ import {
   formatPatientPreferredName,
   formatTimeInTimeZone,
   getBookingQueryWindow,
-  getBookingStatusTone,
   getPracticeTimeZone,
   isDraftInvoiceStatus,
   isInvoiceReadyToIssue,
@@ -23,6 +22,8 @@ import {
   sortUnpaidInvoices,
 } from '../lib/overview'
 import { beginOverviewRefresh, endOverviewRefresh, OVERVIEW_REFRESH_EVENT } from '../lib/overviewRefresh'
+import { getDisplayedSessionStatus } from '../lib/sessionStatus'
+import { useNow } from '../lib/useNow'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 type BookingRow = Pick<
@@ -78,6 +79,7 @@ export function OverviewPage() {
 
   const timeZone = getPracticeTimeZone(activeTenant?.time_zone)
   const todayKey = formatDateInTimeZone(new Date(), timeZone)
+  const now = useNow()
 
   const loadOverview = useCallback(async (options?: { refresh?: boolean }) => {
     const isRefresh = Boolean(options?.refresh && hasLoadedRef.current)
@@ -325,6 +327,13 @@ export function OverviewPage() {
                 const location = booking.practice_location_id ? locationById.get(booking.practice_location_id) : null
                 const isOwn = Boolean(authenticatedTherapist && booking.therapist_profile_id === authenticatedTherapist.id)
                 const bookingDate = booking.start_at ? formatDateInTimeZone(new Date(booking.start_at), timeZone) : todayKey
+                const displayedStatus = getDisplayedSessionStatus({
+                  bookingStatus: booking.booking_status,
+                  startAt: booking.start_at,
+                  endAt: booking.end_at,
+                  now,
+                  timeZone,
+                })
                 return (
                   <article className={`overview-list-item ${isTherapist && isOwn ? 'is-own' : ''}`.trim()} key={booking.id}>
                     <time>{formatTimeInTimeZone(booking.start_at, timeZone)}</time>
@@ -339,7 +348,7 @@ export function OverviewPage() {
                       </span>
                     </div>
                     <div className="overview-list-meta">
-                      <StatusBadge tone={getBookingStatusTone(booking.booking_status)}>{formatLabel(booking.booking_status)}</StatusBadge>
+                      <StatusBadge tone={displayedStatus.tone}>{displayedStatus.label}</StatusBadge>
                       {canViewBookings && (
                         <Link className="overview-inline-link" to={`/bookings?booking=${booking.id}&date=${bookingDate}`}>Open</Link>
                       )}
