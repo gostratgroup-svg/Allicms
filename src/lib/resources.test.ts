@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  CREATABLE_RESOURCE_TYPES,
+  documentDraftFromList,
   fictionalPracticeResources,
   filterResources,
   getResourceShareUrl,
+  listBodyToDocumentHtml,
   normalizeHttpsUrl,
   parseTags,
   renderResourcesEmailHtml,
+  resourceFilterTypes,
+  sortResources,
   toShareableResource,
   videoThumbnailUrl,
+  visibleResourceTags,
   youtubeVideoId,
 } from './resources.ts'
 
@@ -66,4 +72,40 @@ test('shareable picker results include a usable URL', () => {
   const resource = fictionalPracticeResources()[0]!
   const shareable = toShareableResource(resource, 'https://app.allidesk.co.za')
   assert.equal(shareable.shareUrl.startsWith('https://app.allidesk.co.za/r/'), true)
+})
+
+test('new resources can be documents, files, links or videos, while lists stay filterable when present', () => {
+  assert.deepEqual([...CREATABLE_RESOURCE_TYPES], ['document', 'file', 'link', 'video'])
+  const resources = fictionalPracticeResources()
+  assert.deepEqual(resourceFilterTypes(resources), ['document', 'file', 'link', 'video', 'list'])
+  assert.deepEqual(
+    resourceFilterTypes(resources.filter((resource) => resource.resource_type !== 'list')),
+    ['document', 'file', 'link', 'video'],
+  )
+})
+
+test('title and updated sorts stay stable for the library table', () => {
+  const resources = fictionalPracticeResources().filter((resource) => resource.is_active)
+  const byTitle = sortResources(resources, 'title', 'asc')
+  assert.equal(byTitle[0]?.title, 'Caregiver guide: busy waiting rooms')
+  const byUpdated = sortResources(resources, 'updated', 'desc')
+  assert.equal(byUpdated[0]?.title, 'Caregiver guide: busy waiting rooms')
+})
+
+test('tag chips keep two labels and count the rest', () => {
+  assert.deepEqual(visibleResourceTags(['document', 'regulation', 'caregiver', 'school']), {
+    shown: ['document', 'regulation'],
+    extra: 2,
+  })
+})
+
+test('legacy lists can be copied into document HTML without changing the original text', () => {
+  const list = fictionalPracticeResources().find((resource) => resource.resource_type === 'list')!
+  const html = listBodyToDocumentHtml(list.title, list.body_text)
+  assert.match(html, /<h1>Morning regulation checklist<\/h1>/)
+  assert.match(html, /<li>☐ Drink water<\/li>/)
+  const draft = documentDraftFromList(list)
+  assert.equal(draft.resource_type, 'document')
+  assert.equal(draft.title, list.title)
+  assert.equal(list.resource_type, 'list')
 })

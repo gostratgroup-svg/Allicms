@@ -203,6 +203,17 @@ export async function savePracticeResource(
   return asResource(created)
 }
 
+export async function deletePracticeResource(
+  client: SupabaseClient<Database>,
+  resourceId: string,
+) {
+  const result = await client.rpc('delete_practice_resource', {
+    target_resource_id: resourceId,
+  })
+  if (result.error) throw result.error
+  return result.data as ResourceRow
+}
+
 export async function archivePracticeResource(
   client: SupabaseClient<Database>,
   resourceId: string,
