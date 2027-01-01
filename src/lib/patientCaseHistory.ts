@@ -7,6 +7,7 @@ export type HistorySessionCard = {
   endAt: string | null
   service: string
   therapist: string
+  calendarColor?: string | null
   place: string
   missingBooking: boolean
 }

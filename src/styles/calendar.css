@@ -499,9 +499,66 @@
   color: #191823;
 }
 
+.practice-calendar-event.has-therapist-colour {
+  border-color: color-mix(in srgb, var(--therapist-colour) 28%, white);
+  border-left-color: var(--therapist-colour);
+  background: color-mix(in srgb, var(--therapist-colour) 16%, white);
+}
+
+.practice-calendar-event.has-therapist-colour.status-confirmed,
+.practice-calendar-event.has-therapist-colour.status-checked_in,
+.practice-calendar-event.has-therapist-colour.status-in_progress,
+.practice-calendar-event.has-therapist-colour.status-cancelled,
+.practice-calendar-event.has-therapist-colour.status-no_show,
+.practice-calendar-event.has-therapist-colour.status-completed {
+  border-left-color: var(--therapist-colour);
+  background: color-mix(in srgb, var(--therapist-colour) 16%, white);
+}
+
+.practice-calendar-event.has-therapist-colour.past-or-completed {
+  border-color: color-mix(in srgb, var(--therapist-colour) 18%, #d9d9e2);
+  border-left-color: var(--therapist-colour);
+  background: color-mix(in srgb, var(--therapist-colour) 10%, #f4f4f7);
+}
+
+.practice-calendar-event.has-therapist-colour.status-cancelled,
+.practice-calendar-event.has-therapist-colour.status-no_show {
+  opacity: 0.82;
+}
+
 .practice-calendar-event:focus-within,
 .practice-calendar-event:hover {
   box-shadow: 0 3px 10px rgba(26, 22, 76, 0.18);
+}
+
+.therapist-calendar-colour-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0 2px 4px;
+  list-style: none;
+}
+
+.therapist-calendar-colour-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.booking-agenda-list > button.has-therapist-colour,
+.practice-calendar-appointment.has-therapist-colour {
+  border-left-color: var(--therapist-colour);
+  background: color-mix(in srgb, var(--therapist-colour) 12%, white);
+}
+
+.booking-agenda-list > button.has-therapist-colour:hover,
+.booking-agenda-list > button.has-therapist-colour.active {
+  border-color: color-mix(in srgb, var(--therapist-colour) 36%, white);
+  background: color-mix(in srgb, var(--therapist-colour) 18%, white);
 }
 
 .practice-session-panel .session-panel-close {

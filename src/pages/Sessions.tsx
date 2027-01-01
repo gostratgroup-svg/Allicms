@@ -22,6 +22,7 @@ import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus
 import { useNow } from '../lib/useNow'
 import type { Database, Json } from '../lib/database.types'
 import { supabase } from '../lib/supabase'
+import { therapistColourStyle } from '../lib/therapistCalendarColour'
 
 type BookingRow = Database['public']['Tables']['bookings']['Row']
 type BookingUpdate = Database['public']['Tables']['bookings']['Update']
@@ -721,7 +722,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
           .is('deleted_at', null),
         supabaseClient
           .from('therapist_profiles')
-          .select('id, tenant_id, user_id, display_name, profession, qualifications, bio, default_appointment_duration_minutes, default_billing_rate, practice_number, billing_name, billing_email, billing_phone, is_active, metadata, deleted_at, created_at, updated_at')
+          .select('id, tenant_id, user_id, display_name, profession, qualifications, bio, default_appointment_duration_minutes, default_billing_rate, practice_number, billing_name, billing_email, billing_phone, calendar_color, is_active, metadata, deleted_at, created_at, updated_at')
           .eq('tenant_id', tenantId)
           .is('deleted_at', null),
         supabaseClient
@@ -1942,9 +1943,11 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                   now,
                   timeZone: practiceTimeZone,
                 })
+                const colourStyle = therapistColourStyle(therapist?.calendar_color)
                 return (
                   <button
-                    className={selectedItem?.id === item.id ? 'active' : ''}
+                    className={`${selectedItem?.id === item.id ? 'active' : ''} ${colourStyle ? 'has-therapist-colour' : ''}`.trim()}
+                    style={colourStyle}
                     type="button"
                     onClick={() => {
                       setSelectedItemId(item.id)

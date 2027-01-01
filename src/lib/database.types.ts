@@ -13462,6 +13462,7 @@ export type Database = {
           billing_name: string | null
           billing_phone: string | null
           bio: string | null
+          calendar_color: string
           created_at: string
           default_appointment_duration_minutes: number | null
           default_billing_rate: number | null
@@ -13482,6 +13483,7 @@ export type Database = {
           billing_name?: string | null
           billing_phone?: string | null
           bio?: string | null
+          calendar_color?: string
           created_at?: string
           default_appointment_duration_minutes?: number | null
           default_billing_rate?: number | null
@@ -13502,6 +13504,7 @@ export type Database = {
           billing_name?: string | null
           billing_phone?: string | null
           bio?: string | null
+          calendar_color?: string
           created_at?: string
           default_appointment_duration_minutes?: number | null
           default_billing_rate?: number | null

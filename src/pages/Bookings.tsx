@@ -22,6 +22,8 @@ import { OnboardingOutstandingNotice } from '../components/OnboardingOutstanding
 import { BookingFormsPanel, saveBookingFormAttachments } from '../components/BookingFormsPanel'
 import type { PracticeFormSummary } from '../lib/practiceForms'
 import { BookingIntakeNoteField } from '../components/BookingIntakeNoteField'
+import { TherapistCalendarColourLegend } from '../components/TherapistCalendarColourPicker'
+import { therapistColourStyle } from '../lib/therapistCalendarColour'
 import {
   buildBookingIntakeNoteInsert,
   findBookingIntakeNote,
@@ -865,6 +867,7 @@ export function BookingsPage() {
     () => therapists.find((therapist) => therapist.user_id === user?.id && therapist.is_active) ?? null,
     [therapists, user?.id],
   )
+  const therapistById = useMemo(() => new Map(therapists.map((therapist) => [therapist.id, therapist])), [therapists])
   const selectedLocation = useMemo(
     () => locations.find((location) => location.id === formState.practice_location_id) ?? null,
     [formState.practice_location_id, locations],
@@ -894,6 +897,12 @@ export function BookingsPage() {
       })
       .sort((left, right) => (left.start_at ?? '').localeCompare(right.start_at ?? ''))
   }, [bookings, locationFilter, statusFilter, therapistFilter, visibleDates])
+  const legendTherapists = useMemo(() => {
+    if (therapistFilter !== 'all') return []
+    const visibleIds = new Set(filteredBookings.map((booking) => booking.therapist_profile_id).filter(Boolean))
+    const shown = therapists.filter((therapist) => therapist.is_active || visibleIds.has(therapist.id))
+    return shown.length > 1 ? shown : []
+  }, [filteredBookings, therapistFilter, therapists])
   const visibleCalendarHours = useMemo(() => {
     const starts = filteredBookings.filter((booking) => booking.start_at).map((booking) => new Date(booking.start_at as string).getHours())
     const ends = filteredBookings.filter((booking) => booking.end_at).map((booking) => {
@@ -1030,7 +1039,7 @@ export function BookingsPage() {
           .order('is_primary', { ascending: false }),
         supabaseClient
           .from('therapist_profiles')
-          .select('id, tenant_id, user_id, display_name, profession, qualifications, bio, default_appointment_duration_minutes, default_billing_rate, practice_number, billing_name, billing_email, billing_phone, is_active, metadata, deleted_at, created_at, updated_at')
+          .select('id, tenant_id, user_id, display_name, profession, qualifications, bio, default_appointment_duration_minutes, default_billing_rate, practice_number, billing_name, billing_email, billing_phone, calendar_color, is_active, metadata, deleted_at, created_at, updated_at')
           .eq('tenant_id', tenantId)
           .is('deleted_at', null)
           .order('display_name', { ascending: true }),
@@ -2190,6 +2199,8 @@ export function BookingsPage() {
         {!canManageBookings && <span className="practice-calendar-readonly">Read only</span>}
       </header>
 
+      <TherapistCalendarColourLegend therapists={legendTherapists} />
+
       {filtersOpen && (
         <div className="practice-calendar-filters">
           <label><span>Therapist</span><select value={therapistFilter} onChange={(event) => setTherapistFilter(event.target.value)}><option value="all">All therapists</option>{therapists.map((therapist) => <option value={therapist.id} key={therapist.id}>{therapist.display_name}</option>)}</select></label>
@@ -2310,8 +2321,10 @@ export function BookingsPage() {
                     const patientName = formatPatientName(patient)
                     const serviceName = procedure?.procedure_name ?? booking.patient_facing_title ?? formatLabel(booking.booking_type)
                     const appointmentLabel = `${patientName}, ${formatTime(booking.start_at)} to ${formatTime(booking.end_at)}, ${serviceName}, ${accessibleStatusLabel}`
+                    const therapistColour = booking.therapist_profile_id ? therapistById.get(booking.therapist_profile_id)?.calendar_color : null
+                    const colourStyle = therapistColourStyle(therapistColour)
                     return (
-                      <article className={`practice-calendar-event density-${density} status-${booking.booking_status}${isCompletedSession ? ' completed-session' : ''}${isPastOrCompleted ? ' past-or-completed' : ''}${terminalStatusLabel && showControls ? ' has-status-label' : ''}${actionLabel ? ' has-action-marker' : ''}${financeFlag ? ' has-finance-flag' : ''}`} style={{ top, height, left: `calc(${left}% + 3px)`, width: `calc(${width}% - 6px)` }} title={appointmentLabel} key={booking.id}>
+                      <article className={`practice-calendar-event density-${density} status-${booking.booking_status}${isCompletedSession ? ' completed-session' : ''}${isPastOrCompleted ? ' past-or-completed' : ''}${terminalStatusLabel && showControls ? ' has-status-label' : ''}${actionLabel ? ' has-action-marker' : ''}${financeFlag ? ' has-finance-flag' : ''}${colourStyle ? ' has-therapist-colour' : ''}`} style={{ top, height, left: `calc(${left}% + 3px)`, width: `calc(${width}% - 6px)`, ...colourStyle }} title={appointmentLabel} key={booking.id}>
                         <button className="practice-calendar-event-open" type="button" onClick={() => { setSelectedDate(dateKey); openSessionPanel(booking) }} aria-label={`Open session for ${appointmentLabel}`}>
                           <strong>{patientName}</strong>
                           {showTime && <span className="practice-calendar-event-time">{formatTime(booking.start_at)} – {formatTime(booking.end_at)}</span>}

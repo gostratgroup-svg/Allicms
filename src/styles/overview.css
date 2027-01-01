@@ -710,6 +710,20 @@
   outline-offset: 2px;
 }
 
+.overview-list-item.has-therapist-colour {
+  border-left: 4px solid var(--therapist-colour);
+  background: color-mix(in srgb, var(--therapist-colour) 12%, white);
+}
+
+.overview-list-item.has-therapist-colour.is-own {
+  border-color: color-mix(in srgb, var(--therapist-colour) 34%, white);
+  background: color-mix(in srgb, var(--therapist-colour) 16%, white);
+}
+
+.overview-list-item.has-therapist-colour.is-clickable:hover {
+  background: color-mix(in srgb, var(--therapist-colour) 18%, white);
+}
+
 .overview-list-item time {
   color: #23176F;
   font-size: 12px;
