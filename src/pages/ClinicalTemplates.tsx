@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
+import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database, Json } from '../lib/database.types'
 
@@ -604,6 +605,14 @@ export function ClinicalTemplatesPage() {
   const [retirementReason, setRetirementReason] = useState('')
   const [duplicateName, setDuplicateName] = useState('')
   const [duplicateKey, setDuplicateKey] = useState('')
+
+  useEffect(() => {
+    if (actionError) showErrorNotice(actionError)
+  }, [actionError])
+
+  useEffect(() => {
+    if (successMessage) showSuccessNotice(successMessage)
+  }, [successMessage])
 
   const selectedTemplate = useMemo(
     () => templates.find((template) => template.id === selectedTemplateId) ?? null,
@@ -1299,13 +1308,6 @@ export function ClinicalTemplatesPage() {
           {!canEditTemplates && <StatusBadge tone="warning">Read only</StatusBadge>}
         </div>
       </Card>
-
-      {(actionError || successMessage) && (
-        <div className={`workflow-alert ${actionError ? 'workflow-alert-error' : 'workflow-alert-success'}`}>
-          <strong>{actionError ? 'Template action needs attention' : 'Template action complete'}</strong>
-          <span>{actionError || successMessage}</span>
-        </div>
-      )}
 
       <div className="clinical-template-layout">
         <Card className="clinical-template-list-card">

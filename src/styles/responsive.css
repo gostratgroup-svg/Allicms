@@ -109,8 +109,12 @@
     gap: 8px;
   }
 
-  .topbar > div:first-child {
+  .topbar-heading {
     min-width: 0;
+  }
+
+  .staff-greeting {
+    display: none;
   }
 
   .topbar h1 {
@@ -123,6 +127,13 @@
     width: auto;
     justify-content: flex-end;
     overflow: visible;
+  }
+
+  .app-notice-stack {
+    position: fixed;
+    top: 58px;
+    right: 12px;
+    width: min(320px, calc(100vw - 24px));
   }
 
   .user-account-summary,

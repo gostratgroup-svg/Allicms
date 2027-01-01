@@ -3,12 +3,14 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, type ActiveRole, type Profile } from './auth/AuthContext'
 import { useAuthorization } from './auth/permissions'
 import { AppShell, MainContent, Sidebar, Topbar } from './layout/AppShell'
-import { TopbarNotice } from './components/TopbarNotice'
+import { AppNoticeStack } from './components/AppNoticeStack'
+import { SidebarPracticeClock } from './components/SidebarPracticeClock'
 import { FinanceIcon, RefreshIcon } from './components/icons'
 import { IconButton, ModalCloseButton, Tabs } from './components/ui'
 import { UserAccountMenu } from './components/UserAccountMenu'
-import { appNoticeEventName, type AppNotice } from './lib/appNotice'
-import { formatDateInTimeZone, formatDisplayDate, getPracticeTimeZone } from './lib/overview'
+import { appNoticeEventName, createAppNoticeId, type AppNotice } from './lib/appNotice'
+import { getStaffFirstName } from './lib/greeting'
+import { getPracticeTimeZone } from './lib/overview'
 import { OVERVIEW_REFRESH_STATE_EVENT, requestOverviewRefresh } from './lib/overviewRefresh'
 import { normalizeWebsite } from './lib/website'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
@@ -1554,7 +1556,8 @@ function App() {
   const [practiceLocationRecords, setPracticeLocationRecords] = useState(practiceLocations)
   const [procedurePriceLists, setProcedurePriceLists] = useState(billingPriceListDefaults)
   const [procedurePriceRecords, setProcedurePriceRecords] = useState(billingCodeDefaults)
-  const [topNotice, setTopNotice] = useState<AppNotice | null>(null)
+  const [topNotices, setTopNotices] = useState<AppNotice[]>([])
+  const noticeTimers = useRef(new Map<string, number>())
   const [overviewRefreshing, setOverviewRefreshing] = useState(false)
   const patientLinkMatch = getPatientLinkRoute()
   const currentDayIso = useLocalTodayIso()
@@ -1585,10 +1588,12 @@ function App() {
   }
 
   useEffect(() => {
-    if (!topNotice) return
-    const timer = window.setTimeout(() => setTopNotice(null), 6500)
-    return () => window.clearTimeout(timer)
-  }, [topNotice])
+    const timers = noticeTimers.current
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer))
+      timers.clear()
+    }
+  }, [])
 
   useEffect(() => {
     if (practiceNavigationActive) setPracticeNavigationOpen(true)
@@ -1605,7 +1610,17 @@ function App() {
     const handleNotice = (event: Event) => {
       const notice = (event as CustomEvent<AppNotice>).detail
       if (!notice?.message) return
-      setTopNotice(notice)
+      const id = notice.id ?? createAppNoticeId()
+      setTopNotices((current) => [...current, { ...notice, id }].slice(-4))
+      if (notice.tone === 'success') {
+        const existing = noticeTimers.current.get(id)
+        if (existing) window.clearTimeout(existing)
+        const timer = window.setTimeout(() => {
+          setTopNotices((current) => current.filter((item) => item.id !== id))
+          noticeTimers.current.delete(id)
+        }, 5200)
+        noticeTimers.current.set(id, timer)
+      }
     }
     window.addEventListener(appNoticeEventName, handleNotice)
     return () => window.removeEventListener(appNoticeEventName, handleNotice)
@@ -1971,41 +1986,41 @@ function App() {
         )}
       </nav>
 
-      <UserAccountMenu
-        displayName={identityDisplayName}
-        email={user?.email}
-        roleLabel={resolvedRoleLabel}
-        workspaceName={identityContextLabel}
-        onLogout={() => void signOut()}
-      />
+      {/* A help link can sit here, just above the practice footer. */}
+      <div className="sidebar-footer">
+        <SidebarPracticeClock
+          practiceName={identityContextLabel}
+          timeZone={getPracticeTimeZone(activeTenant?.time_zone)}
+        />
+        <UserAccountMenu
+          displayName={identityDisplayName}
+          email={user?.email}
+          roleLabel={resolvedRoleLabel}
+          workspaceName={identityContextLabel}
+          onLogout={() => void signOut()}
+        />
+      </div>
     </Sidebar>
   )
 
+  const showOverviewRefresh = !isResolvedSuperAdmin && location.pathname === '/overview'
   const topbar = (
     <Topbar
-      eyebrow={isResolvedSuperAdmin ? `${resolvedRoleLabel} · ${identityContextLabel}` : `${resolvedRoleLabel} - ${identityContextLabel}`}
-      eyebrowCase={isResolvedSuperAdmin ? 'uppercase' : 'normal'}
       title={isResolvedSuperAdmin ? (location.pathname.startsWith('/super-admin/tenants/') ? 'Practice support' : 'Super Admin') : activeRoute.title}
+      titleAddon={showOverviewRefresh ? (
+        <IconButton
+          className="topbar-refresh"
+          label="Refresh overview"
+          title="Refresh"
+          spinning={overviewRefreshing}
+          disabled={overviewRefreshing}
+          onClick={() => requestOverviewRefresh()}
+        >
+          <RefreshIcon size={16} />
+        </IconButton>
+      ) : undefined}
       actions={(
         <div className="topbar-actions">
-          <TopbarNotice
-            notice={topNotice}
-            onDismiss={() => setTopNotice(null)}
-          />
-          {!isResolvedSuperAdmin && location.pathname === '/overview' && (
-            <div className="topbar-overview-date">
-              <span>{formatDisplayDate(formatDateInTimeZone(new Date(), getPracticeTimeZone(activeTenant?.time_zone)), getPracticeTimeZone(activeTenant?.time_zone))}</span>
-              <IconButton
-                label="Refresh overview"
-                title="Refresh"
-                spinning={overviewRefreshing}
-                disabled={overviewRefreshing}
-                onClick={() => requestOverviewRefresh()}
-              >
-                <RefreshIcon size={16} />
-              </IconButton>
-            </div>
-          )}
           {canSwitchTenant && (
             <label className="tenant-switcher" aria-label="Switch active tenant">
               <span>Workspace</span>
@@ -2018,6 +2033,18 @@ function App() {
               </select>
             </label>
           )}
+          <AppNoticeStack
+            notices={topNotices}
+            firstName={getStaffFirstName(profile?.first_name, identityDisplayName)}
+            timeZone={getPracticeTimeZone(activeTenant?.time_zone)}
+            showGreeting={!isResolvedSuperAdmin}
+            onDismissNotice={(id) => {
+              const timer = noticeTimers.current.get(id)
+              if (timer) window.clearTimeout(timer)
+              noticeTimers.current.delete(id)
+              setTopNotices((current) => current.filter((notice) => notice.id !== id))
+            }}
+          />
         </div>
       )}
     />
@@ -5906,6 +5933,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-shell', title: 'Practice workspace layout', version: '0.9.4', summary: 'The practice name and clock sit at the bottom of the sidebar, page titles stay clear, and notices plus a short greeting appear in the top right.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-resources', title: 'Practice resources', version: '0.9.3', summary: 'Practices can keep files, links, videos and lists in Resources, then copy a share link for patients.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-onboarding', title: 'Practice onboarding', version: '0.9.2', summary: 'New practices receive an invite to finish their details, then complete branding, banking, VAT, and price lists on first login.', releaseDate: '2026-12-29', visibleToRoles: 'Admin' },
     { id: 'update-email-2', title: 'Patient Link codes and invoice emails', version: '0.9.1', summary: 'Patient Link can email a verification code, and issued invoices can be emailed with the PDF attached.', releaseDate: '2026-12-29', visibleToRoles: 'Admin, Finance, Receptionist' },

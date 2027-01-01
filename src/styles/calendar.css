@@ -855,6 +855,7 @@ body:has(.practice-session-panel) .topbar-actions {
   pointer-events: none;
 }
 
+body:has(.practice-session-panel) .app-notice-stack,
 body:has(.practice-session-panel) .topbar-notice {
   pointer-events: auto;
 }
