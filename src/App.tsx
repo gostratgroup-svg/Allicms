@@ -5906,6 +5906,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-documents', title: 'Practice documents', version: '0.9.4', summary: 'Staff can write a long practice document, apply the practice branding automatically, then share or print the page.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-resources', title: 'Practice resources', version: '0.9.3', summary: 'Practices can keep files, links, videos and lists in Resources, then copy a share link for patients.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-onboarding', title: 'Practice onboarding', version: '0.9.2', summary: 'New practices receive an invite to finish their details, then complete branding, banking, VAT, and price lists on first login.', releaseDate: '2026-12-29', visibleToRoles: 'Admin' },
     { id: 'update-email-2', title: 'Patient Link codes and invoice emails', version: '0.9.1', summary: 'Patient Link can email a verification code, and issued invoices can be emailed with the PDF attached.', releaseDate: '2026-12-29', visibleToRoles: 'Admin, Finance, Receptionist' },
