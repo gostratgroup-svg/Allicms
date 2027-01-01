@@ -14740,6 +14740,10 @@ export type Database = {
           clinical_note_template_version_id: string
         }[]
       }
+      ensure_patient_link_for_email: {
+        Args: { responsible_party_id_input?: string; target_patient_id: string; target_tenant_id: string }
+        Returns: Json
+      }
       enqueue_workflow_event: {
         Args: {
           actor_profile_id_input?: string
@@ -14835,6 +14839,10 @@ export type Database = {
       get_document_file_max_size: {
         Args: { target_bucket_id: string }
         Returns: number
+      }
+      get_patient_link_intake: {
+        Args: { session_token_input: string; target_public_identifier: string }
+        Returns: Json
       }
       get_patient_link_portal_data: {
         Args: {
@@ -15101,6 +15109,10 @@ export type Database = {
           target_template_field_id: string
         }
         Returns: string
+      }
+      submit_patient_link_intake: {
+        Args: { intake_input: Json; session_token_input: string; target_public_identifier: string }
+        Returns: Json
       }
       share_document_file_to_patient_link: {
         Args: { target_document_file_id: string }

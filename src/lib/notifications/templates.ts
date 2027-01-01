@@ -36,6 +36,7 @@ export const VISIBLE_MERGE_KEYS = [
   'location_name',
   'appointment_mode',
   'patient_link_url',
+  'patient_onboarding_url',
   'intake_prompt',
   'notice',
   'invoice_number',
@@ -51,7 +52,7 @@ export const VISIBLE_MERGE_KEYS = [
 
 export type VisibleMergeKey = (typeof VISIBLE_MERGE_KEYS)[number]
 
-export const INTAKE_PROMPT = 'Please complete your intake and onboarding details before the appointment.'
+export const INTAKE_PROMPT = 'Complete your details before your visit.'
 
 export type EmailTemplateDefault = {
   templateKey: string
@@ -77,8 +78,8 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '{{notice}}',
       '',
       '{{intake_prompt}}',
+      '{{patient_onboarding_url}}',
       '',
-      'You can view the appointment here:',
       '{{patient_link_url}}',
     ].join('\n'),
   },
@@ -95,7 +96,6 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       'Therapist: {{therapist_name}}',
       'Where: {{location_name}} ({{appointment_mode}})',
       '',
-      'You can view the appointment here:',
       '{{patient_link_url}}',
     ].join('\n'),
   },
@@ -126,7 +126,6 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '',
       'The invoice PDF is attached to this email.',
       '',
-      'Open your Patient Link to view it:',
       '{{patient_link_url}}',
     ].join('\n'),
   },
@@ -141,7 +140,6 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '',
       '{{statement_label}}',
       '',
-      'Open your Patient Link to view it:',
       '{{patient_link_url}}',
     ].join('\n'),
   },
@@ -160,7 +158,6 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '',
       'The invoice PDF is attached to this email.',
       '',
-      'Open your Patient Link to view it:',
       '{{patient_link_url}}',
     ].join('\n'),
   },
@@ -280,6 +277,21 @@ export function patientLinkUrl(publicIdentifier: string | null | undefined) {
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(identifier)) return ''
   if (/token|otp|secret/i.test(identifier)) return ''
   return `${PATIENT_LINK_ORIGIN}${identifier}`
+}
+
+export function displayPersonName(value: string | null | undefined) {
+  const cleaned = (value ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!cleaned) return ''
+  return cleaned.replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) => `${separator}${letter.toUpperCase()}`)
+}
+
+export function patientNeedsOnboarding(input: {
+  requiresIntake?: boolean | null
+  linkIntakeCompletedAt?: string | null
+  patientIntakeCompletedAt?: string | null
+}) {
+  if (input.patientIntakeCompletedAt || input.linkIntakeCompletedAt) return false
+  return input.requiresIntake !== false
 }
 
 export function formatAppointmentWhen(startAtIso: string, timeZone: string) {

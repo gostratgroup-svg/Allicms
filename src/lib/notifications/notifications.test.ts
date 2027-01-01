@@ -14,13 +14,22 @@ import {
 import {
   appointmentEpoch,
   bookingNotificationKey,
+  displayPersonName,
   eventStartEpoch,
   formatAppointmentWhen,
   nextPaymentDueJobKey,
   patientLinkUrl,
+  patientNeedsOnboarding,
   reminderJobKey,
   reminderSendAt,
 } from './templates.ts'
+import {
+  contrastingTextColour,
+  outerBackgroundColour,
+  readableBrandAccent,
+  stripPatientLinkCopy,
+} from './emailLayout.ts'
+import { safeHttpsUrl, safePracticeLogoPath } from './practiceEmailBranding.ts'
 
 test('patient email is optional and the helper text encourages confirmations', () => {
   assert.match(PATIENT_EMAIL_HELPER_TEXT, /optional/i)
@@ -56,7 +65,7 @@ test('invoice mail prefers the billing contact', () => {
   assert.equal(recipient.responsiblePartyId, 'bill-1')
 })
 
-test('branded email keeps the AlliDesk colours and escapes untrusted text', () => {
+test('patient booking email escapes untrusted text and uses readable neutrals', () => {
   const rendered = renderBrandedEmail({
     kind: 'booking_confirmed',
     practiceName: 'Example Practice',
@@ -77,8 +86,8 @@ test('branded email keeps the AlliDesk colours and escapes untrusted text', () =
   })
 
   assert.match(rendered.html, /Example Practice/)
-  assert.match(rendered.html, /#23176F/i)
-  assert.match(rendered.html, /#FF8247/i)
+  assert.match(rendered.html, /#1f2937/i)
+  assert.equal(rendered.html.includes('#FF8247'), false)
   assert.match(rendered.text, /^Example Practice\n/)
   assert.match(rendered.text, /Example Practice/)
   assert.match(rendered.html, /&lt;script&gt;/)
@@ -88,9 +97,12 @@ test('branded email keeps the AlliDesk colours and escapes untrusted text', () =
   assert.equal(rendered.html.includes('{{'), false)
   assert.equal(rendered.html.includes('<img'), false)
   assert.match(rendered.html, /Powered by AlliDesk/)
+  assert.match(rendered.html, /href="https:\/\/allidesk\.co\.za"/)
   assert.match(rendered.html, /Reply to this email to reach the practice/)
+  assert.match(rendered.html, /View appointment/)
   assert.match(rendered.text, /Powered by AlliDesk$/)
   assert.equal(rendered.html.includes('Sent for Example Practice via AlliDesk'), false)
+  assert.equal(rendered.html.includes('You can view the appointment here:'), false)
 })
 
 test('reschedule and reminder copy stays non-clinical', () => {
@@ -166,7 +178,7 @@ test('verification emails show the code and expiry without clinical details', ()
   })
 
   assert.match(rendered.subject, /verification code/i)
-  assert.match(rendered.html, /#23176F/i)
+  assert.match(rendered.html, /#1f2937/i)
   assert.match(rendered.html, /Example Practice/)
   assert.equal(rendered.html.includes('<img'), false)
   assert.match(rendered.html, /Powered by AlliDesk/)
@@ -305,9 +317,10 @@ test('patient emails use the practice header, logo, and brand colour when provid
     },
   })
 
-  assert.match(rendered.html, /<img src="https:\/\/cdn\.example\.com\/willow-creek-logo\.png" alt="Willow Creek Therapy"/)
+  assert.match(rendered.html, /<img src="https:\/\/cdn\.example\.com\/willow-creek-logo\.png" alt="Willow Creek Therapy" width="160" height="48"/)
   assert.match(rendered.html, /#0F6E56/i)
   assert.equal(rendered.html.includes('allidesk-logo.png'), false)
+  assert.equal(rendered.html.includes('#23176F'), false)
   assert.match(rendered.html, /Powered by AlliDesk/)
   assert.match(rendered.text, /^Willow Creek Therapy\nAppointment booked/)
   assert.match(rendered.text, /Powered by AlliDesk$/)
@@ -329,4 +342,86 @@ test('patient emails fall back to the practice name when no logo is set', () => 
   assert.match(rendered.html, />Willow Creek Therapy</)
   assert.equal(rendered.html.includes('<img'), false)
   assert.match(rendered.html, /#23176F/i)
+})
+
+test('booking emails capitalise the greeting, add onboarding, and omit dangling links', () => {
+  const booked = renderBrandedEmail({
+    kind: 'booking_confirmed',
+    practiceName: 'Willow Creek Therapy',
+    branding: {
+      headerName: 'Willow Creek Therapy',
+      logoUrl: 'https://cdn.example.com/willow-creek-logo.png',
+      primaryColour: '#181818',
+    },
+    merge: {
+      patient_preferred_name: 'charl',
+      practice_name: 'Willow Creek Therapy',
+      appointment_date: 'Wednesday, 14 January 2027',
+      appointment_time: '09:30',
+      therapist_name: 'Morgan Ellis',
+      location_name: 'Main rooms',
+      appointment_mode: 'In person',
+      patient_link_url: 'https://allidesk.co.za/p/willowdemo1',
+      patient_onboarding_url: 'https://allidesk.co.za/p/willowdemo1',
+      intake_prompt: 'Complete your details before your visit.',
+    },
+  })
+  assert.match(booked.html, /Hello Charl/)
+  assert.match(booked.html, /Complete your details before your visit/)
+  assert.match(booked.html, /View appointment/)
+  assert.match(booked.html, /https:\/\/allidesk\.co\.za\/p\/willowdemo1/)
+  assert.equal(booked.html.includes('You can view the appointment here:'), false)
+  assert.match(booked.html, /#181818/i)
+  assert.match(booked.html, /color:#ffffff/)
+
+  const missingLink = renderBrandedEmail({
+    kind: 'booking_confirmed',
+    practiceName: 'Willow Creek Therapy',
+    templateBody: 'Hello {{patient_preferred_name}},\n\nYou can view the appointment here:\n{{patient_link_url}}',
+    merge: { patient_preferred_name: 'Alex' },
+  })
+  assert.equal(missingLink.html.includes('You can view the appointment here:'), false)
+  assert.equal(missingLink.html.includes('View appointment'), false)
+  assert.equal(missingLink.text.includes('You can view the appointment here:'), false)
+
+  const invoiceMissing = renderBrandedEmail({
+    kind: 'invoice_available',
+    practiceName: 'Willow Creek Therapy',
+    templateBody: 'Hello {{patient_preferred_name}},\n\nOpen your Patient Link to view it:\n{{patient_link_url}}',
+    merge: { patient_preferred_name: 'Alex' },
+  })
+  assert.equal(invoiceMissing.html.includes('Open your Patient Link to view it:'), false)
+})
+
+test('light practice colours keep dark button text and a pale outer background', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'booking_confirmed',
+    practiceName: 'Willow Creek Therapy',
+    branding: {
+      headerName: 'Willow Creek Therapy',
+      primaryColour: '#F4E1B5',
+      secondaryColour: '#FBF6EA',
+    },
+    merge: {
+      patient_preferred_name: 'Alex Rivera',
+      patient_link_url: 'https://allidesk.co.za/p/willowdemo1',
+    },
+  })
+  assert.match(rendered.html, /#F4E1B5/i)
+  assert.match(rendered.html, /background:#FBF6EA/i)
+  assert.equal(contrastingTextColour('#F4E1B5'), '#1f2937')
+  assert.equal(contrastingTextColour('#181818'), '#ffffff')
+  assert.notEqual(readableBrandAccent('#F4E1B5'), '#F4E1B5')
+  assert.equal(outerBackgroundColour('#181818', ''), outerBackgroundColour('#181818', ''))
+})
+
+test('logo path, signed url length, greeting, and dangling copy helpers stay strict', () => {
+  assert.equal(displayPersonName('charl'), 'Charl')
+  assert.equal(patientNeedsOnboarding({ requiresIntake: true }), true)
+  assert.equal(patientNeedsOnboarding({ requiresIntake: true, patientIntakeCompletedAt: '2027-01-01T00:00:00Z' }), false)
+  assert.equal(safePracticeLogoPath('tenant/11111111-1111-4111-8111-111111111111/practice-assets/22222222-2222-4222-8222-222222222222/logo.png'), 'tenant/11111111-1111-4111-8111-111111111111/practice-assets/22222222-2222-4222-8222-222222222222/logo.png')
+  const longUrl = `https://example.supabase.co/storage/v1/object/sign/practice-assets/logo.png?token=${'a'.repeat(1200)}`
+  assert.equal(safeHttpsUrl(longUrl), longUrl)
+  assert.equal(safeHttpsUrl(`${longUrl}${'b'.repeat(4000)}`), '')
+  assert.equal(stripPatientLinkCopy('You can view the appointment here:\n', []), '')
 })
