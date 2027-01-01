@@ -262,7 +262,7 @@ function practiceActionLabel(kind: EmailKind) {
 }
 
 function patientActionLabel(kind: EmailKind) {
-  if (kind === 'invoice_available' || kind === 'statement_available' || kind === 'payment_due') return 'Open Patient Link'
+  if (kind === 'invoice_available' || kind === 'statement_available' || kind === 'payment_due' || kind === 'patient_link_resent') return 'Open Patient Link'
   return 'View appointment'
 }
 

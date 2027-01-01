@@ -148,7 +148,7 @@ export function PracticeCommunicationTemplatesPage() {
         .order('channel', { ascending: true }),
         supabaseClient
           .from('practice_email_settings')
-          .select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, metadata, created_at, updated_at, deleted_at')
+          .select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, patient_link_require_code, metadata, created_at, updated_at, deleted_at')
           .eq('tenant_id', tenantId)
           .is('deleted_at', null)
           .maybeSingle(),
@@ -268,6 +268,7 @@ export function PracticeCommunicationTemplatesPage() {
       reminder_offset_hours: patch.reminder_offset_hours ?? current?.reminder_offset_hours ?? 24,
       late_payment_first_offset_days: patch.late_payment_first_offset_days ?? current?.late_payment_first_offset_days ?? 3,
       late_payment_repeat_interval_days: patch.late_payment_repeat_interval_days ?? current?.late_payment_repeat_interval_days ?? 14,
+      patient_link_require_code: patch.patient_link_require_code ?? current?.patient_link_require_code ?? false,
     }
     if (next.reminder_offset_hours < 1 || next.reminder_offset_hours > 168) {
       showErrorNotice('The reminder must be between 1 and 168 hours before the appointment.')
@@ -280,8 +281,8 @@ export function PracticeCommunicationTemplatesPage() {
 
     setSavingEmailSettings(true)
     const result = current?.id
-      ? await supabase.from('practice_email_settings').update(next).eq('id', current.id).eq('tenant_id', activeTenant.id).select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, metadata, created_at, updated_at, deleted_at').single()
-      : await supabase.from('practice_email_settings').insert({ ...next, tenant_id: activeTenant.id }).select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, metadata, created_at, updated_at, deleted_at').single()
+      ? await supabase.from('practice_email_settings').update(next).eq('id', current.id).eq('tenant_id', activeTenant.id).select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, patient_link_require_code, metadata, created_at, updated_at, deleted_at').single()
+      : await supabase.from('practice_email_settings').insert({ ...next, tenant_id: activeTenant.id }).select('id, tenant_id, practice_profile_id, appointment_booked_enabled, appointment_reminder_enabled, invoice_available_enabled, statement_available_enabled, payment_due_enabled, reminder_offset_hours, late_payment_first_offset_days, late_payment_repeat_interval_days, patient_link_require_code, metadata, created_at, updated_at, deleted_at').single()
     setSavingEmailSettings(false)
     if (result.error || !result.data) {
       showErrorNotice(result.error?.message ?? 'Email settings could not be saved.')
@@ -338,6 +339,7 @@ export function PracticeCommunicationTemplatesPage() {
               <label className="practice-number-toggle"><input type="checkbox" checked={emailSettings?.payment_due_enabled ?? true} disabled={!canEditTemplates || savingEmailSettings} onChange={(event) => saveEmailSettings({ payment_due_enabled: event.target.checked })} /><span>Late payment reminder</span></label>
               <label><span>First reminder days after due date</span><input key={`late-first-${emailSettings?.late_payment_first_offset_days ?? 3}`} type="number" min={1} max={90} defaultValue={emailSettings?.late_payment_first_offset_days ?? 3} disabled={!canEditTemplates || savingEmailSettings} onBlur={(event) => saveEmailSettings({ late_payment_first_offset_days: Number(event.target.value) })} /></label>
               <label><span>Repeat every days while unpaid</span><input key={`late-repeat-${emailSettings?.late_payment_repeat_interval_days ?? 14}`} type="number" min={1} max={90} defaultValue={emailSettings?.late_payment_repeat_interval_days ?? 14} disabled={!canEditTemplates || savingEmailSettings} onBlur={(event) => saveEmailSettings({ late_payment_repeat_interval_days: Number(event.target.value) })} /></label>
+              <label className="practice-number-toggle"><input type="checkbox" checked={emailSettings?.patient_link_require_code ?? false} disabled={!canEditTemplates || savingEmailSettings} onChange={(event) => saveEmailSettings({ patient_link_require_code: event.target.checked })} /><span>Ask for an email code before opening Patient Link</span></label>
             </div>
           )}
         </div>
