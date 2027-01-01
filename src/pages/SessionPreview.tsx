@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react'
+import { AppNoticeStack } from '../components/AppNoticeStack'
 import { SessionWrapUpWizard, type SessionWrapUpPreview } from '../components/SessionWrapUpWizard'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
 import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
+import { AppShell, MainContent, Topbar } from '../layout/AppShell'
+import { PracticeSidebar, practiceNavigationItems } from '../layout/PracticeSidebar'
 import { getDisplayedSessionStatus } from '../lib/sessionStatus'
 import type { WrapUpQueueItem } from '../lib/sessionWrapUp'
 import type { WrapUpStep } from '../lib/sessionWrapUp'
+import { appRoutes } from '../routes/appRoutes'
+
+const adminPreviewRoutes = appRoutes.filter((item) => item.showInNav !== false)
 
 const previewNow = new Date('2027-01-01T12:20:00.000Z')
 const timeZone = 'Africa/Johannesburg'
@@ -106,7 +112,42 @@ export function SessionPreviewPage() {
   }), [current.bookingStatus, current.endAt, current.sessionStatus, current.startAt])
 
   return (
-    <div className="booking-engine-page session-engine-page" style={{ padding: 18 }}>
+    <AppShell
+      sidebar={(
+        <PracticeSidebar
+          pathname="/bookings"
+          routes={adminPreviewRoutes}
+          practiceItems={practiceNavigationItems}
+          practiceName="Harbour Kids Therapy"
+          timeZone="Africa/Johannesburg"
+          displayName="Lebo Mokoena"
+          email="lebo@harbour.example"
+          roleLabel="Admin"
+          workspaceName="Harbour Kids Therapy"
+          onLogout={() => undefined}
+          hrefForPath={() => '/session-preview'}
+          defaultPracticeOpen
+        />
+      )}
+      topbar={(
+        <Topbar
+          title="Bookings"
+          actions={(
+            <div className="topbar-actions">
+              <AppNoticeStack
+                notices={[]}
+                firstName="Lebo"
+                timeZone="Africa/Johannesburg"
+                showGreeting
+                onDismissNotice={() => undefined}
+              />
+            </div>
+          )}
+        />
+      )}
+    >
+      <MainContent>
+    <div className="booking-engine-page session-engine-page">
       <Card className="practice-profile-form-card">
         <div className="practice-profile-form-header">
           <div className="session-patient-heading">
@@ -184,5 +225,7 @@ export function SessionPreviewPage() {
         />
       )}
     </div>
+      </MainContent>
+    </AppShell>
   )
 }
