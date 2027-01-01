@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
-import { SessionCompletionDialog, type CompletionTodoDraft } from '../components/SessionCompletionDialog'
+import { SessionWrapUpWizard, type SessionWrapUpPreview } from '../components/SessionWrapUpWizard'
+import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
 import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
 import { getDisplayedSessionStatus } from '../lib/sessionStatus'
+import type { WrapUpQueueItem } from '../lib/sessionWrapUp'
+import type { WrapUpStep } from '../lib/sessionWrapUp'
 
 const previewNow = new Date('2027-01-01T12:20:00.000Z')
 const timeZone = 'Africa/Johannesburg'
@@ -33,18 +36,66 @@ const previewSessions = [
   },
 ]
 
+const previewQueue: WrapUpQueueItem[] = [
+  {
+    sessionId: 'ses-ended',
+    bookingId: 'book-ended',
+    patientId: 'pat-cara',
+    patientName: 'Cara Nguyen',
+    startAt: '2027-01-01T10:00:00+02:00',
+    endAt: '2027-01-01T11:00:00+02:00',
+    sessionStatus: 'in_progress',
+    bookingStatus: 'confirmed',
+    invoiceStatus: 'draft',
+    processNoteOutstanding: true,
+  },
+  {
+    sessionId: 'ses-current',
+    bookingId: 'book-current',
+    patientId: 'pat-ben',
+    patientName: 'Ben Hart',
+    startAt: '2027-01-01T14:00:00+02:00',
+    endAt: '2027-01-01T15:00:00+02:00',
+    sessionStatus: 'completed',
+    bookingStatus: 'completed',
+    invoiceStatus: 'draft',
+    processNoteOutstanding: true,
+  },
+]
+
+function previewFixture(step: WrapUpStep): SessionWrapUpPreview {
+  return {
+    patientName: 'Cara Nguyen',
+    practiceName: 'Harbour Kids Therapy',
+    recipientEmail: 'jordan.nguyen@example.test',
+    destination: 'Added to the monthly statement',
+    invoiceLines: [
+      {
+        id: 'line-1',
+        procedure_name: 'Speech therapy session',
+        procedure_code: 'ST-45',
+        quantity: 1,
+        unit_price: 850,
+        line_total: 850,
+      },
+    ],
+    invoiceTotal: 850,
+    processNote: step === 'note' ? 'Cara used the visual schedule with one prompt and stayed with the home programme.' : '',
+    startStep: step,
+  }
+}
+
 export function SessionPreviewPage() {
   const params = new URLSearchParams(window.location.search)
+  const requestedStep = params.get('step')
+  const startStep: WrapUpStep = requestedStep === 'note' || requestedStep === 'feedback' || requestedStep === 'todos' || requestedStep === 'summary'
+    ? requestedStep
+    : 'invoice'
   const showDialog = params.get('dialog') !== '0'
-  const [dialogOpen, setDialogOpen] = useState(showDialog)
-  const [detailsOpen, setDetailsOpen] = useState(params.get('details') === '1')
-  const [processNote, setProcessNote] = useState('Ben settled quickly and practised the home programme with less prompting.')
-  const [todoTitle, setTodoTitle] = useState('Send home practice sheet')
-  const [todoDueDate, setTodoDueDate] = useState('2027-01-03')
-  const [todos, setTodos] = useState<CompletionTodoDraft[]>([
-    { id: 'todo-preview-1', title: 'Call parent after school', dueDate: '2027-01-02' },
-  ])
-  const current = previewSessions[1]
+  const showQueue = params.get('queue') === '1'
+  const [dialogOpen, setDialogOpen] = useState(showDialog && !showQueue)
+  const [queueOpen, setQueueOpen] = useState(showQueue)
+  const current = previewSessions[2]
   const displayed = useMemo(() => getDisplayedSessionStatus({
     sessionStatus: current.sessionStatus,
     bookingStatus: current.bookingStatus,
@@ -67,7 +118,8 @@ export function SessionPreviewPage() {
           </div>
           <div className="session-header-actions">
             <div className="patients-action-row">
-              <ButtonLink variant="secondary" to="/session-preview">Patient File</ButtonLink>
+              <ButtonLink variant="secondary" to="/session-preview?dialog=0">Patient File</ButtonLink>
+              <Button variant="secondary" onClick={() => setQueueOpen(true)}>Wrap up today</Button>
               <Button onClick={() => setDialogOpen(true)}>Completed</Button>
             </div>
             <div className="session-terminal-secondary-actions" aria-label="Other session outcomes">
@@ -105,41 +157,30 @@ export function SessionPreviewPage() {
         </div>
       </Card>
 
+      <div className="practice-side-panel-backdrop" role="presentation">
+        <section className="practice-side-panel practice-session-panel" role="dialog" aria-modal="true" aria-label="Session workspace">
+          <div className="modal-header">
+            <div><p>Session</p><h2>Session Workspace</h2></div>
+          </div>
+          <div className="practice-session-panel-body" style={{ padding: 16 }}>
+            <p className="session-wrapup-kicker">Fictional session drawer</p>
+            <h3>{current.patientName}</h3>
+            <p>This drawer stays open behind wrap-up so stacking can be checked. Completed opens the wrap-up wizard above this panel.</p>
+            <Button onClick={() => setDialogOpen(true)}>Completed</Button>
+          </div>
+        </section>
+      </div>
+
       {dialogOpen && (
-        <SessionCompletionDialog
-          intent="complete"
-          saving={false}
-          error=""
-          detailsOpen={detailsOpen}
-          actualStartAt="2027-01-01T14:00"
-          actualEndAt="2027-01-01T15:00"
-          attendanceOutcome="attended"
-          sessionOutcome="completed_as_planned"
-          attendanceOutcomes={['attended', 'partial_attendance']}
-          sessionOutcomes={['completed_as_planned', 'completed_with_changes', 'follow_up_required']}
-          canWriteProcessNote
-          processNote={processNote}
-          processNoteLocked={false}
-          todoTitle={todoTitle}
-          todoDueDate={todoDueDate}
-          todos={todos}
+        <SessionWrapUpWizard
+          preview={previewFixture(startStep)}
           onClose={() => setDialogOpen(false)}
-          onToggleDetails={() => setDetailsOpen((currentOpen) => !currentOpen)}
-          onActualStartAtChange={() => undefined}
-          onActualEndAtChange={() => undefined}
-          onAttendanceOutcomeChange={() => undefined}
-          onSessionOutcomeChange={() => undefined}
-          onProcessNoteChange={setProcessNote}
-          onTodoTitleChange={setTodoTitle}
-          onTodoDueDateChange={setTodoDueDate}
-          onAddTodo={() => {
-            if (!todoTitle.trim()) return
-            setTodos((currentTodos) => [...currentTodos, { id: `todo-${currentTodos.length + 1}`, title: todoTitle.trim(), dueDate: todoDueDate }])
-            setTodoTitle('')
-            setTodoDueDate('')
-          }}
-          onRemoveTodo={(id) => setTodos((currentTodos) => currentTodos.filter((todo) => todo.id !== id))}
-          onSubmit={() => setDialogOpen(false)}
+        />
+      )}
+      {queueOpen && (
+        <WrapUpTodayQueue
+          previewItems={previewQueue}
+          onClose={() => setQueueOpen(false)}
         />
       )}
     </div>

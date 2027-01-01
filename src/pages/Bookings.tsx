@@ -16,6 +16,7 @@ import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus
 import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
+import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
 import { SessionsPage } from './Sessions'
 
 type BookingRow = Database['public']['Tables']['bookings']['Row']
@@ -750,6 +751,8 @@ export function BookingsPage() {
   const [isEditorOpen, setIsEditorOpen] = useState(false)
   const [isEditorDirty, setIsEditorDirty] = useState(false)
   const [sessionPanelBookingId, setSessionPanelBookingId] = useState<string | null>(null)
+  const [wrapUpTodayOpen, setWrapUpTodayOpen] = useState(false)
+  const [workspaceReload, setWorkspaceReload] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [hoveredCalendarSlot, setHoveredCalendarSlot] = useState<CalendarHoverSlot | null>(null)
   const [inlinePatientOpen, setInlinePatientOpen] = useState(false)
@@ -1164,7 +1167,7 @@ export function BookingsPage() {
     return () => {
       isMounted = false
     }
-  }, [activeTenant?.id, canReadInternalNotes, canReadInvoiceStatus, canReadPricing])
+  }, [activeTenant?.id, canReadInternalNotes, canReadInvoiceStatus, canReadPricing, workspaceReload])
 
   useEffect(() => {
     if (!selectedBookingId) return
@@ -2113,6 +2116,7 @@ export function BookingsPage() {
             <button className={calendarMode === 'week' ? 'active' : ''} type="button" onClick={() => setCalendarMode('week')}>Week</button>
           </div>
           <button className={filtersOpen ? 'active' : ''} type="button" onClick={() => setFiltersOpen((current) => !current)}>Filters</button>
+          <Button variant="secondary" onClick={() => setWrapUpTodayOpen(true)}>Wrap up today</Button>
           {canManageBookings && <Button onClick={() => startNewBooking()}>Add Booking</Button>}
         </div>
         {!canManageBookings && <span className="practice-calendar-readonly">Read only</span>}
@@ -2561,6 +2565,16 @@ export function BookingsPage() {
             </div>
           </section>
         </div>
+      )}
+
+      {wrapUpTodayOpen && (
+        <WrapUpTodayQueue
+          onClose={() => {
+            setWrapUpTodayOpen(false)
+            setWorkspaceReload((current) => current + 1)
+          }}
+          onQueueChange={() => setWorkspaceReload((current) => current + 1)}
+        />
       )}
 
       {sessionPanelBookingId && (

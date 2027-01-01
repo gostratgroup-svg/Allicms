@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { SessionCompletionDialog, type CompletionTodoDraft } from '../components/SessionCompletionDialog'
+import { SessionWrapUpWizard } from '../components/SessionWrapUpWizard'
 import { Button, ButtonLink, Card, StatusBadge, SearchBar, Tabs } from '../components/ui'
 import { FinanceIcon, MailIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { FeedbackCommunicationComposer, FeedbackCommunicationList } from '../components/patients/FeedbackCommunicationComposer'
@@ -71,6 +71,12 @@ type CompletionForm = {
   attendance_outcome: string
   session_outcome: string
   operational_summary: string
+}
+
+type CompletionTodoDraft = {
+  id: string
+  title: string
+  dueDate: string
 }
 
 type SessionDetailsForm = {
@@ -368,6 +374,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     session_outcome: 'completed_as_planned',
     operational_summary: '',
   })
+  const [wrapUpOpen, setWrapUpOpen] = useState(false)
   const [completionIntent, setCompletionIntent] = useState<'complete' | 'confirm_invoice' | null>(null)
   const [completionDetailsOpen, setCompletionDetailsOpen] = useState(false)
   const [completionProcessNote, setCompletionProcessNote] = useState('')
@@ -866,6 +873,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
 
   useEffect(() => {
     setSelectedSection('notes')
+    setWrapUpOpen(false)
     setCompletionIntent(null)
     setCompletionDetailsOpen(false)
     setCompletionProcessNote('')
@@ -2002,7 +2010,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                     >{validateEligibleBooking(selectedItem.booking) ? 'Session unavailable' : 'Create Session'}</Button>
                   )}
                   {selectedSession && canCompleteSession && !isTerminalSession(selectedSession.session_status) && (
-                    <Button disabled={saving} onClick={() => void openCompletionDialog('complete')}>Completed</Button>
+                    <Button disabled={saving} onClick={() => setWrapUpOpen(true)}>Completed</Button>
                   )}
                 </div>
                 {selectedSession && canCompleteSession && !isTerminalSession(selectedSession.session_status) && (
@@ -2100,7 +2108,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                   <span title={hasUnsavedProcedureChanges ? 'Save delivered service changes before confirming the invoice' : selectedSession.session_status === 'completed' ? 'Confirm this invoice' : 'Confirm clinical completion, then confirm this invoice'}>
                     <Button
                       disabled={saving || !hasBillableDeliveredServices || hasUnsavedProcedureChanges}
-                      onClick={() => selectedSession.session_status === 'completed' ? void confirmSessionInvoice() : void openCompletionDialog('confirm_invoice')}
+                      onClick={() => setWrapUpOpen(true)}
                     >
                       {saving ? 'Confirming' : 'Confirm Invoice'}
                     </Button>
@@ -2263,36 +2271,18 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
 
         </div>
       </div>
-      {completionIntent && selectedSession && (
-        <SessionCompletionDialog
-          intent={completionIntent}
-          saving={saving}
-          error={completionError}
-          detailsOpen={completionDetailsOpen}
-          actualStartAt={completionForm.actual_start_at}
-          actualEndAt={completionForm.actual_end_at}
-          attendanceOutcome={completionForm.attendance_outcome}
-          sessionOutcome={completionForm.session_outcome}
-          attendanceOutcomes={attendanceOutcomes}
-          sessionOutcomes={sessionOutcomes}
-          canWriteProcessNote={canViewClinical}
-          processNote={completionProcessNote}
-          processNoteLocked={completionProcessNoteLocked}
-          todoTitle={completionTodoTitle}
-          todoDueDate={completionTodoDueDate}
-          todos={completionTodos}
-          onClose={() => { if (!saving) resetCompletionDialog() }}
-          onToggleDetails={() => setCompletionDetailsOpen((current) => !current)}
-          onActualStartAtChange={(value) => setCompletionForm((current) => ({ ...current, actual_start_at: value }))}
-          onActualEndAtChange={(value) => setCompletionForm((current) => ({ ...current, actual_end_at: value }))}
-          onAttendanceOutcomeChange={(value) => setCompletionForm((current) => ({ ...current, attendance_outcome: value }))}
-          onSessionOutcomeChange={(value) => setCompletionForm((current) => ({ ...current, session_outcome: value }))}
-          onProcessNoteChange={setCompletionProcessNote}
-          onTodoTitleChange={setCompletionTodoTitle}
-          onTodoDueDateChange={setCompletionTodoDueDate}
-          onAddTodo={addCompletionTodo}
-          onRemoveTodo={(id) => setCompletionTodos((current) => current.filter((todo) => todo.id !== id))}
-          onSubmit={() => completionIntent === 'confirm_invoice' ? void confirmSessionInvoice() : void completeSession()}
+      {wrapUpOpen && selectedSession && (
+        <SessionWrapUpWizard
+          sessionId={selectedSession.id}
+          bookingId={selectedBooking?.id ?? selectedSession.booking_id}
+          onClose={() => {
+            setWrapUpOpen(false)
+            void refreshSessionRecords(selectedSession.id)
+          }}
+          onSessionCompleted={onSessionStatusChange}
+          onInvoiceChange={onInvoiceChange}
+          onClinicalNoteChange={onClinicalNoteChange}
+          onProcessNoteSkipChange={onProcessNoteSkipChange}
         />
       )}
     </div>
