@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
 import { Button, ButtonLink, Card, ModalCloseButton, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
+import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import {
   confirmableInvoiceStatuses,
@@ -800,6 +801,14 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   const [voidDialogOpen, setVoidDialogOpen] = useState(false)
   const [voidReason, setVoidReason] = useState('')
   const [documentActionId, setDocumentActionId] = useState('')
+
+  useEffect(() => {
+    if (actionError) showErrorNotice(actionError)
+  }, [actionError])
+
+  useEffect(() => {
+    if (successMessage) showSuccessNotice(successMessage)
+  }, [successMessage])
 
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
   const responsiblePartyById = useMemo(() => new Map(responsibleParties.map((party) => [party.id, party])), [responsibleParties])
@@ -2399,12 +2408,6 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
 
   return (
     <div className="finance-workspace">
-      {(actionError || successMessage) && (
-        <div className={`finance-message ${actionError ? 'error' : 'success'}`}>
-          {actionError || successMessage}
-        </div>
-      )}
-
       {!embeddedPatientAccountId && <div className="page-toolbar finance-toolbar-row">
         <Tabs
           className="finance-tabs"

@@ -2,13 +2,11 @@ import { CloseIcon } from './icons'
 import type { AppNotice } from '../lib/appNotice'
 
 type TopbarNoticeProps = {
-  notice: AppNotice | null
+  notice: AppNotice
   onDismiss: () => void
 }
 
 export function TopbarNotice({ notice, onDismiss }: TopbarNoticeProps) {
-  if (!notice) return null
-
   return (
     <div className={`topbar-notice ${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>
       <span>{notice.message}</span>

@@ -119,13 +119,11 @@ export function OverviewPreviewPage() {
 
   return (
     <div className="overview-dashboard" style={{ padding: 16, maxWidth: 980, margin: '0 auto' }}>
-      <div className="topbar-actions" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
-        <div className="topbar-overview-date">
-          <span>Monday, 28 December 2026</span>
-          <IconButton label="Refresh overview" title="Refresh">
-            <RefreshIcon size={16} />
-          </IconButton>
-        </div>
+      <div className="topbar-heading" style={{ marginBottom: 12 }}>
+        <h1>Overview</h1>
+        <IconButton className="topbar-refresh" label="Refresh overview" title="Refresh">
+          <RefreshIcon size={16} />
+        </IconButton>
       </div>
       <Card className="overview-welcome-card">
         <div>
