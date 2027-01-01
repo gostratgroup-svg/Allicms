@@ -796,6 +796,10 @@ export function PatientsPage() {
     if (!resolved.section) return
     setSelectedSection(resolved.section)
     if (resolved.caseSection) setSelectedCaseSection(resolved.caseSection)
+    const requestedDetails = searchParams.get('details')
+    if (requestedDetails === 'responsible' || requestedDetails === 'contact' || requestedDetails === 'patient') {
+      setSelectedDetailsSection(requestedDetails)
+    }
   }, [canViewClinical, canViewFeedback, canViewFinance, searchParams])
 
   useEffect(() => {
