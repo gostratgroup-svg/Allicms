@@ -1668,9 +1668,12 @@ export function PatientsPage() {
                     </Card>
                   </div>
 
-                  <Card className="patient-overview-note-card">
+                  <Card className="patient-overview-note-card" aria-labelledby="booking-intake-note-heading">
                     <div className="patient-overview-card-heading">
-                      <div><span>Internal note</span><h3>Booking intake note</h3></div>
+                      <div>
+                        <span>Internal note</span>
+                        <h3 id="booking-intake-note-heading">Booking intake note</h3>
+                      </div>
                       {canEditInternalNote && (
                         <button
                           type="button"

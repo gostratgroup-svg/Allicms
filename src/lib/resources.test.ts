@@ -16,11 +16,13 @@ test('share URLs keep files and lists on the public resource route', () => {
   const resources = fictionalPracticeResources()
   const file = resources.find((resource) => resource.resource_type === 'file' && resource.is_active)!
   const list = resources.find((resource) => resource.resource_type === 'list')!
+  const document = resources.find((resource) => resource.resource_type === 'document')!
   const link = resources.find((resource) => resource.resource_type === 'link')!
   const video = resources.find((resource) => resource.resource_type === 'video')!
 
   assert.equal(getResourceShareUrl(file, 'https://app.allidesk.co.za'), `https://app.allidesk.co.za/r/${file.share_token}`)
   assert.equal(getResourceShareUrl(list, 'https://app.allidesk.co.za'), `https://app.allidesk.co.za/r/${list.share_token}`)
+  assert.equal(getResourceShareUrl(document, 'https://app.allidesk.co.za'), `https://app.allidesk.co.za/r/${document.share_token}`)
   assert.equal(getResourceShareUrl(link, 'https://app.allidesk.co.za'), link.source_url)
   assert.equal(getResourceShareUrl(video, 'https://app.allidesk.co.za'), video.source_url)
 })

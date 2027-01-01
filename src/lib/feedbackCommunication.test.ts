@@ -9,6 +9,7 @@ import {
   uniqueFeedbackEmails,
   validateFeedbackAttachment,
 } from './feedbackCommunication.ts'
+import { fictionalPracticeResources, toShareableResource } from './resources.ts'
 
 test('feedback email status uses the no-email wording from Case Management', () => {
   assert.equal(formatFeedbackEmailStatus('not_emailed_no_email'), 'Not emailed: no email on file')
@@ -54,6 +55,13 @@ test('feedback recipients prefill the patient email and list saved contacts', ()
   assert.deepEqual(defaultFeedbackRecipients(patient, contacts), [{ email: 'ami.cole@example.test', label: 'Ami' }])
   assert.equal(listFeedbackRecipientOptions(patient, contacts).length, 3)
   assert.deepEqual(uniqueFeedbackEmails(['Ami.Cole@example.test', 'ami.cole@example.test']), ['ami.cole@example.test'])
+})
+
+test('feedback resource attachments use the public share route for documents', () => {
+  const document = fictionalPracticeResources().find((resource) => resource.resource_type === 'document')
+  assert.ok(document)
+  const shareable = toShareableResource(document, 'https://app.allidesk.co.za')
+  assert.equal(shareable.shareUrl, `https://app.allidesk.co.za/r/${document.share_token}`)
 })
 
 test('feedback attachments accept pdf, docx and images under 10 MB', () => {

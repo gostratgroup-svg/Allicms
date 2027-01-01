@@ -242,7 +242,8 @@ const previewHistory = [
 export function PatientFilePreviewPage() {
   const params = new URLSearchParams(window.location.search)
   const requested = (params.get('section') ?? 'process_notes') as PatientCaseSection
-  const [section, setSection] = useState<PatientWorkspaceSection>('case_management')
+  const requestedWorkspace = params.get('tab') === 'overview' ? 'overview' : 'case_management'
+  const [section, setSection] = useState<PatientWorkspaceSection>(requestedWorkspace)
   const [caseSection, setCaseSection] = useState<PatientCaseSection>(requested)
   const [feedbackItems, setFeedbackItems] = useState(previewFeedback)
   const workspaceTabs = useMemo(() => ([
@@ -268,7 +269,47 @@ export function PatientFilePreviewPage() {
           items={workspaceTabs}
         />
       </div>
-      {section === 'case_management' ? (
+      {section === 'overview' ? (
+        <div className="patient-overview-workspace">
+          <div className="patient-overview-details-grid">
+            <section className="ui-card patient-overview-card">
+              <div className="patient-overview-card-heading">
+                <div><span>Patient details</span><h3>Amina Cole</h3></div>
+              </div>
+              <dl className="patient-overview-detail-list">
+                <div><dt>Patient number</dt><dd>PT-1042</dd></div>
+                <div><dt>Date of birth</dt><dd>12/04/2016</dd></div>
+                <div><dt>Cellphone</dt><dd>021 000 0101</dd></div>
+                <div><dt>Email</dt><dd>Not captured</dd></div>
+              </dl>
+            </section>
+            <section className="ui-card patient-overview-card">
+              <div className="patient-overview-card-heading">
+                <div>
+                  <span>Parent / Guardian</span>
+                  <h3>Jordan Cole</h3>
+                </div>
+              </div>
+              <dl className="patient-overview-detail-list">
+                <div><dt>Relationship</dt><dd>Parent</dd></div>
+                <div><dt>Cellphone</dt><dd>021 000 0102</dd></div>
+                <div><dt>Email</dt><dd>jordan.cole@example.test</dd></div>
+                <div><dt>Contact type</dt><dd>Primary contact</dd></div>
+              </dl>
+            </section>
+          </div>
+          <section className="ui-card patient-overview-note-card" aria-labelledby="booking-intake-note-heading">
+            <div className="patient-overview-card-heading">
+              <div>
+                <span>Internal note</span>
+                <h3 id="booking-intake-note-heading">Booking intake note</h3>
+              </div>
+            </div>
+            <p>Referral from school. Assessment for speech delay and classroom listening.</p>
+            <small>Internal practice information. Never shared through Patient Link.</small>
+          </section>
+        </div>
+      ) : section === 'case_management' ? (
         <PatientCaseManagement
           patient={previewPatient}
           tenantId="tenant-harbour"

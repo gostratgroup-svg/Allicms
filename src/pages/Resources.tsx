@@ -4,8 +4,16 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { BrandedDocument } from '../components/resources/BrandedDocument'
+import { DocumentEditor } from '../components/resources/DocumentEditor'
 import { ResourcePicker } from '../components/resources/ResourcePicker'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
+import { documentPlainText, sanitizeDocumentHtml } from '../lib/documentHtml'
+import {
+  fictionalPracticeDocumentBranding,
+  loadPracticeDocumentBranding,
+  type PracticeDocumentBranding,
+} from '../lib/practiceDocumentBranding'
 import { formatFileSize } from '../lib/storageDocuments'
 import {
   archivePracticeResource,
@@ -31,7 +39,6 @@ import {
   parseListLines,
   parseTags,
   renderResourcesEmailHtml,
-  toShareableResource,
   videoThumbnailUrl,
   type PracticeResource,
   type ResourceDraft,
@@ -57,6 +64,8 @@ function draftFromResource(resource: PracticeResource | null): ResourceDraft {
     category: resource.category ?? '',
     tags: formatTags(resource.tags),
     body_text: resource.body_text ?? '',
+    body_html: resource.body_html ?? '',
+    body_json: resource.body_json ?? null,
     source_url: resource.source_url ?? '',
   }
 }
@@ -147,6 +156,7 @@ export function ResourcesPage() {
   const [previewUrl, setPreviewUrl] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [picked, setPicked] = useState<ShareableResource[]>([])
+  const [branding, setBranding] = useState<PracticeDocumentBranding>(fictionalPracticeDocumentBranding())
 
   const loadResources = useCallback(async () => {
     setLoading(true)
@@ -154,6 +164,7 @@ export function ResourcesPage() {
 
     if (fixtureMode) {
       setResources(fictionalPracticeResources())
+      setBranding(fictionalPracticeDocumentBranding())
       setLoading(false)
       return
     }
@@ -171,7 +182,12 @@ export function ResourcesPage() {
     }
 
     try {
-      setResources(await loadPracticeResources(supabase, activeTenant.id))
+      const [rows, nextBranding] = await Promise.all([
+        loadPracticeResources(supabase, activeTenant.id),
+        loadPracticeDocumentBranding(supabase, activeTenant.id, activeTenant.practice_name),
+      ])
+      setResources(rows)
+      setBranding(nextBranding)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Resources could not be loaded.'
       setLoadError(/practice_resources|schema cache|does not exist/i.test(message)
@@ -181,7 +197,7 @@ export function ResourcesPage() {
     } finally {
       setLoading(false)
     }
-  }, [activeTenant?.id, fixtureMode])
+  }, [activeTenant?.id, activeTenant?.practice_name, fixtureMode])
 
   useEffect(() => {
     void loadResources()
@@ -228,7 +244,13 @@ export function ResourcesPage() {
         description: draft.description.trim() || null,
         category: draft.category.trim() || null,
         tags: parseTags(draft.tags),
-        body_text: draft.resource_type === 'list' ? draft.body_text.trim() : null,
+        body_text: draft.resource_type === 'list'
+          ? draft.body_text.trim()
+          : draft.resource_type === 'document'
+            ? documentPlainText(draft.body_html)
+            : null,
+        body_html: draft.resource_type === 'document' ? sanitizeDocumentHtml(draft.body_html) : null,
+        body_json: draft.resource_type === 'document' ? draft.body_json : null,
         source_url: draft.resource_type === 'link' || draft.resource_type === 'video' ? draft.source_url.trim() : null,
         storage_bucket: draft.resource_type === 'file' ? 'practice-resources' : null,
         storage_path: draft.resource_type === 'file' ? `tenant/tenant-harbour-kids/resources/${editing?.id ?? 'new'}/file` : null,
@@ -333,7 +355,7 @@ export function ResourcesPage() {
   }
 
   if (loading) {
-    return <LoadingState title="Loading resources" description="Preparing files, links, videos and lists for this practice." />
+    return <LoadingState title="Loading resources" description="Preparing files, links, videos, lists and documents for this practice." />
   }
 
   if (loadError) {
@@ -385,7 +407,7 @@ export function ResourcesPage() {
       {visibleResources.length === 0 ? (
         <EmptyState
           title="No resources yet"
-          description="Add files, links, videos or checklists that staff can share with patients."
+          description="Add files, links, videos, checklists or documents that staff can share with patients."
           actions={canManage ? <Button onClick={openCreate}>Add resource</Button> : undefined}
         />
       ) : (
@@ -404,7 +426,7 @@ export function ResourcesPage() {
                   )}
                   <span className="resource-card-copy">
                     <strong>{resource.title}</strong>
-                    <small>{resource.description || resource.original_filename || resource.source_url || 'No description'}</small>
+                    <small>{resource.description || resource.original_filename || resource.source_url || (resource.resource_type === 'document' ? documentPlainText(resource.body_html).slice(0, 90) : '') || 'No description'}</small>
                     <span className="resource-meta">
                       <StatusBadge tone={resource.is_active ? 'success' : 'neutral'}>
                         {resource.is_active ? 'Active' : 'Archived'}
@@ -416,7 +438,12 @@ export function ResourcesPage() {
                   </span>
                 </button>
                 <div className="resource-card-actions">
-                  <Button variant="ghost" onClick={() => void openPreview(resource)}>Open</Button>
+                  <Button variant="ghost" onClick={() => void openPreview(resource)}>{resource.resource_type === 'document' ? 'Preview' : 'Open'}</Button>
+                  {resource.resource_type === 'document' && (
+                    <Button variant="ghost" onClick={() => {
+                      void openPreview(resource).then(() => window.setTimeout(() => window.print(), 50))
+                    }}>Print</Button>
+                  )}
                   <Button variant="ghost" onClick={() => void copyShareLink(resource)}>Copy link</Button>
                   {canManage && resource.is_active && <Button variant="ghost" onClick={() => openEdit(resource)}>Edit</Button>}
                   {canManage && resource.is_active && <Button variant="ghost" onClick={() => void archiveResource(resource)}>Archive</Button>}
@@ -428,7 +455,60 @@ export function ResourcesPage() {
         </div>
       )}
 
-      {editorOpen && (
+      {editorOpen && draft.resource_type === 'document' && (
+        <div className="document-editor-overlay" role="dialog" aria-modal="true" aria-labelledby="document-editor-title">
+          <form className="document-editor-page" onSubmit={(event) => void saveResource(event)}>
+            <header className="document-editor-header">
+              <div>
+                <p>Resources</p>
+                <h2 id="document-editor-title">{editing ? 'Edit document' : 'New document'}</h2>
+              </div>
+              <div className="resource-form-actions">
+                <Button variant="secondary" onClick={closeEditor} disabled={saving}>Cancel</Button>
+                <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save document'}</Button>
+              </div>
+            </header>
+            <div className="document-editor-fields">
+              <label>
+                <span>Title</span>
+                <input value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} required />
+              </label>
+              <label>
+                <span>Type</span>
+                <select
+                  value={draft.resource_type}
+                  disabled={Boolean(editing)}
+                  onChange={(event) => setDraft((current) => ({ ...current, resource_type: event.target.value as ResourceType }))}
+                >
+                  {RESOURCE_TYPES.map((type) => (
+                    <option value={type} key={type}>{RESOURCE_TYPE_LABELS[type]}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="wide-field">
+                <span>Short description</span>
+                <input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} />
+              </label>
+              <label>
+                <span>Category</span>
+                <input value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} />
+              </label>
+              <label>
+                <span>Tags</span>
+                <input value={draft.tags} placeholder="home programme, school" onChange={(event) => setDraft((current) => ({ ...current, tags: event.target.value }))} />
+              </label>
+            </div>
+            <DocumentEditor
+              value={draft.body_html}
+              jsonValue={draft.body_json}
+              disabled={saving}
+              onChange={(html, json) => setDraft((current) => ({ ...current, body_html: html, body_json: json }))}
+            />
+          </form>
+        </div>
+      )}
+
+      {editorOpen && draft.resource_type !== 'document' && (
         <ResourceModal
           eyebrow="Resources"
           title={editing ? 'Edit resource' : 'Add resource'}
@@ -494,7 +574,30 @@ export function ResourcesPage() {
         </ResourceModal>
       )}
 
-      {preview && (
+      {preview && preview.resource_type === 'document' && (
+        <div className="document-preview-overlay" role="dialog" aria-modal="true" aria-labelledby="document-preview-title">
+          <div className="document-preview-toolbar no-print">
+            <div>
+              <p>Staff preview</p>
+              <h2 id="document-preview-title">{preview.title}</h2>
+            </div>
+            <div className="resource-form-actions">
+              <Button variant="secondary" onClick={() => setPreview(null)}>Close</Button>
+              <Button variant="secondary" onClick={() => void copyShareLink(preview)}>Copy share link</Button>
+              <Button onClick={() => window.print()}>Print</Button>
+            </div>
+          </div>
+          <BrandedDocument
+            title={preview.title}
+            html={preview.body_html ?? ''}
+            description={preview.description}
+            branding={branding}
+            showActions={false}
+          />
+        </div>
+      )}
+
+      {preview && preview.resource_type !== 'document' && (
         <ResourceModal
           eyebrow={RESOURCE_TYPE_LABELS[preview.resource_type]}
           title={preview.title}
