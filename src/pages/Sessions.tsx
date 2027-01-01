@@ -5,6 +5,9 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { SessionWrapUpWizard } from '../components/SessionWrapUpWizard'
+import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
+import { BookingFormsPanel } from '../components/BookingFormsPanel'
+import { PatientFormAnswersCard } from '../components/PatientFormAnswersCard'
 import { Button, ButtonLink, Card, StatusBadge, SearchBar, Tabs } from '../components/ui'
 import { FinanceIcon, MailIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { FeedbackCommunicationComposer, FeedbackCommunicationList } from '../components/patients/FeedbackCommunicationComposer'
@@ -2059,6 +2062,19 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
               </div>
             )}
 
+            {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} bookingId={selectedBooking?.id} />}
+            {selectedBooking && (
+              <BookingFormsPanel
+                tenantId={activeTenant?.id}
+                patientId={selectedPatient?.id}
+                bookingId={selectedBooking.id}
+                canEdit
+              />
+            )}
+            {selectedPatient && sessions.filter((session) => session.patient_id === selectedPatient.id && session.session_status === 'completed').length === 0 && (
+              <PatientFormAnswersCard patientId={selectedPatient.id} />
+            )}
+
             {selectedSection === 'details' && (selectedBooking ? (isEditingSessionDetails && selectedSession ? (
               <div className="settings-form-grid booking-form-grid session-details-editor">
                 <label><span>Patient</span><input value={formatPatientName(selectedPatient)} readOnly /></label>
@@ -2100,7 +2116,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 </div>
               </div>
               <div className="session-finance-actions">
-                {canConfirmSessionInvoice && selectedSession && isPostSessionTime && !['cancelled', 'no_show'].includes(selectedSession.session_status) && !selectedInvoice?.issued_at && (!selectedInvoice || ['draft', 'ready_to_confirm'].includes(selectedInvoice.invoice_status)) && (
+                {canConfirmSessionInvoice && selectedSession && isPostSessionTime && !['cancelled', 'no_show'].includes(selectedSession.session_status) && !selectedInvoice?.issued_at && (!selectedInvoice || ['draft', 'review_required', 'ready_to_confirm'].includes(selectedInvoice.invoice_status)) && (
                   <span title={hasUnsavedProcedureChanges ? 'Save delivered service changes before confirming the invoice' : selectedSession.session_status === 'completed' ? 'Confirm this invoice' : 'Confirm clinical completion, then confirm this invoice'}>
                     <Button
                       disabled={saving || !hasBillableDeliveredServices || hasUnsavedProcedureChanges}
@@ -2113,8 +2129,8 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 {canConfirmSessionInvoice && selectedInvoice?.invoice_status === 'confirmed' && !selectedInvoice.issued_at && (
                   <Button disabled={saving} onClick={issueSessionInvoice}>{saving ? 'Issuing' : 'Issue Invoice'}</Button>
                 )}
-                {canViewFinance && selectedInvoice?.invoice_status === 'review_required' && (
-                  <ButtonLink variant="secondary" to={`/finance?invoice=${selectedInvoice.id}`}>Review Invoice</ButtonLink>
+                {canConfirmSessionInvoice && selectedInvoice?.invoice_status === 'review_required' && !selectedInvoice.issued_at && (
+                  <Button variant="secondary" disabled={saving} onClick={() => setWrapUpOpen(true)}>Fix billing and confirm</Button>
                 )}
               </div>
             </Card>

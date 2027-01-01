@@ -550,6 +550,82 @@
   font-weight: 500;
 }
 
+.patient-number-with-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.patient-link-copy-button {
+  width: 28px;
+  height: 28px;
+}
+
+.patient-link-access-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+}
+
+.patient-link-access-controls span {
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.patient-link-access-controls div {
+  display: flex;
+  gap: 8px;
+}
+
+.practice-location-cards .patient-list-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 82px;
+  padding: 8px 10px 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.practice-location-cards .patient-list-row.active,
+.practice-location-cards .patient-list-row:hover {
+  border-color: rgba(153, 153, 237, 0.72);
+  background: #fbfbfe;
+  box-shadow: var(--shadow-card);
+}
+
+.practice-location-cards .patient-list-row > button:first-child {
+  min-height: 0;
+  padding: 4px 12px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.practice-location-cards .patient-list-row .patient-link-copy-button {
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  box-shadow: none;
+}
+
 .patients-detail-tabs {
   justify-self: start;
   max-width: 100%;
@@ -692,7 +768,13 @@
   font-weight: 500;
 }
 
-.patients-feedback-chip button,
+.patients-feedback-chip .close-button {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+}
+
 .patients-feedback-add-contact,
 .patients-history-expand {
   border: 0;

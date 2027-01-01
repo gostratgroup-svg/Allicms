@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { MailIcon, PaperclipIcon, PlusIcon } from '../icons'
 import { RichTextComposer } from '../RichTextComposer'
 import { ResourcePicker } from '../resources/ResourcePicker'
-import { Button, ButtonLink, Card, ModalCloseButton } from '../ui'
+import { CloseButton } from '../CloseButton'
+import { Button, ButtonLink, Card } from '../ui'
 import { useAuth } from '../../auth/AuthContext'
 import { showErrorNotice, showSuccessNotice } from '../../lib/appNotice'
 import {
@@ -255,7 +256,7 @@ export function FeedbackCommunicationComposer({
             <h3>Feedback & Communication</h3>
             <span className="patients-composer-pill">Sent to patient by email</span>
           </div>
-          <ModalCloseButton label="Close Feedback & Communication" disabled={sending} onClick={reset} />
+          <CloseButton label="Close Feedback & Communication" disabled={sending} onClick={reset} />
         </div>
       )}
       {error && <p className="patients-case-error" role="alert">{error}</p>}
@@ -265,7 +266,7 @@ export function FeedbackCommunicationComposer({
           {recipients.map((recipient) => (
             <span className="patients-feedback-chip" key={recipient.email}>
               {recipient.label === recipient.email ? recipient.email : `${recipient.label} · ${recipient.email}`}
-              <button type="button" aria-label={`Remove ${recipient.email}`} disabled={sending} onClick={() => removeRecipient(recipient.email)}>×</button>
+              <CloseButton size="sm" label={`Remove ${recipient.email}`} disabled={sending} onClick={() => removeRecipient(recipient.email)} />
             </span>
           ))}
           <button className="patients-feedback-add-contact" type="button" disabled={sending} onClick={() => setPickerOpen((current) => !current)}>
@@ -327,7 +328,7 @@ export function FeedbackCommunicationComposer({
         {resources.map((resource) => (
           <span className="patients-feedback-chip" key={resource.id}>
             {resource.title}
-            <button type="button" aria-label={`Remove ${resource.title}`} disabled={sending} onClick={() => setResources((current) => current.filter((item) => item.id !== resource.id))}>×</button>
+            <CloseButton size="sm" label={`Remove ${resource.title}`} disabled={sending} onClick={() => setResources((current) => current.filter((item) => item.id !== resource.id))} />
           </span>
         ))}
       </div>

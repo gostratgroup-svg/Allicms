@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, ModalCloseButton, SearchBar, StatusBadge } from '../components/ui'
+import { CloseButton } from '../components/CloseButton'
+import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import {
   createSuperAdminTenant,
@@ -164,6 +166,7 @@ export function SuperAdminPage() {
 }
 
 function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => Promise<void> }) {
+  useEscapeToClose(onClose)
   const [practiceName, setPracticeName] = useState('')
   const [tradingName, setTradingName] = useState('')
   const [contactName, setContactName] = useState('')
@@ -210,7 +213,7 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
             <p>Super Admin</p>
             <h2>New Practice</h2>
           </div>
-          <ModalCloseButton label="Close create practice" onClick={onClose} />
+          <CloseButton label="Close create practice" onClick={onClose} />
         </div>
         <form onSubmit={(event) => void handleSubmit(event)}>
           <div className="modal-body super-admin-form-grid">

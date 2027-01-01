@@ -130,6 +130,7 @@ test('reschedule and reminder copy stays non-clinical', () => {
 
 test('patient link urls accept only the public identifier', () => {
   assert.equal(patientLinkUrl('abc_def-12'), 'https://allidesk.co.za/p/abc_def-12')
+  assert.equal(patientLinkUrl('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), 'https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
   assert.equal(patientLinkUrl('../token'), '')
   assert.equal(patientLinkUrl('otp-token'), '')
   assert.equal(patientLinkUrl('short'), '')

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BookingIntakeNoteField } from '../components/BookingIntakeNoteField'
+import { CloseButton } from '../components/CloseButton'
 import { Button, Card } from '../components/ui'
 import { PATIENT_EMAIL_HELPER_TEXT } from '../lib/notifications/bookingContact'
 
@@ -12,12 +13,16 @@ export function BookingsPreviewPage() {
   const [phone, setPhone] = useState('021 000 0142')
   const [intakeNote, setIntakeNote] = useState('Referral from school. Assessment for speech delay and classroom listening.')
   const savedNote = 'Referral from school. Assessment for speech delay and classroom listening.'
+  const [open, setOpen] = useState(true)
 
   return (
     <div className="practice-bookings-page" style={{ padding: 16, maxWidth: 760, margin: '0 auto' }}>
+      {!open && <Button onClick={() => setOpen(true)}>Open booking dialog</Button>}
+      {open && (
       <section className="practice-side-panel practice-booking-panel" role="dialog" aria-modal="true" aria-label="New booking" style={{ position: 'relative', width: '100%', maxWidth: '100%' }}>
         <div className="modal-header">
           <div><h2>New Booking</h2></div>
+          <CloseButton label="Close booking editor" onClick={() => setOpen(false)} />
         </div>
         <div className="modal-body booking-editor-stack">
           <Card className="practice-profile-form-card">
@@ -81,6 +86,7 @@ export function BookingsPreviewPage() {
           </Card>
         </div>
       </section>
+      )}
     </div>
   )
 }
