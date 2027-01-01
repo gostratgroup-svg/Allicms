@@ -109,6 +109,13 @@
   background: #fff;
 }
 
+.practice-form-fill-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .practice-form-fill-form {
   grid-template-columns: 1fr;
 }
