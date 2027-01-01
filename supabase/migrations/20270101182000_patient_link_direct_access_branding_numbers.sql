@@ -9,9 +9,12 @@
 --    codes stay available behind practice_email_settings.patient_link_require_code
 --    (default false).
 -- 3. Tokens expire after 30 days. Staff can resend or switch a link off.
--- 4. Token lookups are rate-limited. Bad or expired tokens return not_found.
+-- 4. Token lookups are rate-limited from request headers, not from a
+--    client-supplied IP hash. Bad or expired tokens return not_found.
 -- 5. Access is logged with time and a coarse user agent.
 -- 6. Patients without a number receive a per-practice sequential number.
+-- 7. Lookup-log rows older than 30 days are deleted by a daily cron when
+--    pg_cron is available, and also during token lookups.
 -- =============================================================================
 
 alter table public.practice_email_settings
@@ -71,12 +74,100 @@ create table if not exists public.patient_link_token_lookup_log (
 create index if not exists patient_link_token_lookup_log_ip_idx
   on public.patient_link_token_lookup_log (ip_hash, created_at desc);
 
+create index if not exists patient_link_token_lookup_log_token_idx
+  on public.patient_link_token_lookup_log (token_hash, created_at desc)
+  where token_hash is not null;
+
+create index if not exists patient_link_token_lookup_log_created_idx
+  on public.patient_link_token_lookup_log (created_at);
+
 alter table public.patient_link_token_lookup_log enable row level security;
 revoke all on public.patient_link_token_lookup_log from public, anon, authenticated;
-grant select, insert on public.patient_link_token_lookup_log to service_role;
+grant select, insert, delete on public.patient_link_token_lookup_log to service_role;
 
 comment on table public.patient_link_token_lookup_log is
-  'Rate-limit log for Patient Link token lookups. Stores hashes only.';
+  'Rate-limit log for Patient Link token lookups. Stores hashes only. Rows older than 30 days are deleted by cleanup_patient_link_token_lookup_log.';
+
+create or replace function public.patient_link_request_ip_hash()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  headers_text text;
+  headers jsonb;
+  forwarded text;
+  first_ip text;
+begin
+  headers_text := nullif(btrim(coalesce(current_setting('request.headers', true), '')), '');
+  if headers_text is null then
+    return null;
+  end if;
+
+  begin
+    headers := headers_text::jsonb;
+  exception
+    when others then
+      return null;
+  end;
+
+  forwarded := coalesce(
+    nullif(btrim(headers ->> 'x-forwarded-for'), ''),
+    nullif(btrim(headers ->> 'cf-connecting-ip'), ''),
+    nullif(btrim(headers ->> 'x-real-ip'), '')
+  );
+  first_ip := nullif(btrim(split_part(coalesce(forwarded, ''), ',', 1)), '');
+  if first_ip is null then
+    return null;
+  end if;
+  return public.hash_patient_link_secret(first_ip);
+end;
+$$;
+
+revoke all on function public.patient_link_request_ip_hash() from public, anon, authenticated;
+
+create or replace function public.cleanup_patient_link_token_lookup_log()
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  deleted_count integer;
+begin
+  delete from public.patient_link_token_lookup_log
+  where created_at < now() - interval '30 days';
+  get diagnostics deleted_count = row_count;
+  return deleted_count;
+end;
+$$;
+
+revoke all on function public.cleanup_patient_link_token_lookup_log() from public, anon, authenticated;
+grant execute on function public.cleanup_patient_link_token_lookup_log() to service_role;
+
+do $cleanup_cron$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    begin
+      if exists (select 1 from cron.job where jobname = 'allidesk-patient-link-lookup-log-cleanup') then
+        perform cron.unschedule('allidesk-patient-link-lookup-log-cleanup');
+      end if;
+      perform cron.schedule(
+        'allidesk-patient-link-lookup-log-cleanup',
+        '20 3 * * *',
+        $job$select public.cleanup_patient_link_token_lookup_log();$job$
+      );
+    exception
+      when others then
+        raise notice 'Patient Link lookup log cleanup cron was not scheduled: %', sqlerrm;
+    end;
+  else
+    raise notice 'pg_cron is unavailable. Patient Link lookup log rows older than 30 days are still deleted during token lookups.';
+  end if;
+end
+$cleanup_cron$;
 
 alter table public.patient_link_access_logs
   drop constraint if exists patient_link_access_logs_event_type_check;
@@ -651,8 +742,10 @@ as $$
 declare
   cleaned_token text := btrim(coalesce(access_token_input, ''));
   hashed_token text;
-  lookup_ip text := coalesce(nullif(btrim(ip_hash_input), ''), 'unknown');
+  lookup_ip text;
   recent_lookups integer;
+  token_lookups integer;
+  minute_lookups integer;
   token_record public.patient_link_access_tokens%rowtype;
   link_record public.patient_links%rowtype;
   grant_record public.patient_link_access_grants%rowtype;
@@ -664,24 +757,52 @@ declare
   coarse_ua text := public.coarse_patient_link_user_agent(user_agent_input);
   not_found jsonb := jsonb_build_object('access_state', 'not_found');
 begin
-  if cleaned_token !~ '^[A-Fa-f0-9]{48,128}$' then
-    insert into public.patient_link_token_lookup_log (ip_hash, outcome)
-    values (lookup_ip, 'not_found');
-    return not_found;
-  end if;
+  -- Client-supplied ip_hash_input is ignored. The rate-limit key comes from
+  -- the request headers, or from token-hash and global caps when no IP is present.
+  perform public.cleanup_patient_link_token_lookup_log();
+  lookup_ip := coalesce(public.patient_link_request_ip_hash(), 'unknown');
 
-  select count(*)::integer into recent_lookups
+  select count(*)::integer into minute_lookups
   from public.patient_link_token_lookup_log
-  where ip_hash = lookup_ip
-    and created_at > now() - interval '10 minutes';
+  where created_at > now() - interval '1 minute';
 
-  if recent_lookups >= 40 then
+  if minute_lookups >= 200 then
     insert into public.patient_link_token_lookup_log (ip_hash, outcome)
     values (lookup_ip, 'rate_limited');
     return not_found;
   end if;
 
+  if cleaned_token !~ '^[A-Fa-f0-9]{48}([A-Fa-f0-9]{16})?$' then
+    insert into public.patient_link_token_lookup_log (ip_hash, outcome)
+    values (lookup_ip, 'not_found');
+    return not_found;
+  end if;
+
+  if lookup_ip <> 'unknown' then
+    select count(*)::integer into recent_lookups
+    from public.patient_link_token_lookup_log
+    where ip_hash = lookup_ip
+      and created_at > now() - interval '10 minutes';
+
+    if recent_lookups >= 40 then
+      insert into public.patient_link_token_lookup_log (ip_hash, outcome)
+      values (lookup_ip, 'rate_limited');
+      return not_found;
+    end if;
+  end if;
+
   hashed_token := public.hash_patient_link_secret(cleaned_token);
+
+  select count(*)::integer into token_lookups
+  from public.patient_link_token_lookup_log
+  where token_hash = hashed_token
+    and created_at > now() - interval '10 minutes';
+
+  if token_lookups >= 20 then
+    insert into public.patient_link_token_lookup_log (token_hash, ip_hash, outcome)
+    values (hashed_token, lookup_ip, 'rate_limited');
+    return not_found;
+  end if;
 
   select * into token_record
   from public.patient_link_access_tokens
@@ -822,6 +943,9 @@ $$;
 
 revoke all on function public.open_patient_link_with_token(text, text, text) from public;
 grant execute on function public.open_patient_link_with_token(text, text, text) to anon, authenticated;
+
+comment on function public.open_patient_link_with_token(text, text, text) is
+  'Opens a Patient Link from a hashed access token. Ignores client-supplied ip_hash_input and rate-limits from request headers, token hash, and a global per-minute cap.';
 
 create or replace function public.get_patient_link_public_context(target_public_identifier text)
 returns jsonb
@@ -1177,8 +1301,11 @@ $$;
 revoke all on function public.staff_revoke_patient_link(uuid) from public, anon;
 grant execute on function public.staff_revoke_patient_link(uuid) to authenticated;
 
--- Keep already-sent emails working for 30 days by hashing the identifier that
--- those messages already contain. New emails receive a fresh 32-byte token.
+-- Legacy Patient Link URLs used public_identifier =
+-- encode(gen_random_bytes(24), 'hex'): 48 hex characters, 192 bits of randomness.
+-- Those identifiers may open Patient Link without a code for at most 30 days
+-- after this migration. Identifiers that are not 48 hex characters are not
+-- granted legacy access. New emails receive a fresh 32-byte token.
 insert into public.patient_link_access_tokens (
   tenant_id, patient_link_id, patient_id, token_hash, expires_at, issued_reason
 )
@@ -1192,7 +1319,7 @@ select
 from public.patient_links pl
 where pl.deleted_at is null
   and pl.link_status = 'active'
-  and pl.public_identifier ~ '^[A-Fa-f0-9]{48,128}$'
+  and pl.public_identifier ~ '^[A-Fa-f0-9]{48}$'
   and not exists (
     select 1
     from public.patient_link_access_tokens tok
