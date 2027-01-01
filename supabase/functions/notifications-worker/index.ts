@@ -1185,13 +1185,14 @@ async function ensurePatientLink(
   const row = (ensured.data ?? {}) as {
     patient_link_id?: string
     public_identifier?: string
+    access_token?: string
     requires_intake?: boolean
     intake_completed_at?: string | null
   }
-  if (!row.patient_link_id || !row.public_identifier) return context.patientLink
+  if (!row.patient_link_id || !(row.access_token || row.public_identifier)) return context.patientLink
   return {
     id: row.patient_link_id,
-    public_identifier: row.public_identifier,
+    public_identifier: row.access_token || row.public_identifier || '',
     requires_intake: row.requires_intake !== false,
     intake_completed_at: row.intake_completed_at ?? null,
   }

@@ -1,5 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { AppNoticeStack } from '../components/AppNoticeStack'
+import { appNoticeEventName, createAppNoticeId, type AppNotice } from '../lib/appNotice'
 import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
+import { CopyPatientLinkButton } from '../components/patients/CopyPatientLinkButton'
+import { PatientLinkAccessControls } from '../components/patients/PatientLinkAccessControls'
 import { Tabs } from '../components/ui'
 import type { Database } from '../lib/database.types'
 import type { FeedbackCommunicationRow } from '../lib/feedbackCommunication'
@@ -246,6 +250,21 @@ export function PatientFilePreviewPage() {
   const [section, setSection] = useState<PatientWorkspaceSection>(requestedWorkspace)
   const [caseSection, setCaseSection] = useState<PatientCaseSection>(requested)
   const [feedbackItems, setFeedbackItems] = useState(previewFeedback)
+  const [notices, setNotices] = useState<AppNotice[]>([])
+
+  useEffect(() => {
+    function handleNotice(event: Event) {
+      const detail = (event as CustomEvent<AppNotice>).detail
+      if (!detail?.message) return
+      const notice = { ...detail, id: detail.id ?? createAppNoticeId() }
+      setNotices((current) => [...current, notice].slice(-4))
+      window.setTimeout(() => {
+        setNotices((current) => current.filter((item) => item.id !== notice.id))
+      }, 5200)
+    }
+    window.addEventListener(appNoticeEventName, handleNotice)
+    return () => window.removeEventListener(appNoticeEventName, handleNotice)
+  }, [])
   const workspaceTabs = useMemo(() => ([
     { id: 'overview' as const, label: 'Overview' },
     { id: 'details' as const, label: 'Personal Details' },
@@ -255,11 +274,34 @@ export function PatientFilePreviewPage() {
 
   return (
     <div className="patients-engine-page" style={{ padding: 16, maxWidth: 980, margin: '0 auto' }}>
+      <div className="topbar-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+        <AppNoticeStack
+          notices={notices}
+          firstName="Lebo"
+          timeZone="Africa/Johannesburg"
+          showGreeting={false}
+          onDismissNotice={(id) => setNotices((current) => current.filter((notice) => notice.id !== id))}
+        />
+      </div>
+      <div className="practice-location-cards" style={{ marginBottom: 16 }}>
+        <div className="patient-list-row active">
+          <button type="button">
+            <div>
+              <strong>Ami Cole</strong>
+              <span>HAH-0007 · Child</span>
+            </div>
+          </button>
+          <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />
+        </div>
+      </div>
       <div className="patients-file-header">
         <div>
           <span>Patient File</span>
           <h2>Ami Cole</h2>
-          <small>PT-1042 · Fictional preview</small>
+          <small className="patient-number-with-copy">
+            HAH-0007 · Fictional preview
+            <CopyPatientLinkButton patientId="pat-ami" previewUrl="https://allidesk.co.za/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />
+          </small>
         </div>
         <Tabs
           className="patients-workspace-tabs"
@@ -269,6 +311,11 @@ export function PatientFilePreviewPage() {
           items={workspaceTabs}
         />
       </div>
+      <PatientLinkAccessControls
+        patientId="pat-ami"
+        canManage
+        previewStatus={{ active: true, active_until: '2027-01-31T00:00:00.000Z', link_status: 'active' }}
+      />
       {section === 'overview' ? (
         <div className="patient-overview-workspace">
           <div className="patient-overview-details-grid">
@@ -277,7 +324,7 @@ export function PatientFilePreviewPage() {
                 <div><span>Patient details</span><h3>Amina Cole</h3></div>
               </div>
               <dl className="patient-overview-detail-list">
-                <div><dt>Patient number</dt><dd>PT-1042</dd></div>
+                <div><dt>Patient number</dt><dd>HAH-0007</dd></div>
                 <div><dt>Date of birth</dt><dd>12/04/2016</dd></div>
                 <div><dt>Cellphone</dt><dd>021 000 0101</dd></div>
                 <div><dt>Email</dt><dd>Not captured</dd></div>

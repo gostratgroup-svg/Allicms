@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AppNoticeStack } from '../components/AppNoticeStack'
 import { SessionWrapUpWizard, type SessionWrapUpPreview } from '../components/SessionWrapUpWizard'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
+import { CloseButton } from '../components/CloseButton'
 import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
 import { AppShell, MainContent, Topbar } from '../layout/AppShell'
 import { PracticeSidebar, practiceNavigationItems } from '../layout/PracticeSidebar'
@@ -101,6 +102,7 @@ export function SessionPreviewPage() {
   const showQueue = params.get('queue') === '1'
   const [dialogOpen, setDialogOpen] = useState(showDialog && !showQueue)
   const [queueOpen, setQueueOpen] = useState(showQueue)
+  const [drawerOpen, setDrawerOpen] = useState(true)
   const current = previewSessions[2]
   const displayed = useMemo(() => getDisplayedSessionStatus({
     sessionStatus: current.sessionStatus,
@@ -198,10 +200,12 @@ export function SessionPreviewPage() {
         </div>
       </Card>
 
+      {drawerOpen && (
       <div className="practice-side-panel-backdrop" role="presentation">
         <section className="practice-side-panel practice-session-panel" role="dialog" aria-modal="true" aria-label="Session workspace">
           <div className="modal-header">
             <div><p>Session</p><h2>Session Workspace</h2></div>
+            <CloseButton className="session-panel-close" label="Close session workspace" onClick={() => setDrawerOpen(false)} />
           </div>
           <div className="practice-session-panel-body" style={{ padding: 16 }}>
             <p className="session-wrapup-kicker">Fictional session drawer</p>
@@ -211,6 +215,7 @@ export function SessionPreviewPage() {
           </div>
         </section>
       </div>
+      )}
 
       {dialogOpen && (
         <SessionWrapUpWizard

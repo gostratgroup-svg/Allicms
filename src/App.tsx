@@ -8,7 +8,9 @@ import { AppNoticeStack } from './components/AppNoticeStack'
 import { NavIcon } from './components/NavIcon'
 import { SidebarPracticeClock } from './components/SidebarPracticeClock'
 import { RefreshIcon } from './components/icons'
-import { IconButton, ModalCloseButton, Tabs } from './components/ui'
+import { CloseButton } from './components/CloseButton'
+import { IconButton, Tabs } from './components/ui'
+import { useEscapeToClose } from './lib/useEscapeToClose'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, createAppNoticeId, type AppNotice } from './lib/appNotice'
 import { getStaffFirstName } from './lib/greeting'
@@ -1939,6 +1941,13 @@ function NewSessionModal({
   const [isScheduleCalendarOpen, setIsScheduleCalendarOpen] = useState(false)
   const [pendingNewPatientSession, setPendingNewPatientSession] = useState<{ session: CalendarSession; patient: Patient } | null>(null)
   const [intakeMessageCopied, setIntakeMessageCopied] = useState(false)
+  useEscapeToClose(() => {
+    if (pendingNewPatientSession) {
+      setPendingNewPatientSession(null)
+      return
+    }
+    onClose()
+  })
 
   const selectedPatient = patients.find((patient) => patient.patientNumber === selectedPatientNumber)
   const patientSearchNeedle = patientSearch.toLowerCase().trim()
@@ -2114,7 +2123,7 @@ ${patientProfileUrl}`
             <p>Booking Form</p>
             <h2>New Booking</h2>
           </div>
-          <ModalCloseButton label="Close new booking" onClick={onClose} />
+          <CloseButton label="Close new booking" onClick={onClose} />
         </div>
 
         <div className="modal-body">
@@ -2476,7 +2485,7 @@ ${patientProfileUrl}`
                   <p>New patient</p>
                   <h2>{pendingNewPatientSession.patient.name}</h2>
                 </div>
-                <ModalCloseButton label="Close intake share" onClick={() => setPendingNewPatientSession(null)} />
+                <CloseButton label="Close intake share" onClick={() => setPendingNewPatientSession(null)} />
               </div>
               <div className="modal-body intake-share-body">
                 <section className="intake-first-details">
@@ -3225,6 +3234,7 @@ function SessionDetailModal({
   const [draftSessionDate, setDraftSessionDate] = useState(session.date)
   const [draftSessionStartTime, setDraftSessionStartTime] = useState(session.startTime)
   const [draftSessionEndTime, setDraftSessionEndTime] = useState(session.endTime)
+  useEscapeToClose(onClose)
   const toggleSessionEdit = () => {
     if (isEditing) {
       onChange({
@@ -3259,7 +3269,7 @@ function SessionDetailModal({
             >
               <PencilIcon />
             </button>
-            <ModalCloseButton label="Close booked session" onClick={onClose} />
+            <CloseButton label="Close booked session" onClick={onClose} />
           </div>
         </div>
         <div className="modal-body">
@@ -4786,6 +4796,7 @@ function PatientLinkCompletedSessionModal({
 }) {
   const invoiceOutstanding = invoice && getInvoiceStatus(invoice) !== 'payment_received' ? invoice.amount : 0
   const paymentStatus = invoice ? invoiceStatusLabels[getInvoiceStatus(invoice)] : 'Not issued'
+  useEscapeToClose(onClose)
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -4795,7 +4806,7 @@ function PatientLinkCompletedSessionModal({
             <p>Completed session</p>
             <h2>{patient.name}</h2>
           </div>
-          <ModalCloseButton label="Close completed session" onClick={onClose} />
+          <CloseButton label="Close completed session" onClick={onClose} />
         </div>
         <div className="modal-body patient-link-session-modal-body">
           <div className="patient-link-completed-banner" style={therapistCalendarStyle(session?.therapist ?? patient.therapist)}>
@@ -4856,6 +4867,7 @@ function StatementModal({
 }) {
   const availableInvoices = invoices.filter((invoice) => invoice.kind !== 'statement')
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>(() => availableInvoices.map((invoice) => invoice.id))
+  useEscapeToClose(onClose)
   const selectedInvoices = availableInvoices.filter((invoice) => selectedInvoiceIds.includes(invoice.id))
   const selectedTotal = selectedInvoices.reduce((total, invoice) => total + invoice.amount, 0)
   const selectedOutstandingTotal = selectedInvoices
@@ -4875,7 +4887,7 @@ function StatementModal({
             <p>Patient finance</p>
             <h2>Create statement</h2>
           </div>
-          <ModalCloseButton label="Close statement modal" onClick={onClose} />
+          <CloseButton label="Close statement modal" onClick={onClose} />
         </div>
         <div className="modal-body statement-modal-body">
           <section className="statement-summary">
@@ -5069,6 +5081,7 @@ function InvoiceWorkflowList({
 }
 
 function ProofPreviewModal({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
+  useEscapeToClose(onClose)
   return (
     <div className="modal-backdrop" role="presentation">
       <section className="modal-window proof-preview-modal" aria-label="Proof of payment preview">
@@ -5077,7 +5090,7 @@ function ProofPreviewModal({ invoice, onClose }: { invoice: Invoice; onClose: ()
             <p>Proof of payment</p>
             <h2>{invoice.patientName}</h2>
           </div>
-          <ModalCloseButton label="Close proof preview" onClick={onClose} />
+          <CloseButton label="Close proof preview" onClick={onClose} />
         </div>
         <div className="modal-body proof-preview-body">
           <div className="proof-preview-card">
@@ -5757,6 +5770,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-forms', title: 'Patient onboarding and practice forms', version: '0.9.6', summary: 'Staff can see when Patient Link onboarding is outstanding, send or copy the link, and use practice forms during onboarding or a booking.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-documents', title: 'Practice documents', version: '0.9.5', summary: 'Staff can write a long practice document, apply the practice branding automatically, then share or print the page.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-shell', title: 'Practice workspace layout', version: '0.9.4', summary: 'The practice name and clock sit at the bottom of the sidebar, page titles stay clear, and notices plus a short greeting appear in the top right.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-resources', title: 'Practice resources', version: '0.9.3', summary: 'Practices can keep files, links, videos and lists in Resources, then copy a share link for patients.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
