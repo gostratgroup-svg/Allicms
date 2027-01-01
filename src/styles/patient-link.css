@@ -257,7 +257,7 @@
   margin: 14px 0;
   padding: 10px;
   border-radius: 18px;
-  background: color-mix(in srgb, var(--patient-link-surface) 88%, var(--patient-link-page));
+  background: color-mix(in srgb, var(--patient-link-secondary) 55%, #ffffff);
   backdrop-filter: blur(14px);
   border: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
 }
@@ -369,7 +369,7 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--patient-link-accent) 22%, #ffffff);
+  background: color-mix(in srgb, var(--patient-link-secondary) 72%, #ffffff);
 }
 
 .external-patient-link-page .ui-button,
@@ -465,7 +465,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--patient-link-border) 18%, #ffffff);
+  background: color-mix(in srgb, var(--patient-link-secondary) 80%, #ffffff);
 }
 
 .external-patient-link-progress-track > span {
