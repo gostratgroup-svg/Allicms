@@ -8,6 +8,12 @@ import { Button, Card, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database } from '../lib/database.types'
+import { TherapistCalendarColourDot, TherapistCalendarColourPicker } from '../components/TherapistCalendarColourPicker'
+import {
+  calendarColourName,
+  normalizeCalendarColour,
+  pickLeastUsedCalendarColour,
+} from '../lib/therapistCalendarColour'
 
 type TherapistProfileRow = Database['public']['Tables']['therapist_profiles']['Row']
 type TherapistProfileInsert = Database['public']['Tables']['therapist_profiles']['Insert']
@@ -32,6 +38,7 @@ type TherapistProfileFormState = {
   billing_name: string
   billing_email: string
   billing_phone: string
+  calendar_color: string
   is_active: boolean
 }
 
@@ -56,6 +63,7 @@ const emptyTherapistForm: TherapistProfileFormState = {
   billing_name: '',
   billing_email: '',
   billing_phone: '',
+  calendar_color: '#221672',
   is_active: true,
 }
 
@@ -91,6 +99,7 @@ function formFromTherapist(therapist: TherapistProfileRow | null): TherapistProf
     billing_name: therapist.billing_name ?? '',
     billing_email: therapist.billing_email ?? '',
     billing_phone: therapist.billing_phone ?? '',
+    calendar_color: normalizeCalendarColour(therapist.calendar_color) ?? '#221672',
     is_active: therapist.is_active,
   }
 }
@@ -121,6 +130,7 @@ function toTherapistPayload(formState: TherapistProfileFormState): Omit<Therapis
     billing_name: emptyToNull(formState.billing_name),
     billing_email: emptyToNull(formState.billing_email),
     billing_phone: emptyToNull(formState.billing_phone),
+    calendar_color: normalizeCalendarColour(formState.calendar_color) ?? undefined,
     is_active: formState.is_active,
   }
 }
@@ -230,6 +240,7 @@ export function PracticeTherapistsPage() {
           billing_name,
           billing_email,
           billing_phone,
+          calendar_color,
           is_active,
           metadata,
           deleted_at,
@@ -340,7 +351,10 @@ export function PracticeTherapistsPage() {
   const startCreateTherapist = () => {
     setSelectedTherapistId(null)
     setSelectedRegistrationId(null)
-    setTherapistForm(emptyTherapistForm)
+    setTherapistForm({
+      ...emptyTherapistForm,
+      calendar_color: pickLeastUsedCalendarColour(therapists.map((therapist) => therapist.calendar_color)),
+    })
     setRegistrationForm(emptyRegistrationForm)
     setIsCreatingTherapist(true)
     setIsCreatingRegistration(false)
@@ -550,7 +564,10 @@ export function PracticeTherapistsPage() {
                   key={therapist.id}
                 >
                   <div>
-                    <strong>{therapist.display_name}</strong>
+                    <strong className="therapist-list-name">
+                      <TherapistCalendarColourDot colour={therapist.calendar_color} />
+                      {therapist.display_name}
+                    </strong>
                     <span>{therapist.profession || 'No profession captured'}</span>
                   </div>
                   <div className="practice-location-card-badges">
@@ -615,6 +632,24 @@ export function PracticeTherapistsPage() {
                   <option value="inactive">Inactive</option>
                 </select>
               </EditableField>
+              {showTherapistFields ? (
+                <div className="wide-field therapist-calendar-colour-field">
+                  <span>Calendar colour</span>
+                  <TherapistCalendarColourPicker
+                    value={therapistForm.calendar_color}
+                    disabled={isTherapistReadOnly}
+                    onChange={(hex) => updateTherapistField('calendar_color', hex)}
+                  />
+                </div>
+              ) : (
+                <div className="ui-readonly-field wide-field">
+                  <span>Calendar colour</span>
+                  <strong className="therapist-list-name">
+                    <TherapistCalendarColourDot colour={therapistForm.calendar_color} />
+                    {calendarColourName(therapistForm.calendar_color)}
+                  </strong>
+                </div>
+              )}
               <EditableField label="Billing name" isEditing={showTherapistFields} value={therapistForm.billing_name}>
                 <input value={therapistForm.billing_name} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('billing_name', event.target.value)} />
               </EditableField>

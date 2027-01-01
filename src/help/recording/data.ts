@@ -230,6 +230,7 @@ export function createHelpRecordingStore(): Record<string, Row[]> {
       tenant_id: TENANT_ID,
       user_id: PROFILE_ID,
       display_name: 'Lebo Mokoena',
+      calendar_color: '#221672',
       profession: 'Occupational therapist',
       qualifications: 'BSc OT',
       bio: null,

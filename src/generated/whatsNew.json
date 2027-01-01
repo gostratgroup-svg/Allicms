@@ -1,7 +1,14 @@
 {
-  "generatedAt": "2027-01-01T19:16:11.265Z",
+  "generatedAt": "2027-01-01T19:27:15.111Z",
   "source": "git",
   "entries": [
+    {
+      "pr": 40,
+      "mergedAt": "2027-01-01T19:12:39.000Z",
+      "title": "Each therapist has a calendar colour",
+      "description": "Booking cards use the therapist’s colour, so a practice with more than one therapist can see whose appointment is whose.",
+      "area": "Bookings"
+    },
     {
       "pr": 37,
       "mergedAt": "2027-01-01T19:06:44.000Z",
