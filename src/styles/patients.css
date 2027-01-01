@@ -1,6 +1,6 @@
 .patient-account-workspace {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -8,8 +8,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding-bottom: var(--space-4);
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 
@@ -20,32 +20,33 @@
 
 .patient-account-workspace > .patient-account-heading p {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patient-account-workspace > .patient-account-heading h2 {
-  margin-top: 3px;
-  font-size: 1.3rem;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-xl);
 }
 
 .patient-account-workspace > .patient-account-heading > div:first-child > span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patient-account-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .patient-account-summary > div {
   display: grid;
-  gap: 4px;
-  padding: 12px;
+  gap: var(--space-1);
+  padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel);
@@ -53,14 +54,15 @@
 
 .patient-account-summary span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patient-account-summary strong {
   color: var(--ink);
-  font-size: 1rem;
+  font-size: var(--font-size-md);
 }
 
 .patient-account-summary .is-alert {
@@ -79,15 +81,15 @@
 .patient-account-invoices,
 .patient-account-history {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-account-invoices > article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel);
@@ -96,7 +98,7 @@
 .patient-account-invoice-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -108,7 +110,7 @@
 
 .patient-account-invoice-main > div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -118,25 +120,25 @@
 
 .patient-account-invoice-main span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patient-account-invoice-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-account-invoice-actions .official-invoice-payment-notice {
   display: inline-flex;
   width: fit-content;
-  padding: 3px 7px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   line-height: 1;
   white-space: nowrap;
 }
@@ -145,16 +147,16 @@
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-width: 0;
-  padding: 9px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
 }
 
 .patient-account-history > article > span {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--coral);
 }
 
@@ -172,7 +174,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .patient-account-history-title > span,
@@ -180,31 +182,31 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 3px 7px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid #25864a;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: #176437;
   background: #eff9f2;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   line-height: 1;
 }
 
 .patient-account-history small,
 .patient-account-history time {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patient-account-flags {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .patient-account-flags > section {
   min-width: 0;
-  padding: 14px;
+  padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel);
@@ -213,25 +215,25 @@
 .patient-account-flag-status {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .patient-account-flag-status > div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .patient-account-flag-status strong {
   color: var(--ink);
-  font-size: 0.92rem;
+  font-size: var(--font-size-body);
 }
 
 .patient-account-flag-status p,
 .patient-account-flag-empty {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   line-height: 1.4;
 }
 
@@ -274,19 +276,19 @@
 .patient-account-flag-rule-list {
   display: grid;
   gap: 0;
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 
 .patient-account-flag-rule-list > div {
   display: grid;
   grid-template-columns: 20px 70px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
-  padding: 8px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patient-account-flag-rule-list > div:last-child {
@@ -299,21 +301,21 @@
 
 .patient-account-flag-invoices {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-account-flag-invoices > article {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--panel);
 }
 
 .patient-account-flag-invoices > article > button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -333,19 +335,19 @@
 
 .patient-account-flag-invoices span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patient-account-details {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .patient-account-details > section {
   display: grid;
-  gap: 12px;
-  padding: 14px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel);
@@ -355,7 +357,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .patient-account-section-heading span,
@@ -365,53 +367,55 @@
 
 .patient-account-section-heading span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patient-account-section-heading h3 {
   margin-top: 2px;
-  font-size: 1rem;
+  font-size: var(--font-size-md);
 }
 
 .patient-account-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-3);
   margin: 0;
 }
 
 .patient-account-detail-grid > div {
   min-width: 0;
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--line);
 }
 
 .patient-account-detail-grid dt {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patient-account-detail-grid dd {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .patient-account-contact-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-account-contact-list > article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 10px 0;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -430,8 +434,8 @@
 .patient-account-contact-list small,
 .patient-account-muted {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patient-account-muted {
@@ -494,7 +498,7 @@
 .patients-browser {
   display: grid;
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -505,13 +509,13 @@
 
 .patients-browser .practice-locations-list-header h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-xl);
 }
 
 .patients-browser .practice-location-cards {
   max-height: calc(100vh - 310px);
   overflow-y: auto;
-  padding-right: 3px;
+  padding-right: var(--space-1);
 }
 
 .patients-file-workspace {
@@ -520,8 +524,8 @@
 
 .patients-file-workspace-head {
   display: grid;
-  gap: 10px;
-  padding-bottom: var(--space-4);
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 
@@ -529,7 +533,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .patients-file-workspace-head .onboarding-outstanding-notice {
@@ -549,39 +553,40 @@
 
 .patients-file-header span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patients-file-header h2 {
-  margin-top: 3px;
-  font-size: 1.35rem;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-xl);
 }
 
 .patients-file-header small {
   color: var(--muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .patient-number-with-copy {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-link-copy-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   width: 28px;
   height: 28px;
   min-height: 28px;
   padding: 0;
   border: 1px solid var(--color-border-strong);
-  border-radius: 7px;
-  background: #fff;
+  border-radius: var(--radius-md);
+  background: var(--panel);
   color: var(--indigo);
   cursor: pointer;
 }
@@ -596,9 +601,9 @@
 
 .patient-link-copy-button.is-labeled {
   width: auto;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
   line-height: 1;
 }
 
@@ -612,11 +617,11 @@
   border-color: rgba(252, 132, 76, 0.72);
   background: #fff7f2;
   color: var(--indigo);
-  box-shadow: var(--shadow-hover);
+  box-shadow: var(--shadow-md);
 }
 
 .patient-link-copy-button:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 
@@ -630,48 +635,48 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin: 12px 0 4px;
-  padding: 10px 12px;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-1);
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: white;
 }
 
 .patient-link-access-controls span {
   color: var(--ink);
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
 }
 
 .patient-link-access-controls div {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .practice-location-cards .patient-list-row {
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   min-height: 82px;
-  padding: 8px 10px 8px 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: white;
 }
 
 .practice-location-cards .patient-list-row.active,
 .practice-location-cards .patient-list-row:hover {
   border-color: rgba(153, 153, 237, 0.72);
-  background: #fbfbfe;
-  box-shadow: var(--shadow-card);
+  background: var(--color-surface-muted);
+  box-shadow: var(--shadow-sm);
 }
 
 .practice-location-cards .patient-list-row > button:first-child {
   min-height: 0;
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -686,7 +691,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: white;
   color: var(--indigo);
   box-shadow: none;
@@ -716,7 +721,7 @@
 .session-note-action-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-case-toolbar {
@@ -726,62 +731,62 @@
 .patients-case-toolbar span,
 .patients-feedback-recipient {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-process-note-composer,
 .patients-feedback-composer {
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .patients-note-panel,
 .patients-feedback-panel {
-  padding: 16px;
+  padding: var(--space-4);
 }
 
 .patients-composer-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .patients-composer-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .patients-composer-title h3 {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: var(--font-size-lg);
 }
 
 .patients-composer-pill {
   display: inline-flex;
   align-items: center;
   min-height: 22px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: rgba(222, 223, 240, 0.72);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-feedback-field {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .patients-feedback-field span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-feedback-field input,
@@ -791,9 +796,9 @@
 
 .patients-feedback-field textarea {
   min-height: 200px;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
@@ -805,18 +810,18 @@
 .patients-feedback-field textarea:focus {
   outline: 0;
   border-color: rgba(153, 153, 237, 0.9);
-  box-shadow: 0 0 0 3px var(--color-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .patients-feedback-to {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-feedback-to > span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-feedback-chips,
@@ -824,21 +829,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-feedback-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 28px;
-  padding: 0 8px 0 10px;
+  padding: 0 var(--space-2) 0 var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: #f7f6fd;
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-feedback-chip .close-button {
@@ -860,19 +865,19 @@
 .patients-feedback-add-contact {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 28px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
 }
 
 .patients-feedback-picker {
   display: grid;
-  gap: 6px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .patients-feedback-picker > button {
@@ -882,25 +887,25 @@
   background: transparent;
   color: var(--indigo);
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
   text-align: left;
   cursor: pointer;
 }
 
 .patients-feedback-picker label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .patients-feedback-picker label span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .patients-feedback-picker label div {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-feedback-picker input {
@@ -912,18 +917,18 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-case-error {
   margin: 0;
   color: #9f2f1f;
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .patients-case-note-open {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   padding: 0;
   border: 0;
   background: transparent;
@@ -933,22 +938,23 @@
 }
 
 .patients-file-record-list article p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.45;
 }
 
 .patients-email-preview {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .patients-email-preview span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patients-email-preview iframe {
@@ -960,18 +966,18 @@
 }
 
 .patients-case-coming-soon .empty-state-panel {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
 }
 
 .patients-file-quick-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-file-section {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -979,8 +985,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 
@@ -991,26 +997,27 @@
 
 .patients-file-section-heading span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patients-file-section-heading h3 {
-  margin-top: 3px;
-  font-size: 1.08rem;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-lg);
 }
 
 .patients-account-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .patients-account-summary > div {
   display: grid;
-  gap: 4px;
-  padding: 12px;
+  gap: var(--space-1);
+  padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel);
@@ -1018,14 +1025,15 @@
 
 .patients-account-summary span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patients-file-record-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-file-record-list > a,
@@ -1033,8 +1041,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 11px 12px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel);
@@ -1050,7 +1058,7 @@
 .patients-file-record-list > a > div,
 .patients-file-record-list > article > div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -1060,8 +1068,8 @@
 
 .patients-file-record-list span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-filter-row {
@@ -1069,7 +1077,7 @@
   align-items: end;
   justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .patients-filter-row .ui-search-bar {
@@ -1083,25 +1091,26 @@
 
 .patients-filter-row label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .patients-filter-row label span {
   color: var(--muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-label);
   font-weight: var(--font-weight-strong);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patients-filter-row select {
   min-width: 180px;
   min-height: 38px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  padding: 7px 10px;
+  padding: var(--space-2) var(--space-3);
 }
 
 .patients-form-grid {
@@ -1113,55 +1122,57 @@
   color: #3d4a63;
   background: #f4f7fb;
   border: 1px solid #d7e0ee;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-label);
   line-height: 1.45;
 }
 
 .patients-action-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-end;
 }
 
 .patients-foundation-card {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-5);
+  padding: var(--space-3);
 }
 
 .patients-foundation-card > span {
   color: var(--muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-label);
   font-weight: var(--font-weight-strong);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patients-foundation-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .patients-workspace-tabs-card {
   display: flex;
-  gap: var(--space-4);
+  gap: var(--space-3);
   align-items: flex-start;
   justify-content: space-between;
-  padding: var(--space-5);
+  padding: var(--space-3);
 }
 
 .patients-workspace-tabs-card span {
   color: var(--muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-label);
   font-weight: var(--font-weight-strong);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .patients-workspace-tabs-card h3 {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--ink);
   font-size: var(--font-size-card-title);
 }
@@ -1178,7 +1189,7 @@
   min-height: 24px;
   padding: 0;
   border-color: transparent;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   box-shadow: none;
   color: var(--ink);
@@ -1203,23 +1214,23 @@
 .patient-detail-editor.is-editing .ui-icon-action {
   border-color: var(--indigo);
   background: var(--indigo);
-  color: #fff;
+  color: var(--panel);
 }
 
 .patients-record-list {
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .patients-record-list button {
   width: 100%;
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: white;
   color: var(--ink);
-  padding: 10px;
+  padding: var(--space-3);
   text-align: left;
   cursor: pointer;
 }
@@ -1230,13 +1241,13 @@
 }
 
 .patients-record-list strong {
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .patients-record-list span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patient-consent-signature {
@@ -1278,16 +1289,16 @@
 
 .patients-history-list {
   display: grid;
-  gap: 9px;
+  gap: var(--space-2);
 }
 
 .patients-history-list article {
   display: grid;
-  gap: 5px;
+  gap: var(--space-1);
   border-left: 3px solid var(--coral);
   background: white;
-  border-radius: 8px;
-  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-3);
 }
 
 .patients-history-list article.is-paid {
@@ -1299,12 +1310,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 84px;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid rgba(19, 97, 58, 0.16);
   border-left: 4px solid #25864a;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: #f3faf6;
   box-shadow: none;
 }
@@ -1317,7 +1328,7 @@
 
 .patients-history-session-body {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -1331,7 +1342,7 @@
 .patients-history-session-side {
   display: grid;
   justify-items: end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-history-list article.patients-history-communication {
@@ -1350,7 +1361,7 @@
 
 .patients-history-resource-links {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1362,7 +1373,7 @@
 
 .patients-history-list article > div:not(.patients-history-session-body):not(.patients-history-session-side):not(.patients-history-communication-title) {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: baseline;
   justify-content: space-between;
 }
@@ -1372,7 +1383,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patients-history-communication-title strong {
@@ -1383,27 +1394,27 @@
   justify-self: start;
   padding: 0;
   text-align: left;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
 }
 
 .patients-history-list strong {
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .patients-history-list span,
 .patients-history-list p {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-history-list .patients-history-title > span {
   color: #176437;
   background: #eff9f2;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .patients-history-list p {
@@ -1414,14 +1425,14 @@
 .patient-account-heading {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .patients-layout {
   display: grid;
   grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr);
-  gap: 10px;
+  gap: var(--space-3);
   max-width: 1440px;
   width: 100%;
 }

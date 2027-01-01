@@ -59,6 +59,10 @@ const CONFIRMED_INVOICE_STATUSES = new Set([
   'overdue',
 ])
 
+export function wrapUpTodayButtonLabel(count: number) {
+  return `Wrap up today (${count})`
+}
+
 export function wrapUpStepNumber(step: WrapUpStep) {
   if (step === 'summary') return 4
   return WRAP_UP_STEPS.indexOf(step) + 1

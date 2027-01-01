@@ -2,7 +2,7 @@
 .main-nav.platform-nav button {
   align-items: center;
   min-height: 40px;
-  padding: 7px 10px;
+  padding: var(--space-2) var(--space-3);
 }
 
 .main-nav.platform-nav a:last-child,
@@ -12,23 +12,23 @@
 
 .sidebar-platform-note {
   display: grid;
-  gap: 5px;
+  gap: var(--space-1);
   margin-top: auto;
-  padding: 10px;
+  padding: var(--space-3);
   border: 1px solid rgba(252, 132, 76, 0.28);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(252, 132, 76, 0.1);
 }
 
 .sidebar-platform-note strong {
   color: white;
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .sidebar-platform-note span {
   color: rgba(255, 255, 255, 0.72);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   line-height: 1.35;
 }
 
@@ -44,14 +44,14 @@
 .super-admin-content {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .super-admin-metric-grid,
 .super-admin-stat-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .privacy-rule-list,
@@ -63,7 +63,7 @@
 .system-health-grid,
 .platform-config-grid {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .privacy-rule-list span,
@@ -78,8 +78,8 @@
 .support-ticket-list small,
 .platform-config-grid span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .tenant-list-head,
@@ -87,10 +87,10 @@
   display: grid;
   grid-template-columns: minmax(180px, 1.2fr) minmax(150px, 0.8fr) minmax(220px, 1.2fr);
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 42px;
-  padding: 9px 10px;
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
 }
 
 .tenant-list-head {
@@ -100,14 +100,15 @@
 
 .tenant-list-head span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .tenant-list-row {
   border: 1px solid var(--line);
-  background: #fbfbfe;
+  background: var(--color-surface-muted);
   color: var(--ink);
   text-align: left;
 }
@@ -127,23 +128,23 @@
 
 .tenant-list-row strong {
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .tenant-list-row span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .tenant-profile-card {
   display: grid;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 12px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
 }
 
 .tenant-profile-modal {
@@ -151,19 +152,19 @@
 }
 
 .tenant-profile-modal .modal-body {
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
 }
 
 .tenant-profile-card.in-modal {
   margin-top: 0;
-  gap: 9px;
-  padding: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
 }
 
 .tenant-profile-modal .tenant-management-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .tenant-profile-modal .subscription-detail-grid {
@@ -173,31 +174,32 @@
 .tenant-profile-summary-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .tenant-profile-summary-row article {
   display: grid;
   gap: 2px;
   min-width: 0;
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid rgba(153, 153, 237, 0.22);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
 .tenant-profile-summary-row span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .tenant-profile-summary-row strong {
   overflow: hidden;
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -205,21 +207,21 @@
 .tenant-profile-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 4px;
+  gap: var(--space-2);
+  padding: var(--space-1);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
 .tenant-profile-tabs button {
   min-height: 32px;
-  padding: 0 10px;
-  border-radius: 7px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .tenant-profile-tabs button:hover,
@@ -238,18 +240,18 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .tenant-management-header > div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .tenant-management-header small {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .tenant-management-header strong,
@@ -258,7 +260,7 @@
 .system-health-grid strong,
 .support-boundary-grid strong {
   color: var(--ink);
-  font-size: 0.88rem;
+  font-size: var(--font-size-label);
 }
 
 .tenant-management-grid,
@@ -269,16 +271,16 @@
 .tenant-management-grid div,
 .platform-config-grid label {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid rgba(222, 223, 240, 0.74);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
 .tenant-profile-modal .tenant-management-grid div {
-  padding: 7px 8px;
+  padding: var(--space-2) var(--space-2);
   border-color: rgba(222, 223, 240, 0.58);
   background: rgba(255, 255, 255, 0.86);
 }
@@ -286,7 +288,7 @@
 .tenant-management-grid strong {
   overflow: hidden;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -295,18 +297,18 @@
 .subscription-action-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .tenant-action-row button,
 .subscription-action-row button {
   min-height: 28px;
-  padding: 0 8px;
-  border-radius: 7px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
   background: var(--lilac);
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .tenant-action-row button:hover,
@@ -319,16 +321,16 @@
   display: grid;
   grid-template-columns: minmax(180px, 1fr) auto minmax(100px, 0.5fr) minmax(120px, 0.7fr);
   align-items: center;
-  gap: 10px;
-  padding: 11px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .subscription-management-list article > div:first-child {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .subscription-action-row {
@@ -340,9 +342,9 @@
   display: grid;
   grid-template-columns: minmax(130px, 0.9fr) minmax(220px, 1.4fr) minmax(120px, 0.8fr) minmax(130px, 0.8fr) 90px 42px;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 38px;
-  padding: 8px 4px;
+  padding: var(--space-2) var(--space-1);
   border-bottom: 1px solid var(--line);
 }
 
@@ -350,9 +352,10 @@
   min-height: 30px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .subscription-plan-list article {
@@ -360,27 +363,27 @@
 }
 
 .subscription-plan-list article.hidden-plan {
-  background: #fbfbfe;
+  background: var(--color-surface-muted);
 }
 
 .subscription-plan-list strong {
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .subscription-plan-list span {
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .subscription-plan-list input {
   width: 100%;
   min-height: 30px;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .subscription-edit-icon {
@@ -390,13 +393,13 @@
 .subscription-plan-list article.hidden-plan > strong::after {
   content: "Hidden";
   display: inline-block;
-  margin-left: 7px;
-  padding: 2px 6px;
-  border-radius: 999px;
+  margin-left: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--lilac);
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   vertical-align: middle;
 }
 
@@ -406,7 +409,7 @@
 
 .subscription-active-tick span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .support-ticket-list button {
@@ -414,11 +417,11 @@
   display: grid;
   grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) auto 110px auto minmax(120px, 0.8fr) minmax(170px, 1fr);
   align-items: center;
-  gap: 8px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
   color: inherit;
   text-align: left;
 }
@@ -438,8 +441,8 @@
 .support-ticket-title small,
 .support-ticket-modal-number {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .support-ticket-list button:hover,
@@ -451,12 +454,12 @@
 .platform-config-grid label input {
   width: 100%;
   min-height: 30px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .create-tenant-modal {
@@ -468,23 +471,23 @@
 }
 
 .create-tenant-modal .modal-body {
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
 }
 
 .support-ticket-modal .modal-body {
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .create-tenant-modal .modal-footer {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
 }
 
 .create-tenant-modal .modal-footer button,
 .support-ticket-modal .modal-footer button {
   min-height: 34px;
-  padding: 0 15px;
-  font-size: 12px;
+  padding: 0 var(--space-4);
+  font-size: var(--font-size-label);
 }
 
 .support-ticket-form-grid textarea {
@@ -493,28 +496,28 @@
 
 .create-tenant-section {
   display: grid;
-  gap: 11px;
-  padding: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .create-tenant-section h3 {
   margin: 0;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .create-tenant-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px 10px;
+  gap: var(--space-2) var(--space-3);
 }
 
 .create-tenant-form-grid label {
   display: grid;
-  gap: 5px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -522,45 +525,46 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   margin-top: 2px;
-  padding-top: 9px;
+  padding-top: var(--space-2);
   border-top: 1px solid rgba(222, 223, 240, 0.95);
 }
 
 .create-tenant-subheading span {
   color: var(--coral);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
 .create-tenant-form-grid span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   line-height: 1.15;
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .create-tenant-form-grid input,
 .create-tenant-form-grid select {
   width: 100%;
   min-height: 34px;
-  padding: 0 9px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .create-tenant-form-grid input:focus,
 .create-tenant-form-grid select:focus {
-  outline: 2px solid rgba(255, 126, 66, 0.24);
+  outline: var(--focus-outline);
   border-color: rgba(255, 126, 66, 0.5);
 }
 
@@ -575,50 +579,51 @@
 .create-tenant-billing-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .create-tenant-billing-summary article {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
-  padding: 9px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
 .create-tenant-billing-summary span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .create-tenant-billing-summary strong {
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   overflow-wrap: anywhere;
 }
 
 .create-tenant-rule-note {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   line-height: 1.35;
 }
 
 .create-tenant-privacy-note {
   margin: 0;
-  padding: 9px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid rgba(255, 126, 66, 0.18);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: #fff7f3;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   line-height: 1.35;
 }
 
@@ -638,7 +643,7 @@
   }
 
 .sidebar .main-nav.platform-nav .nav-copy strong {
-    font-size: 12px;
+    font-size: var(--font-size-label);
     line-height: 1.1;
     white-space: normal;
   }
@@ -750,17 +755,17 @@
 
 .super-admin-console {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
 }
 
 .super-admin-console .ui-card {
-  padding: 18px 20px;
+  padding: var(--space-5) var(--space-5);
 }
 
 .super-admin-page-header {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -768,7 +773,7 @@
 
 .super-admin-page-header > div {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -781,9 +786,9 @@
 
 .super-admin-page-header p,
 .super-admin-empty-kicker {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -803,7 +808,7 @@
 .super-admin-list-card,
 .super-admin-empty-card {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .super-admin-console-toolbar {
@@ -826,7 +831,7 @@
 .super-admin-practice-list,
 .super-admin-user-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .super-admin-practice-list-head,
@@ -835,7 +840,7 @@
 .super-admin-user-row {
   display: grid;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -851,20 +856,20 @@
 
 .super-admin-practice-list-head,
 .super-admin-user-list-head {
-  padding: 0 12px 4px;
+  padding: 0 var(--space-3) var(--space-1);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
 .super-admin-practice-row,
 .super-admin-user-row {
-  padding: 12px;
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fbfbfe;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
   color: inherit;
   text-decoration: none;
 }
@@ -893,17 +898,17 @@
 .super-admin-practice-row span,
 .super-admin-user-row span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .super-admin-user-row a {
   color: var(--indigo);
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
   text-decoration: none;
 }
 
 .super-admin-empty-card h3 {
-  font-size: 1.05rem;
+  font-size: var(--font-size-lg);
 }
 
 .super-admin-plan-list,
@@ -911,7 +916,7 @@
 .super-admin-health-issue-list,
 .super-admin-health-metrics {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .super-admin-plan-card,
@@ -919,11 +924,11 @@
 .super-admin-health-issue {
   display: grid;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fbfbfe;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
 }
 
 .super-admin-plan-card {
@@ -939,7 +944,7 @@
 .super-admin-health-issue > div,
 .super-admin-health-banner > div {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -950,7 +955,7 @@
 .super-admin-health-banner span,
 .super-admin-section-heading p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .super-admin-plan-practice-row a,
@@ -961,26 +966,26 @@
 
 .super-admin-plan-practice-row a {
   color: var(--indigo);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .super-admin-plan-practice-row label {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .super-admin-health-banner {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: center;
   justify-content: space-between;
 }
 
 .super-admin-health-banner p {
   margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -1004,21 +1009,21 @@
 
 .super-admin-health-metrics .ui-card {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .super-admin-health-metrics strong {
   color: var(--indigo);
-  font-size: 1.4rem;
+  font-size: var(--font-size-xl);
 }
 
 .super-admin-health-practice {
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fbfbfe;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
   color: inherit;
   text-decoration: none;
 }
@@ -1030,14 +1035,14 @@
 
 .super-admin-health-practice-top {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
 }
 
 .super-admin-health-practice ul {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1046,19 +1051,19 @@
 .super-admin-health-practice li {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-3);
   align-items: start;
 }
 
 .super-admin-health-practice li span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .super-admin-health-practice li strong {
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
 }
 
 .super-admin-form-wide {
@@ -1068,12 +1073,12 @@
 .super-admin-checkbox {
   display: flex !important;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .super-admin-checkbox span {
   text-transform: none;
-  letter-spacing: 0;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .super-admin-console-hero,
@@ -1083,7 +1088,7 @@
 .super-admin-status-form,
 .super-admin-staff-actions {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -1117,7 +1122,7 @@
 .super-admin-status-form label,
 .super-admin-staff-list label {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .super-admin-filter span,
@@ -1126,8 +1131,8 @@
 .super-admin-staff-list label span {
   color: var(--muted);
   font-size: var(--font-size-label);
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-weight: var(--font-weight-body);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -1135,30 +1140,30 @@
 .super-admin-detail-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .super-admin-tenant-card {
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
+  border-radius: var(--radius-md);
+  background: var(--panel);
   color: inherit;
   text-decoration: none;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .super-admin-tenant-card:hover {
-  box-shadow: var(--shadow-hover);
+  box-shadow: var(--shadow-md);
 }
 
 .super-admin-tenant-card-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .super-admin-tenant-card-top > div {
@@ -1169,7 +1174,7 @@
 
 .super-admin-checklist-card {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   align-content: start;
 }
 
@@ -1180,7 +1185,7 @@
 .super-admin-staff-list,
 .super-admin-audit-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .super-admin-tenant-card dl,
@@ -1193,13 +1198,14 @@
   color: var(--muted);
   font-size: var(--font-size-label);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .super-admin-tenant-card dd,
 .super-admin-detail-list dd {
   margin: 0;
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .super-admin-setup-flags {
@@ -1215,8 +1221,8 @@
 }
 
 .super-admin-setup-flags li {
-  padding: 8px;
-  border-radius: 8px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--cloud);
 }
 
@@ -1225,17 +1231,17 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--cloud);
 }
 
 .super-admin-checklist li > div {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   flex: 1 1 160px;
   min-width: 0;
 }
@@ -1243,19 +1249,19 @@
 .super-admin-checklist strong {
   color: var(--ink);
   font-size: var(--font-size-body);
-  font-weight: 600;
+  font-weight: var(--font-weight-medium);
   line-height: 1.35;
 }
 
 .super-admin-checklist small {
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
   line-height: 1.35;
 }
 
 .super-admin-checklist .ui-status-badge {
   flex: 0 0 auto;
-  gap: 4px;
+  gap: var(--space-1);
   justify-self: end;
   white-space: nowrap;
 }
@@ -1263,7 +1269,7 @@
 .super-admin-checklist-note {
   margin: 0;
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
   line-height: 1.35;
 }
 
@@ -1284,17 +1290,17 @@
 .super-admin-staff-list article,
 .super-admin-audit-list li {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: var(--radius-md);
+  background: var(--panel);
 }
 
 .super-admin-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .super-admin-form-grid .super-admin-privacy-note,
@@ -1309,9 +1315,9 @@
 .super-admin-status-form select,
 .super-admin-staff-list select {
   min-height: 38px;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 @media (max-width: 980px) {
@@ -1333,7 +1339,7 @@
   .super-admin-health-issue,
   .super-admin-health-metrics {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: var(--space-2);
   }
 }
 

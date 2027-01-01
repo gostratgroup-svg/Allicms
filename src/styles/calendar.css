@@ -19,8 +19,8 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
-  padding: 4px 2px 8px;
+  gap: var(--space-6);
+  padding: var(--space-1) 2px var(--space-2);
 }
 
 .practice-calendar-heading,
@@ -29,20 +29,20 @@
 .practice-calendar-segmented {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .practice-calendar-heading {
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .practice-calendar-heading h1 {
   margin: 0;
   color: var(--ink);
-  font-size: 2rem;
-  font-weight: 760;
-  letter-spacing: 0;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-tight);
   line-height: 1.05;
 }
 
@@ -51,13 +51,13 @@
 .practice-calendar-segmented button {
   min-height: 34px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 6px 10px;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
+  padding: var(--space-2) var(--space-3);
 }
 
 .practice-calendar-period-navigation button {
@@ -66,7 +66,7 @@
   border-color: transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 1.45rem;
+  font-size: var(--font-size-xl);
   line-height: 1;
 }
 
@@ -82,14 +82,14 @@
 .practice-calendar-readonly {
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .practice-calendar-segmented {
   gap: 0;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface-muted);
 }
 
@@ -101,47 +101,47 @@
 
 .practice-calendar-segmented button.active {
   background: white;
-  box-shadow: 0 1px 3px rgba(26, 22, 76, 0.12);
+  box-shadow: var(--shadow-sm);
 }
 
 .practice-calendar-filters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.9);
 }
 
 .practice-calendar-filters label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .practice-calendar-filters span {
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .practice-calendar-filters select {
   min-height: 38px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  padding: 7px 9px;
+  padding: var(--space-2) var(--space-2);
 }
 
 .practice-time-calendar {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .practice-calendar-days {
@@ -170,22 +170,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 76px;
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
 }
 
 .practice-calendar-day-label span,
 .practice-calendar-day-label strong {
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   line-height: 1;
 }
 
 .practice-calendar-day-label span {
   color: var(--muted);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .practice-calendar-day-heading.today strong {
@@ -199,7 +200,7 @@
   left: 0;
   content: '';
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   background: var(--coral);
 }
 
@@ -226,8 +227,8 @@
   z-index: 2;
   transform: translateY(-50%);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .practice-calendar-times span:first-child {
@@ -260,7 +261,7 @@
   height: 18px;
   border-top: 1px solid rgba(255, 126, 69, 0.8);
   border-bottom: 1px solid rgba(255, 126, 69, 0.35);
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 126, 69, 0.11);
   pointer-events: none;
 }
@@ -270,8 +271,8 @@
   top: 1px;
   left: 5px;
   color: #b84f22;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   line-height: 14px;
 }
 
@@ -283,9 +284,9 @@
   overflow: hidden;
   border: 1px solid rgba(34, 22, 114, 0.16);
   border-left: 4px solid var(--indigo);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #ecebfa;
-  box-shadow: 0 1px 3px rgba(26, 22, 76, 0.1);
+  box-shadow: var(--shadow-sm);
 }
 
 .practice-calendar-event.status-confirmed,
@@ -333,7 +334,7 @@
   width: 100%;
   height: 100%;
   min-width: 0;
-  padding: 7px 34px 7px 8px;
+  padding: var(--space-2) var(--space-7) var(--space-2) var(--space-2);
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -349,33 +350,33 @@
 }
 
 .practice-calendar-event-open strong {
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 14px;
 }
 
 .practice-calendar-event-open span,
 .practice-calendar-event-open small {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   line-height: 12px;
 }
 
 .practice-calendar-event.density-single-line .practice-calendar-event-open {
   align-content: center;
   gap: 0;
-  padding: 1px 5px;
+  padding: 1px var(--space-1);
 }
 
 .practice-calendar-event.density-two-line .practice-calendar-event-open {
   align-content: center;
   gap: 0;
-  padding: 2px 6px;
+  padding: 2px var(--space-2);
 }
 
 .practice-calendar-event.density-three-line .practice-calendar-event-open {
   gap: 1px;
-  padding: 4px 6px 3px;
+  padding: var(--space-1) var(--space-2) var(--space-1);
 }
 
 .practice-calendar-event-edit {
@@ -384,13 +385,13 @@
   right: 4px;
   z-index: 4;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.72);
   color: var(--indigo);
   font: inherit;
-  font-size: 12px;
-  font-weight: 900;
-  padding: 3px 5px;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
+  padding: var(--space-1) var(--space-1);
 }
 
 .practice-calendar-event-status-label {
@@ -399,8 +400,8 @@
   right: 6px;
   z-index: 4;
   color: #397466;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .practice-calendar-event.has-action-marker .practice-calendar-event-status-label {
@@ -413,7 +414,7 @@
 }
 
 .practice-calendar-event.has-status-label .practice-calendar-event-open {
-  padding-right: 70px;
+  padding-right: 72px;
 }
 
 .practice-calendar-event-indicators {
@@ -423,7 +424,7 @@
   z-index: 4;
   display: grid;
   justify-items: center;
-  gap: 3px;
+  gap: var(--space-1);
   pointer-events: none;
 }
 
@@ -456,27 +457,27 @@
   display: block;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--coral);
-  box-shadow: 0 0 0 2px rgba(252, 132, 76, 0.16);
+  box-shadow: var(--focus-ring);
 }
 
 .practice-calendar-event.has-action-marker.density-single-line .practice-calendar-event-open,
 .practice-calendar-event.has-action-marker.density-two-line .practice-calendar-event-open,
 .practice-calendar-event.has-action-marker.density-three-line .practice-calendar-event-open {
-  padding-right: 20px;
+  padding-right: var(--space-5);
 }
 
 .practice-calendar-event.has-finance-flag.density-single-line .practice-calendar-event-open,
 .practice-calendar-event.has-finance-flag.density-two-line .practice-calendar-event-open,
 .practice-calendar-event.has-finance-flag.density-three-line .practice-calendar-event-open {
-  padding-right: 20px;
+  padding-right: var(--space-5);
 }
 
 .practice-calendar-event.has-action-marker.has-finance-flag.density-single-line .practice-calendar-event-open,
 .practice-calendar-event.has-action-marker.has-finance-flag.density-two-line .practice-calendar-event-open,
 .practice-calendar-event.has-action-marker.has-finance-flag.density-three-line .practice-calendar-event-open {
-  padding-right: 34px;
+  padding-right: var(--space-7);
 }
 
 .practice-calendar-finance-indicator.not-invoiced {
@@ -528,25 +529,25 @@
 
 .practice-calendar-event:focus-within,
 .practice-calendar-event:hover {
-  box-shadow: 0 3px 10px rgba(26, 22, 76, 0.18);
+  box-shadow: var(--shadow-md);
 }
 
 .therapist-calendar-colour-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
-  padding: 0 2px 4px;
+  padding: 0 2px var(--space-1);
   list-style: none;
 }
 
 .therapist-calendar-colour-legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
 }
 
 .booking-agenda-list > button.has-therapist-colour,
@@ -571,7 +572,7 @@
 .practice-session-panel-body {
   min-height: 0;
   overflow-y: auto;
-  padding: 18px;
+  padding: var(--space-5);
   scrollbar-gutter: stable;
 }
 
@@ -586,7 +587,7 @@
 }
 
 .embedded-session-panel .booking-editor-stack {
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .booking-toolbar {
@@ -600,7 +601,7 @@
 .booking-toolbar-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -608,12 +609,12 @@
 .booking-toolbar input {
   min-height: 34px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.9);
   color: var(--indigo);
   font: inherit;
-  font-weight: 900;
-  padding: 6px 10px;
+  font-weight: var(--font-weight-heavy);
+  padding: var(--space-2) var(--space-3);
 }
 
 .booking-toolbar button.active {
@@ -625,29 +626,30 @@
 .booking-filter-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .booking-filter-row label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .booking-filter-row span {
   color: var(--muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-label);
   font-weight: var(--font-weight-strong);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .booking-filter-row select {
   min-height: 38px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  padding: 7px 10px;
+  padding: var(--space-2) var(--space-3);
 }
 
 .booking-workspace-layout {
@@ -668,26 +670,26 @@
 }
 
 .booking-calendar-card {
-  padding: var(--space-5);
+  padding: var(--space-3);
 }
 
 .booking-agenda-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .booking-agenda-list > button,
 .practice-calendar-open {
   display: grid;
   grid-template-columns: 78px minmax(0, 1fr) auto;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
   width: 100%;
   min-height: 64px;
-  padding: 9px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
   border-left: 4px solid rgba(252, 132, 76, 0.7);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.92);
   color: var(--ink);
   text-align: left;
@@ -699,7 +701,7 @@
 .practice-calendar-appointment.active {
   border-color: rgba(34, 22, 114, 0.28);
   background: rgba(224, 225, 246, 0.66);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .practice-calendar-appointment {
@@ -708,7 +710,7 @@
   align-items: stretch;
   border: 1px solid var(--line);
   border-left: 4px solid rgba(252, 132, 76, 0.7);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.92);
   overflow: hidden;
 }
@@ -727,20 +729,20 @@
   color: var(--indigo);
   font: inherit;
   font-size: var(--font-size-small);
-  font-weight: 900;
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-clinical-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .session-header-actions {
   display: grid;
   justify-items: end;
-  gap: 5px;
+  gap: var(--space-1);
 }
 
 .session-booked-total-card {
@@ -755,17 +757,17 @@
   display: flex;
   align-items: stretch;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .session-booked-total-copy {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 150px;
 }
 
 .session-delivered-total-copy {
-  padding-left: var(--space-4);
+  padding-left: var(--space-3);
   border-left: 1px solid var(--line);
 }
 
@@ -773,12 +775,12 @@
 .session-booked-total-copy > small {
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .session-booked-total-copy > strong {
   color: var(--ink);
-  font-size: 1.35rem;
+  font-size: var(--font-size-xl);
 }
 
 .session-finance-actions {
@@ -818,14 +820,14 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .session-procedure-table-wrap {
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .session-procedure-table {
@@ -837,7 +839,7 @@
 
 .session-procedure-table th,
 .session-procedure-table td {
-  padding: 8px;
+  padding: var(--space-2);
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: middle;
@@ -846,9 +848,10 @@
 .session-procedure-table th {
   color: var(--muted);
   background: var(--cloud);
-  font-size: var(--font-size-small);
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .session-procedure-table th:nth-child(1) { width: 110px; }
@@ -870,9 +873,9 @@
   width: 100%;
   min-width: 0;
   min-height: 34px;
-  padding: 6px 8px;
+  padding: var(--space-2) var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
@@ -888,7 +891,7 @@
 .session-procedure-price {
   color: var(--indigo);
   font-size: var(--font-size-small);
-  font-weight: 900;
+  font-weight: var(--font-weight-heavy);
   white-space: nowrap;
 }
 
@@ -920,19 +923,19 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-patient-heading {
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .session-patient-heading .ui-status-badge {
   min-height: 20px;
-  padding: 2px 7px;
-  font-size: 12px;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-label);
 }
 
 .session-patient-status-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-finance-account-flag {
@@ -966,10 +969,10 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-terminal-secondary-actions button {
@@ -984,8 +987,8 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .session-workspace-tabs {
@@ -1003,9 +1006,9 @@ body:has(.practice-session-panel) .topbar-notice {
   width: 7px;
   height: 7px;
   border: 1px solid white;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--coral);
-  box-shadow: 0 0 0 1px rgb(255 126 78 / 20%);
+  box-shadow: var(--shadow-sm);
 }
 
 
@@ -1020,14 +1023,14 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-details-edit-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0 0 5px auto;
 }
 
 .session-workspace-tabs .session-details-edit-actions .ui-button {
   min-height: 32px;
-  padding: 6px 14px;
-  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--indigo);
   color: white;
 }
@@ -1037,7 +1040,7 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .booking-detail-grid.session-detail-summary > div {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border: 0;
   border-bottom: 1px solid rgba(222, 223, 240, 0.72);
   border-radius: 0;
@@ -1050,22 +1053,22 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .session-initial-patient-note {
-  margin-bottom: 16px;
-  padding: 12px 14px;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-left: 3px solid var(--coral);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: rgb(255 126 78 / 7%);
 }
 
 .session-initial-patient-note span,
 .session-initial-patient-note small {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .session-initial-patient-note p {
-  margin: 6px 0;
+  margin: var(--space-2) 0;
   color: var(--ink);
   white-space: pre-wrap;
 }
@@ -1074,8 +1077,8 @@ body:has(.practice-session-panel) .topbar-notice {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 14px 0;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1085,8 +1088,8 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-note-types > section > span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .session-note-add {
@@ -1095,7 +1098,7 @@ body:has(.practice-session-panel) .topbar-notice {
   background: transparent;
   color: var(--indigo);
   font: inherit;
-  font-weight: 900;
+  font-weight: var(--font-weight-heavy);
   text-align: left;
 }
 
@@ -1106,19 +1109,19 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-note-action-line {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .session-note-skip {
   min-height: 30px;
-  padding: 5px 12px;
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--coral);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--coral);
-  color: #fff;
+  color: var(--panel);
   font: inherit;
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-note-skip:hover:not(:disabled) {
@@ -1133,7 +1136,7 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-note-composer {
   display: grid;
   grid-column: 1 / -1;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .session-note-types .ui-button {
@@ -1142,23 +1145,23 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-service-summary-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-service-summary-list article {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 10px;
+  gap: var(--space-4);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.82);
 }
 
 .session-service-summary-list article > div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .session-service-summary-list article > div:last-child {
@@ -1173,17 +1176,17 @@ body:has(.practice-session-panel) .topbar-notice {
 .booking-agenda-list strong {
   display: block;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.2;
 }
 
 .booking-agenda-list span,
 .booking-agenda-time span {
   display: block;
-  margin-top: 3px;
+  margin-top: var(--space-1);
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .booking-agenda-time {
@@ -1210,7 +1213,7 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .booking-form-grid .searchable-patient-field {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .booking-form-grid .searchable-patient-field small {
@@ -1222,7 +1225,7 @@ body:has(.practice-session-panel) .topbar-notice {
 .booking-patient-combobox {
   position: relative;
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .booking-patient-combobox.compact {
@@ -1233,12 +1236,12 @@ body:has(.practice-session-panel) .topbar-notice {
 .booking-patient-combobox.compact input {
   min-height: 36px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
-  padding: 7px 36px 7px 10px;
+  font-size: var(--font-size-label);
+  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3);
 }
 
 .booking-patient-combobox.compact .booking-patient-options {
@@ -1261,7 +1264,7 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .booking-patient-combobox-input input {
   width: 100%;
-  padding-right: 38px;
+  padding-right: var(--space-8);
 }
 
 .booking-patient-combobox-input input[type='search']::-webkit-search-cancel-button,
@@ -1279,10 +1282,10 @@ body:has(.practice-session-panel) .topbar-notice {
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--color-surface-muted);
   color: var(--muted);
-  font-weight: 900;
+  font-weight: var(--font-weight-heavy);
   transform: translateY(-50%);
 }
 
@@ -1297,16 +1300,16 @@ body:has(.practice-session-panel) .topbar-notice {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: white;
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-lg);
 }
 
 .booking-patient-options button {
   width: 100%;
   min-height: 48px;
-  padding: 9px 11px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-md);
   background: white;
   color: var(--ink);
   display: grid;
@@ -1343,27 +1346,27 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .booking-patient-options p {
   margin: 0;
-  padding: 12px;
+  padding: var(--space-3);
 }
 
 .booking-email-helper {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: #3d4a63;
   background: #f4f7fb;
   border: 1px solid #d7e0ee;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-label);
   line-height: 1.45;
 }
 
 .booking-inline-patient {
-  padding: 14px;
+  padding: var(--space-4);
   border: 1px solid rgba(255, 126, 69, 0.45);
   border-radius: var(--radius-sm);
   background: rgba(255, 126, 69, 0.045);
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .booking-inline-patient-heading,
@@ -1371,7 +1374,7 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .booking-inline-patient-heading > div {
@@ -1387,20 +1390,20 @@ body:has(.practice-session-panel) .topbar-notice {
   color: var(--coral);
   font: inherit;
   font-size: var(--font-size-small);
-  font-weight: 900;
+  font-weight: var(--font-weight-heavy);
 }
 
 .booking-inline-optional-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
 }
 
 .booking-inline-patient-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .booking-inline-patient-grid label,
@@ -1408,7 +1411,7 @@ body:has(.practice-session-panel) .topbar-notice {
 .booking-inline-note,
 .booking-inline-note label {
   display: grid;
-  gap: 5px;
+  gap: var(--space-1);
 }
 
 .booking-inline-note textarea,
@@ -1421,8 +1424,8 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .booking-intake-note {
   display: grid;
-  gap: 5px;
-  margin: 4px 0 8px;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 var(--space-2);
 }
 
 .booking-intake-note > span,
@@ -1432,12 +1435,12 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .booking-intake-note > span {
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .booking-intake-note > small {
   color: var(--muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .booking-intake-note.is-readonly p {
@@ -1448,7 +1451,7 @@ body:has(.practice-session-panel) .topbar-notice {
 .booking-intake-note-profile-link {
   justify-self: start;
   color: var(--coral);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .booking-inline-note > button {
@@ -1458,7 +1461,7 @@ body:has(.practice-session-panel) .topbar-notice {
   color: var(--muted);
   font: inherit;
   font-size: var(--font-size-small);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .booking-inline-patient-actions {
@@ -1470,13 +1473,13 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .booking-diagnosis-context {
-  margin-top: 12px;
-  padding: 10px 12px;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--cloud);
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .booking-diagnosis-context span,
@@ -1492,27 +1495,27 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .booking-procedure-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .booking-procedure-search {
   width: min(420px, 100%);
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .booking-procedure-search > span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .booking-procedure-search input {
   width: 100%;
   min-height: 42px;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
@@ -1546,9 +1549,9 @@ body:has(.practice-session-panel) .topbar-notice {
   max-height: 220px;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: white;
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-lg);
 }
 
 .booking-procedure-options button {
@@ -1556,7 +1559,7 @@ body:has(.practice-session-panel) .topbar-notice {
   min-height: 48px;
   display: grid;
   gap: 2px;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-bottom: 1px solid var(--line);
   background: white;
@@ -1576,7 +1579,7 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .booking-procedure-options button strong {
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .booking-procedure-options button span,
@@ -1584,69 +1587,70 @@ body:has(.practice-session-panel) .topbar-notice {
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .booking-procedure-options p {
-  padding: 10px;
+  padding: var(--space-3);
 }
 
 .booking-procedure-list article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 82px 116px auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: end;
-  padding: 10px;
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.82);
 }
 
 .booking-procedure-list label,
 .booking-procedure-list article > div {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .booking-procedure-list label span,
 .booking-procedure-list article > div span {
   color: var(--muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-label);
   font-weight: var(--font-weight-strong);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .booking-procedure-list select,
 .booking-procedure-list input {
   min-height: 36px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  padding: 7px 10px;
+  padding: var(--space-2) var(--space-3);
 }
 
 .booking-procedure-list article > div strong {
   color: var(--indigo);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .booking-procedure-list article > button {
   min-height: 36px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--lilac);
   color: var(--indigo);
   font: inherit;
-  font-weight: 900;
-  padding: 7px 10px;
+  font-weight: var(--font-weight-heavy);
+  padding: var(--space-2) var(--space-3);
 }
 
 .booking-detail-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .booking-detail-grid > div,
@@ -1654,10 +1658,10 @@ body:has(.practice-session-panel) .topbar-notice {
 .booking-history-grid > div,
 .booking-history-grid article {
   display: grid;
-  gap: 4px;
-  padding: 10px;
+  gap: var(--space-1);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.86);
 }
 
@@ -1669,47 +1673,48 @@ body:has(.practice-session-panel) .topbar-notice {
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
   line-height: 1.35;
 }
 
 .booking-detail-grid > div > span {
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .booking-detail-grid strong,
 .booking-detail-note strong,
 .booking-history-grid strong {
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.22;
 }
 
 .booking-snapshot-list {
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .booking-snapshot-list article {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: flex-start;
   justify-content: space-between;
-  padding: 9px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(224, 225, 246, 0.36);
 }
 
 .booking-snapshot-list article div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .booking-snapshot-list span {
   color: var(--muted);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .booking-detail-note.restricted {
@@ -1720,7 +1725,7 @@ body:has(.practice-session-panel) .topbar-notice {
 .booking-history-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-row,
@@ -1729,16 +1734,16 @@ body:has(.practice-session-panel) .topbar-notice {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
 }
 
 .session-row time {
   color: var(--indigo);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-row span,
@@ -1751,12 +1756,12 @@ body:has(.practice-session-panel) .topbar-notice {
 .calendar-nav-pill {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 24px;
-  padding: 0 7px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fbfbfe;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
 }
 
 .panel-heading .calendar-nav-pill button,
@@ -1768,15 +1773,15 @@ body:has(.practice-session-panel) .topbar-notice {
   background: transparent;
   box-shadow: none;
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   line-height: 1;
 }
 
 .calendar-nav-pill span {
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .calendar-panel {
@@ -1790,7 +1795,7 @@ body:has(.practice-session-panel) .topbar-notice {
 .calendar-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .panel-heading .calendar-arrow {
@@ -1804,8 +1809,8 @@ body:has(.practice-session-panel) .topbar-notice {
   background: transparent;
   box-shadow: none;
   color: var(--indigo);
-  font-size: 1rem;
-  font-weight: 900;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-heavy);
   line-height: 1;
 }
 
@@ -1816,20 +1821,20 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .calendar-active-view {
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .panel-heading .calendar-view-switch,
 .calendar-view-switch {
   min-height: 24px;
-  padding: 0 9px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fbfbfe;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .panel-heading .calendar-view-switch:hover,
@@ -1840,13 +1845,13 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .calendar-block-switch {
   min-height: 30px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: white;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .calendar-block-switch.active {
@@ -1862,7 +1867,7 @@ body:has(.practice-session-panel) .topbar-notice {
   grid-template-rows: 44px repeat(33, var(--slot-height));
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
@@ -1880,7 +1885,7 @@ body:has(.practice-session-panel) .topbar-notice {
   grid-row: 1;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  background: #fbfbfe;
+  background: var(--color-surface-muted);
 }
 
 .calendar-day-head {
@@ -1888,24 +1893,25 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  background: #fbfbfe;
+  background: var(--color-surface-muted);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .calendar-day-head strong {
   width: 24px;
   height: 24px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   display: grid;
   place-items: center;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .calendar-day-head.today strong {
@@ -1916,11 +1922,11 @@ body:has(.practice-session-panel) .topbar-notice {
 .calendar-time {
   grid-column: 1;
   align-self: start;
-  padding: 5px 8px 0 0;
+  padding: var(--space-1) var(--space-2) 0 0;
   border-right: 1px solid var(--line);
   color: #7b7b84;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
   text-align: right;
 }
 
@@ -1953,16 +1959,16 @@ body:has(.practice-session-panel) .topbar-notice {
   display: grid;
   place-items: center;
   border: 1px dashed rgba(34, 22, 114, 0.22);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--indigo);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .calendar-session {
   z-index: 2;
-  margin: 3px 5px;
-  padding: 7px 8px 7px 10px;
-  border-radius: 7px;
+  margin: var(--space-1) var(--space-1);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   background: #d7d7d9;
   color: #0f0f12;
   display: grid;
@@ -1970,7 +1976,7 @@ body:has(.practice-session-panel) .topbar-notice {
   gap: 1px;
   text-align: left;
   overflow: hidden;
-  box-shadow: 0 1px 0 rgba(21, 18, 51, 0.05);
+  box-shadow: var(--shadow-sm);
 }
 
 .calendar-session::before {
@@ -1980,14 +1986,14 @@ body:has(.practice-session-panel) .topbar-notice {
   bottom: 6px;
   left: 5px;
   width: 3px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: currentColor;
 }
 
 .calendar-session strong {
   overflow: hidden;
   color: inherit;
-  font-size: 0.86rem;
+  font-size: var(--font-size-label);
   line-height: 1.12;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1995,15 +2001,15 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .calendar-session span {
   color: inherit;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .calendar-session small {
   overflow: hidden;
   color: rgba(15, 15, 18, 0.68);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2014,9 +2020,9 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .calendar-blocked-slot {
   z-index: 3;
-  margin: 3px 5px;
-  padding: 7px 8px;
-  border-radius: 7px;
+  margin: var(--space-1) var(--space-1);
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm);
   background: #e2e2e6;
   color: #4d4c57;
   display: grid;
@@ -2029,15 +2035,15 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .calendar-blocked-slot strong {
   color: inherit;
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   line-height: 1.1;
 }
 
 .calendar-blocked-slot span {
   color: rgba(77, 76, 87, 0.72);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .session-detail-panel .panel-heading {
@@ -2046,7 +2052,7 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-detail-view {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .session-modal {
@@ -2056,26 +2062,26 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-modal-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .session-detail-banner {
   min-height: 58px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .session-detail-banner div {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .session-detail-banner strong {
-  font-size: 1rem;
+  font-size: var(--font-size-md);
 }
 
 .session-profile-link {
@@ -2083,8 +2089,8 @@ body:has(.practice-session-panel) .topbar-notice {
   padding: 0;
   background: transparent;
   color: var(--coral);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-align: left;
 }
 
@@ -2095,9 +2101,10 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-detail-banner span,
 .session-detail-banner small {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .session-detail-banner strong,
@@ -2107,8 +2114,8 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .session-detail-banner small {
-  padding: 4px 8px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.45);
   text-align: right;
 }
@@ -2116,29 +2123,30 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-meta-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-meta-grid article {
-  padding: 10px;
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .session-meta-grid span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .session-meta-grid strong {
   overflow: hidden;
   color: var(--indigo);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2146,25 +2154,25 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-meta-input {
   width: 100%;
   min-height: 28px;
-  padding: 4px 6px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-time-edit {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: var(--space-1);
 }
 
 .session-detail-card {
-  padding: 12px;
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: white;
 }
 
@@ -2175,14 +2183,14 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-workspace-grid {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .session-section-list,
 .session-linked-notes,
 .session-finance-summary {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
 }
@@ -2190,10 +2198,10 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-section-list article,
 .session-linked-notes li {
   display: grid;
-  gap: 3px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  background: #fbfbfe;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .session-linked-notes {
@@ -2209,11 +2217,11 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-planning-display {
   min-height: 48px;
   margin: 0;
-  padding: 8px;
-  border-radius: 7px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.45;
   white-space: pre-wrap;
 }
@@ -2226,23 +2234,23 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-section-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .session-section-action-row button {
   min-height: 26px;
-  padding: 0 8px;
-  border-radius: 7px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
   background: var(--lilac);
   color: var(--indigo);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-section-action-row button.save-mode {
@@ -2269,24 +2277,24 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-note-editor {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .session-note-editor select,
 .session-section-list textarea,
 .session-note-editor textarea {
   width: 100%;
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font: inherit;
 }
 
 .session-note-visibility {
   justify-self: start;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .session-section-list textarea,
@@ -2297,22 +2305,22 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-finance-summary {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .session-finance-summary article {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-height: 46px;
-  padding: 7px 8px;
-  border-radius: 7px;
-  background: #fbfbfe;
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .session-finance-summary select {
   width: 100%;
   min-height: 28px;
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .session-finance-summary .finance-row-three {
@@ -2330,14 +2338,14 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-icd-dropdown summary {
   min-height: 28px;
-  padding: 5px 28px 5px 8px;
+  padding: var(--space-1) var(--space-7) var(--space-1) var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--indigo);
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   list-style: none;
 }
 
@@ -2351,8 +2359,8 @@ body:has(.practice-session-panel) .topbar-notice {
   top: 6px;
   right: 9px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-icd-dropdown[open] summary::after {
@@ -2369,25 +2377,25 @@ body:has(.practice-session-panel) .topbar-notice {
   overflow: auto;
   display: grid;
   gap: 2px;
-  padding: 6px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
-  box-shadow: 0 14px 30px rgba(21, 18, 51, 0.14);
+  box-shadow: var(--shadow-lg);
 }
 
 .session-icd-edit-list label {
   min-height: 30px;
-  padding: 5px 6px;
-  border-radius: 6px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   background: white;
   color: var(--indigo);
   display: grid;
   grid-template-columns: auto auto 1fr;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 500;
+  gap: var(--space-1);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .session-icd-edit-list label:hover {
@@ -2401,62 +2409,62 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-icd-edit-list small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .session-finance-summary strong {
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.25;
 }
 
 .session-code-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .session-code-pills code {
-  padding: 3px 7px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--lilac);
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-status-action {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-status-action button {
   min-height: 24px;
-  padding: 0 7px;
-  border-radius: 7px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
   background: var(--indigo);
   color: white;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   white-space: nowrap;
 }
 
 .session-detail-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-detail-actions button {
   min-height: 34px;
-  padding: 0 10px;
-  border-radius: 8px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--lilac);
   color: var(--indigo);
-  font-weight: 800;
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-detail-actions .danger-text-button {
@@ -2466,12 +2474,12 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-cancel-choice {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid #ffd1bf;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: #fff7f3;
-  box-shadow: 0 10px 26px rgba(157, 59, 17, 0.14);
+  box-shadow: var(--shadow-lg);
 }
 
 .session-cancel-copy,
@@ -2479,7 +2487,7 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .session-cancel-buttons {
@@ -2489,27 +2497,27 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-cancel-copy {
   align-items: flex-start;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .session-cancel-choice strong {
   color: var(--indigo);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .session-cancel-choice span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .session-cancel-choice button {
   min-height: 30px;
-  padding: 0 10px;
-  border-radius: 7px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--indigo);
   color: white;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
 }
 
 .session-cancel-choice .danger-text-button {
@@ -2547,14 +2555,14 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .session-completion-body {
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .session-completion-assumption,
 .session-completion-note small {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.4;
 }
 
@@ -2565,17 +2573,17 @@ body:has(.practice-session-panel) .topbar-notice {
   background: transparent;
   color: var(--indigo);
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
   cursor: pointer;
 }
 
 .session-completion-details {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .session-completion-details input,
@@ -2587,14 +2595,14 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-completion-note,
 .session-completion-todos {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .session-completion-note span,
 .session-completion-todos > span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
 }
 
 .session-completion-note textarea,
@@ -2605,13 +2613,13 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-completion-todo-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 132px auto;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .session-completion-todo-list {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2621,11 +2629,11 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 7px;
-  background: #fbfbfe;
-  font-size: 13px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-body);
 }
 
 .session-completion-todo-list button {
@@ -2634,14 +2642,14 @@ body:has(.practice-session-panel) .topbar-notice {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-label);
   cursor: pointer;
 }
 
 .session-completion-error {
   margin: 0;
   color: #b42318;
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .session-completion-footer {
@@ -2658,29 +2666,30 @@ body:has(.practice-session-panel) .topbar-notice {
 .session-modal-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
 }
 
 .session-modal-detail-grid div {
   min-width: 0;
-  padding: 8px;
-  border-radius: 7px;
-  background: #fbfbfe;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .session-modal-detail-grid dt {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 850;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .session-modal-detail-grid dd {
   margin: 2px 0 0;
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .quick-calendar-corner,
@@ -2696,7 +2705,7 @@ body:has(.practice-session-panel) .topbar-notice {
   grid-row: 1;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  background: #fbfbfe;
+  background: var(--color-surface-muted);
 }
 
 .quick-calendar-day-head {
@@ -2704,24 +2713,25 @@ body:has(.practice-session-panel) .topbar-notice {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--space-1);
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  background: #fbfbfe;
+  background: var(--color-surface-muted);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .quick-calendar-day-head strong {
   width: 21px;
   height: 21px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   display: grid;
   place-items: center;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .quick-calendar-day-head.today strong {
@@ -2732,11 +2742,11 @@ body:has(.practice-session-panel) .topbar-notice {
 .quick-calendar-time {
   grid-column: 1;
   align-self: start;
-  padding: 4px 7px 0 0;
+  padding: var(--space-1) var(--space-2) 0 0;
   border-right: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
   text-align: right;
 }
 
@@ -2751,9 +2761,9 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .quick-calendar-session {
   z-index: 2;
-  margin: 3px 4px;
-  padding: 5px 6px 5px 9px;
-  border-radius: 7px;
+  margin: var(--space-1) var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   display: grid;
   align-content: start;
   gap: 1px;
@@ -2770,7 +2780,7 @@ body:has(.practice-session-panel) .topbar-notice {
   bottom: 5px;
   left: 4px;
   width: 3px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: currentColor;
 }
 
@@ -2783,13 +2793,13 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .quick-calendar-session strong {
-  font-size: 12px;
+  font-size: var(--font-size-label);
   line-height: 1.1;
 }
 
 .quick-calendar-session span {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .new-session-modal {
@@ -2797,7 +2807,7 @@ body:has(.practice-session-panel) .topbar-notice {
 }
 
 .new-session-modal .modal-body {
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .schedule-session-grid {
@@ -2826,7 +2836,7 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .billing-session-type small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 @media (max-width: 1080px) {
@@ -2847,11 +2857,11 @@ body:has(.practice-session-panel) .topbar-notice {
 .practice-calendar-header {
     align-items: flex-start;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
 .practice-calendar-heading h1 {
-    font-size: 1.65rem;
+    font-size: var(--font-size-2xl);
   }
 
 .practice-calendar-actions {
@@ -2901,7 +2911,7 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .practice-booking-panel .modal-body,
   .practice-session-panel-body {
-    padding: 12px;
+    padding: var(--space-3);
   }
 
 .practice-locations-layout,
@@ -2937,12 +2947,12 @@ body:has(.practice-session-panel) .topbar-notice {
 
 .session-finance-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: var(--space-2);
   }
 
 .session-finance-summary article {
     min-height: 44px;
-    padding: 7px;
+    padding: var(--space-2);
   }
 
 .session-finance-summary .finance-row-three {

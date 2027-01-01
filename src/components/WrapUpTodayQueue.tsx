@@ -5,11 +5,9 @@ import { SessionWrapUpWizard } from './SessionWrapUpWizard'
 import { CloseButton } from './CloseButton'
 import { Button } from './ui'
 import { useEscapeToClose } from '../lib/useEscapeToClose'
-import { formatDateInTimeZone, formatPatientPreferredName, formatTimeInTimeZone, getPracticeTimeZone } from '../lib/overview'
-import { isCompletedProcessNoteStatus, isSkippedProcessNote } from '../lib/processNotes'
-import { selectTodayWrapUpSessions, type WrapUpQueueItem } from '../lib/sessionWrapUp'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import type { Json } from '../lib/database.types'
+import { formatTimeInTimeZone, getPracticeTimeZone } from '../lib/overview'
+import { loadTodayWrapUpQueue } from '../lib/todayWrapUpQueue'
+import type { WrapUpQueueItem } from '../lib/sessionWrapUp'
 
 type WrapUpTodayQueueProps = {
   previewItems?: WrapUpQueueItem[]
@@ -21,7 +19,6 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
   const { activeTenant } = useAuth()
   const previewMode = Boolean(previewItems)
   const timeZone = getPracticeTimeZone(activeTenant?.time_zone)
-  const todayKey = formatDateInTimeZone(new Date(), timeZone)
   const [loading, setLoading] = useState(!previewMode)
   const [error, setError] = useState('')
   const [items, setItems] = useState<WrapUpQueueItem[]>(previewItems ?? [])
@@ -36,7 +33,7 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
     }
     let cancelled = false
     const load = async () => {
-      if (!supabase || !isSupabaseConfigured || !activeTenant?.id) {
+      if (!activeTenant?.id) {
         setError('Today’s wrap-up list is unavailable until a practice workspace is selected.')
         setLoading(false)
         return
@@ -44,44 +41,7 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
       setLoading(true)
       setError('')
       try {
-        const tenantId = activeTenant.id
-        const [bookingsResult, sessionsResult, patientsResult, invoicesResult, notesResult, skippedResult] = await Promise.all([
-          supabase.from('bookings').select('id, patient_id, booking_status, start_at, end_at').eq('tenant_id', tenantId).is('deleted_at', null),
-          supabase.from('sessions').select('id, booking_id, patient_id, session_status, scheduled_start_at, scheduled_end_at').eq('tenant_id', tenantId).is('deleted_at', null),
-          supabase.from('patients').select('id, first_name, last_name, preferred_name').eq('tenant_id', tenantId).is('deleted_at', null),
-          supabase.from('invoices').select('session_id, invoice_status, deleted_at').eq('tenant_id', tenantId).is('deleted_at', null),
-          supabase.from('clinical_notes').select('session_id, note_type, note_status').eq('tenant_id', tenantId).eq('note_type', 'process_note').is('deleted_at', null),
-          supabase.from('session_notes').select('session_id, metadata').eq('tenant_id', tenantId).eq('note_type', 'other').is('deleted_at', null),
-        ])
-        const firstError = bookingsResult.error || sessionsResult.error || patientsResult.error || invoicesResult.error || notesResult.error || skippedResult.error
-        if (firstError) throw new Error(firstError.message)
-
-        const completedNotes = new Set(
-          (notesResult.data ?? [])
-            .filter((note) => note.session_id && isCompletedProcessNoteStatus(note.note_status))
-            .map((note) => note.session_id as string),
-        )
-        const skippedNotes = new Set(
-          (skippedResult.data ?? [])
-            .filter((note) => isSkippedProcessNote(note.metadata as Json))
-            .map((note) => note.session_id),
-        )
-        const processNoteOutstandingBySessionId = new Map<string, boolean>()
-        for (const session of sessionsResult.data ?? []) {
-          processNoteOutstandingBySessionId.set(session.id, !completedNotes.has(session.id) && !skippedNotes.has(session.id))
-        }
-        const patientNameById = new Map(
-          (patientsResult.data ?? []).map((patient) => [patient.id, formatPatientPreferredName(patient)]),
-        )
-        const nextItems = selectTodayWrapUpSessions({
-          bookings: bookingsResult.data ?? [],
-          sessions: sessionsResult.data ?? [],
-          invoices: invoicesResult.data ?? [],
-          patientNameById,
-          processNoteOutstandingBySessionId,
-          todayKey,
-          timeZone,
-        })
+        const nextItems = await loadTodayWrapUpQueue(activeTenant.id, timeZone)
         if (!cancelled) {
           setItems(nextItems)
         }
@@ -95,7 +55,7 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
     return () => {
       cancelled = true
     }
-  }, [activeTenant?.id, previewItems, previewMode, timeZone, todayKey])
+  }, [activeTenant?.id, previewItems, previewMode, timeZone])
 
   const activeItem = activeIndex !== null ? items[activeIndex] ?? null : null
 

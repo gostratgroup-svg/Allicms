@@ -70,12 +70,11 @@
     "area": "Practice"
   },
   "22": {
-    "title": "You can now save a to-do and refresh Overview",
-    "description": "Personal tasks save straight away, and Overview can reload bookings, to-dos and unpaid invoices.",
+    "title": "You can now save a personal to-do on Overview",
+    "description": "Personal tasks save straight away, so a reminder stays on Overview without a separate note.",
     "steps": [
       "Open Overview and choose My To Do’s.",
-      "Type the task, then press Enter or use the add button.",
-      "Click Refresh to reload bookings, to-dos and unpaid invoices."
+      "Type the task, then press Enter or use the add button."
     ],
     "area": "Patients"
   },
@@ -270,5 +269,16 @@
       "After onboarding, the patient can open Appointments and Invoices."
     ],
     "area": "Patient Link"
+  },
+  "45": {
+    "title": "You can now see how many sessions still need wrap-up today",
+    "description": "The orange Wrap up today button shows the remaining count, and Practice actions no longer repeats today’s wrap-up sessions.",
+    "steps": [
+      "Open Overview.",
+      "Look at Wrap up today. The number is how many of today’s sessions still need wrap-up.",
+      "Click the button to finish those sessions.",
+      "Use Practice actions for process notes and wrap-up left from earlier days."
+    ],
+    "area": "Bookings"
   }
 }

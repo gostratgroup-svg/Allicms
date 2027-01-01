@@ -4,7 +4,7 @@
   z-index: 220;
   display: grid;
   place-items: center;
-  padding: 18px;
+  padding: var(--space-5);
   background: rgba(21, 18, 51, 0.46);
 }
 
@@ -15,9 +15,9 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   border: 1px solid rgba(222, 223, 240, 0.95);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   background: white;
-  box-shadow: 0 22px 70px rgba(21, 18, 51, 0.26);
+  box-shadow: var(--shadow-lg);
 }
 
 .session-wrapup-header,
@@ -25,8 +25,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4);
 }
 
 .session-wrapup-header {
@@ -37,32 +37,32 @@
 .session-wrapup-kicker {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
 .session-wrapup-header h2 {
   margin: 2px 0 0;
-  font-size: 20px;
+  font-size: var(--font-size-xl);
 }
 
 .session-wrapup-progress {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-wrapup-dots {
   display: flex;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .session-wrapup-dots span {
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--lilac);
 }
 
@@ -73,18 +73,18 @@
 
 .session-wrapup-body {
   overflow: auto;
-  padding: 16px;
+  padding: var(--space-4);
 }
 
 .session-wrapup-step {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   animation: session-wrapup-in 180ms ease;
 }
 
 .session-wrapup-step h3 {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--font-size-xl);
   line-height: 1.25;
 }
 
@@ -92,13 +92,13 @@
 .session-wrapup-help {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }
 
 .session-wrapup-required {
   color: var(--indigo);
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .session-wrapup-details-toggle {
@@ -108,38 +108,38 @@
   background: transparent;
   color: var(--indigo);
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
   cursor: pointer;
 }
 
 .session-wrapup-details,
 .session-wrapup-fields {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .session-wrapup-details {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 8px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .session-wrapup-details label,
 .session-wrapup-fields label,
 .session-wrapup-note {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .session-wrapup-details span,
 .session-wrapup-fields span,
 .session-wrapup-note span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
 }
 
 .session-wrapup-details input,
@@ -156,12 +156,12 @@
 .session-wrapup-lines {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .session-wrapup-lines th,
 .session-wrapup-lines td {
-  padding: 6px 4px;
+  padding: var(--space-2) var(--space-1);
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: middle;
@@ -169,8 +169,8 @@
 
 .session-wrapup-lines th {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--font-size-badge);
+  font-weight: var(--font-weight-strong);
 }
 
 .session-wrapup-lines input {
@@ -180,39 +180,39 @@
 .session-wrapup-total {
   display: flex;
   justify-content: space-between;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .session-wrapup-destination {
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   background: #f4f3fb;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .session-wrapup-billing {
   display: grid;
-  gap: 8px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: #fffaf3;
 }
 
 .session-wrapup-billing strong {
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .session-wrapup-billing label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .session-wrapup-billing span {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
 }
 
 .session-wrapup-billing select,
@@ -223,16 +223,16 @@
 .session-wrapup-error {
   margin: 0;
   color: #b42318;
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .session-wrapup-preview {
   display: grid;
-  gap: 6px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfbfe;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
 }
 
 .session-wrapup-preview iframe {
@@ -245,7 +245,7 @@
 .session-wrapup-todo-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 132px auto;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -253,7 +253,7 @@
 .session-wrapup-summary,
 .wrapup-today-list {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -265,11 +265,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #fbfbfe;
-  font-size: 13px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-body);
 }
 
 .session-wrapup-todo-list button,
@@ -279,8 +279,8 @@
   background: transparent;
   color: var(--indigo);
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
   cursor: pointer;
 }
 
@@ -301,7 +301,7 @@
 
 .session-wrapup-confirm {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .wrapup-today-card {

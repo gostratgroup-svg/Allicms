@@ -7,15 +7,13 @@ import { PracticeSidebar, practiceNavigationItems } from './layout/PracticeSideb
 import { AppNoticeStack } from './components/AppNoticeStack'
 import { NavIcon } from './components/NavIcon'
 import { SidebarPracticeClock } from './components/SidebarPracticeClock'
-import { RefreshIcon } from './components/icons'
 import { CloseButton } from './components/CloseButton'
-import { IconButton, Tabs } from './components/ui'
+import { Tabs } from './components/ui'
 import { useEscapeToClose } from './lib/useEscapeToClose'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, createAppNoticeId, type AppNotice } from './lib/appNotice'
 import { getStaffFirstName } from './lib/greeting'
 import { getPracticeTimeZone } from './lib/overview'
-import { OVERVIEW_REFRESH_STATE_EVENT, requestOverviewRefresh } from './lib/overviewRefresh'
 import { normalizeWebsite } from './lib/website'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
 import { SuperAdminRoutes } from './routes/SuperAdminRoutes'
@@ -1414,7 +1412,6 @@ function App() {
   const [procedurePriceRecords, setProcedurePriceRecords] = useState(billingCodeDefaults)
   const [topNotices, setTopNotices] = useState<AppNotice[]>([])
   const noticeTimers = useRef(new Map<string, number>())
-  const [overviewRefreshing, setOverviewRefreshing] = useState(false)
   const patientLinkMatch = getPatientLinkRoute()
   const currentDayIso = useLocalTodayIso()
   const resolvedRoleLabel = getResolvedRoleLabel(activeRole)
@@ -1486,14 +1483,6 @@ function App() {
       window.removeEventListener(appNoticeEventName, handleNotice)
       window.removeEventListener('allidesk:notice-dismiss', handleDismiss)
     }
-  }, [])
-
-  useEffect(() => {
-    const handleRefreshState = (event: Event) => {
-      setOverviewRefreshing(Boolean((event as CustomEvent<{ refreshing?: boolean }>).detail?.refreshing))
-    }
-    window.addEventListener(OVERVIEW_REFRESH_STATE_EVENT, handleRefreshState)
-    return () => window.removeEventListener(OVERVIEW_REFRESH_STATE_EVENT, handleRefreshState)
   }, [])
 
   useEffect(() => {
@@ -1842,22 +1831,9 @@ function App() {
     />
   )
 
-  const showOverviewRefresh = !isResolvedSuperAdmin && location.pathname === '/overview'
   const topbar = (
     <Topbar
       title={isResolvedSuperAdmin ? (location.pathname.startsWith('/super-admin/tenants/') ? 'Practice support' : 'Super Admin') : activeRoute.title}
-      titleAddon={showOverviewRefresh ? (
-        <IconButton
-          className="topbar-refresh"
-          label="Refresh overview"
-          title="Refresh"
-          spinning={overviewRefreshing}
-          disabled={overviewRefreshing}
-          onClick={() => requestOverviewRefresh()}
-        >
-          <RefreshIcon size={16} />
-        </IconButton>
-      ) : undefined}
       actions={(
         <div className="topbar-actions">
           {canSwitchTenant && (

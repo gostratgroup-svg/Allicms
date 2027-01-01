@@ -7,7 +7,7 @@ type CardProps = {
   style?: CSSProperties
 } & Pick<HTMLAttributes<HTMLElement>, 'aria-label'>
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost'
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 type ButtonProps = {
   children: ReactNode
