@@ -153,6 +153,33 @@ test('two unconfirmed invoices for one session still produce one wrap-up action'
   assert.equal(items[0]?.invoiceId, 'inv-new')
 })
 
+test('practice actions keep earlier wrap-up items and leave today’s wrap-up to the button', () => {
+  const items = selectOverviewTodos({
+    patients,
+    bookings: [
+      ...bookings,
+      { id: 'book-today', patient_id: 'pat-3', therapist_profile_id: 'ther-1', booking_status: 'completed', start_at: '2026-12-28T08:00:00.000Z', end_at: '2026-12-28T09:00:00.000Z' },
+    ],
+    sessions: [
+      ...sessions,
+      { id: 'ses-today', booking_id: 'book-today', patient_id: 'pat-3', therapist_profile_id: 'ther-1', session_status: 'completed', scheduled_end_at: '2026-12-28T09:00:00.000Z', completed_at: '2026-12-28T09:05:00.000Z', scheduled_start_at: '2026-12-28T08:00:00.000Z' },
+    ],
+    clinicalNotes: [],
+    skippedNotes: [],
+    invoices: [
+      { id: 'inv-today', patient_id: 'pat-3', session_id: 'ses-today', invoice_status: 'draft', issued_at: null, invoice_date: '2026-12-28', draft_created_at: '2026-12-28T10:00:00.000Z', invoice_number: null, draft_reference: 'DR-TODAY' },
+    ],
+    scope: { ...financeScope, canWrapUp: true },
+    now,
+    todayKey: '2026-12-28',
+    timeZone: 'UTC',
+  })
+
+  assert.equal(items.some((item) => item.id === 'wrap-up:ses-today'), false)
+  assert.equal(items.some((item) => item.id === 'wrap-up:ses-1'), true)
+  assert.equal(items.some((item) => item.id === 'wrap-up:ses-2'), true)
+})
+
 test('future appointments and cancelled sessions are not process-note todos', () => {
   const items = selectOverviewTodos({
     patients,

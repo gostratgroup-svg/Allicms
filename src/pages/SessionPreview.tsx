@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AppNoticeStack } from '../components/AppNoticeStack'
 import { SessionWrapUpWizard, type SessionWrapUpPreview } from '../components/SessionWrapUpWizard'
 import { appNoticeEventName, createAppNoticeId, type AppNotice } from '../lib/appNotice'
+import { WrapUpTodayButton } from '../components/WrapUpTodayButton'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
 import { CloseButton } from '../components/CloseButton'
 import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
@@ -198,7 +199,7 @@ export function SessionPreviewPage() {
           <div className="session-header-actions">
             <div className="patients-action-row">
               <ButtonLink variant="secondary" to="/session-preview?dialog=0">Patient File</ButtonLink>
-              <Button variant="secondary" onClick={() => setQueueOpen(true)}>Wrap up today</Button>
+              <WrapUpTodayButton variant="secondary" previewCount={previewQueue.length} onClick={() => setQueueOpen(true)} />
               <Button onClick={() => setDialogOpen(true)}>Completed</Button>
             </div>
             <div className="session-terminal-secondary-actions" aria-label="Other session outcomes">

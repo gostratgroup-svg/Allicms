@@ -16,6 +16,7 @@ import {
 import { selectOverviewTodos, todoKindLabel, type OverviewTodoItem } from '../../lib/overviewTodos'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { SessionWrapUpWizard } from '../SessionWrapUpWizard'
+import { WrapUpTodayButton } from '../WrapUpTodayButton'
 import { WrapUpTodayQueue } from '../WrapUpTodayQueue'
 import { PersonalTodoList, type PersonalTodoPatient, type PersonalTodoRow } from './PersonalTodoList'
 import { TodoTaskModal } from './TodoTaskModal'
@@ -39,6 +40,7 @@ type OverviewTodoPanelProps = {
   previewPatients?: PersonalTodoPatient[]
   previewTab?: TodoTab
   previewPatientPickerOpen?: boolean
+  previewWrapUpCount?: number
 }
 
 export function OverviewTodoPanel({
@@ -49,6 +51,7 @@ export function OverviewTodoPanel({
   previewPatients,
   previewTab,
   previewPatientPickerOpen,
+  previewWrapUpCount,
 }: OverviewTodoPanelProps) {
   const { activeTenant, identityLoading, user, profile } = useAuth()
   const authorization = useAuthorization()
@@ -72,6 +75,7 @@ export function OverviewTodoPanel({
   const [savingPersonal, setSavingPersonal] = useState(false)
   const [wrapUpTodayOpen, setWrapUpTodayOpen] = useState(false)
   const [wrapUpItem, setWrapUpItem] = useState<OverviewTodoItem | null>(null)
+  const [wrapUpReloadKey, setWrapUpReloadKey] = useState(0)
 
   const loadTodos = useCallback(async (options?: { refresh?: boolean }) => {
     if (previewMode) {
@@ -151,13 +155,15 @@ export function OverviewTodoPanel({
           canManageFinance,
           canWrapUp,
         },
+        todayKey,
+        timeZone,
       }))
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'To do items could not be loaded.')
     } finally {
       setLoading(false)
     }
-  }, [activeTenant?.id, authorization.role, canManageFinance, canViewClinical, canWrapUp, previewItems, previewMode, previewPatients, previewPersonalTodos, profile?.id, user?.id])
+  }, [activeTenant?.id, authorization.role, canManageFinance, canViewClinical, canWrapUp, previewItems, previewMode, previewPatients, previewPersonalTodos, profile?.id, timeZone, todayKey, user?.id])
 
   useEffect(() => {
     if (identityLoading) return
@@ -301,7 +307,13 @@ export function OverviewTodoPanel({
     }
   }
 
-  const practiceCount = items.length
+  const practiceItems = previewMode
+    ? items.filter((item) => {
+      if (item.kind !== 'wrap_up_session' || !item.occurredAt) return true
+      return formatDateInTimeZone(new Date(item.occurredAt), timeZone) !== todayKey
+    })
+    : items
+  const practiceCount = practiceItems.length
   const personalCount = openPersonalTodoCount(personalTodos)
 
   return (
@@ -318,7 +330,12 @@ export function OverviewTodoPanel({
           </button>
         </div>
         {tab === 'practice' && (
-          <Button className="overview-wrap-up-today" onClick={() => setWrapUpTodayOpen(true)}>Wrap up today</Button>
+          <WrapUpTodayButton
+            className="overview-wrap-up-today"
+            previewCount={previewMode ? (previewWrapUpCount ?? 0) : undefined}
+            reloadKey={wrapUpReloadKey}
+            onClick={() => setWrapUpTodayOpen(true)}
+          />
         )}
       </div>
 
@@ -327,9 +344,9 @@ export function OverviewTodoPanel({
       ) : loadError ? (
         <ErrorState title="To do unavailable" description={loadError} actions={<Button variant="secondary" onClick={() => void loadTodos()}>Try again</Button>} />
       ) : tab === 'practice' ? (
-        items.length ? (
+        practiceItems.length ? (
           <div className="overview-todo-items" role="list">
-            {items.map((item) => {
+            {practiceItems.map((item) => {
               const completing = completingIds.includes(item.id)
               return (
                 <button
@@ -375,9 +392,11 @@ export function OverviewTodoPanel({
         <WrapUpTodayQueue
           onClose={() => {
             setWrapUpTodayOpen(false)
+            setWrapUpReloadKey((current) => current + 1)
             if (!previewMode) void loadTodos()
           }}
           onQueueChange={() => {
+            setWrapUpReloadKey((current) => current + 1)
             if (!previewMode) void loadTodos()
           }}
         />

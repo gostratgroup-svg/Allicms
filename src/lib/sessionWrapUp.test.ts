@@ -9,6 +9,7 @@ import {
   selectTodayWrapUpSessions,
   wrapUpBillingNotice,
   wrapUpStepNumber,
+  wrapUpTodayButtonLabel,
 } from './sessionWrapUp.ts'
 
 test('invoice destination follows the practice billing cycle', () => {
@@ -65,6 +66,10 @@ test('confirmed invoice statuses include later issued states', () => {
   assert.equal(isInvoiceConfirmed('issued'), true)
   assert.equal(isInvoiceConfirmed('draft'), false)
   assert.equal(isInvoiceConfirmed(null), false)
+})
+
+test('wrap up today button label includes the remaining count', () => {
+  assert.equal(wrapUpTodayButtonLabel(2), 'Wrap up today (2)')
 })
 
 test('wrap-up step numbers stay on the four working steps', () => {

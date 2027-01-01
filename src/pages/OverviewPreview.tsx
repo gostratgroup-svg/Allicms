@@ -160,6 +160,7 @@ export function OverviewPreviewPage() {
             previewPatients={previewPatients}
             previewTab={view === 'mine' || view === 'mine-picker' ? 'mine' : 'practice'}
             previewPatientPickerOpen={view === 'mine-picker'}
+            previewWrapUpCount={2}
             previewOpenItemId={view === 'note' ? 'process-note:ses-ami' : undefined}
             previewNoteBody={view === 'note' ? 'Ami arrived settled and engaged well with the session plan. Continue the current home practice and review goals next week.' : undefined}
           />

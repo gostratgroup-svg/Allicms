@@ -17,6 +17,7 @@ import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus
 import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
+import { WrapUpTodayButton } from '../components/WrapUpTodayButton'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
 import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
 import { BookingFormsPanel, saveBookingFormAttachments } from '../components/BookingFormsPanel'
@@ -2193,7 +2194,7 @@ export function BookingsPage() {
             <button className={calendarMode === 'week' ? 'active' : ''} type="button" onClick={() => setCalendarMode('week')}>Week</button>
           </div>
           <button className={filtersOpen ? 'active' : ''} type="button" onClick={() => setFiltersOpen((current) => !current)}>Filters</button>
-          <Button variant="secondary" onClick={() => setWrapUpTodayOpen(true)}>Wrap up today</Button>
+          <WrapUpTodayButton variant="secondary" reloadKey={workspaceReload} onClick={() => setWrapUpTodayOpen(true)} />
           {canManageBookings && <Button onClick={() => startNewBooking()}>Add Booking</Button>}
         </div>
         {!canManageBookings && <span className="practice-calendar-readonly">Read only</span>}

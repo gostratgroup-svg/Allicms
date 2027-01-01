@@ -1,5 +1,5 @@
 import type { Database, Json } from './database.types.ts'
-import { formatPatientPreferredName } from './overview.ts'
+import { formatDateInTimeZone, formatPatientPreferredName, getPracticeTimeZone } from './overview.ts'
 import { editableInvoiceStatuses } from './invoiceConfirm.ts'
 import { isCompletedProcessNoteStatus, isSkippedProcessNote } from './processNotes.ts'
 
@@ -69,8 +69,12 @@ export function selectOverviewTodos(input: {
   invoices: InvoiceRow[]
   scope: OverviewTodoRoleScope
   now?: Date
+  todayKey?: string
+  timeZone?: string | null
 }): OverviewTodoItem[] {
   const now = input.now ?? new Date()
+  const timeZone = getPracticeTimeZone(input.timeZone)
+  const todayKey = input.todayKey ?? formatDateInTimeZone(now, timeZone)
   const patientById = new Map(input.patients.map((patient) => [patient.id, patient]))
   const bookingById = new Map(input.bookings.map((booking) => [booking.id, booking]))
   const items: OverviewTodoItem[] = []
@@ -135,6 +139,9 @@ export function selectOverviewTodos(input: {
       if (session.session_status !== 'completed') return
       const booking = bookingById.get(session.booking_id)
       if (!therapistOwnsRecord(input.scope, session.therapist_profile_id ?? booking?.therapist_profile_id)) return
+      const startAt = booking?.start_at ?? session.scheduled_start_at
+      const sessionDay = startAt ? formatDateInTimeZone(new Date(startAt), timeZone) : ''
+      if (sessionDay === todayKey) return
       const invoice = invoiceBySessionId.get(session.id)
       const invoiceSettled = Boolean(
         invoice
