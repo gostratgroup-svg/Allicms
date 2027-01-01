@@ -14,9 +14,29 @@
   box-shadow: 0 16px 40px rgba(35, 23, 111, 0.08);
 }
 
-.onboarding-card img {
+.onboarding-card > img {
   height: 42px;
   width: auto;
+}
+
+.setup-card-branding {
+  width: min(980px, 100%);
+}
+
+.setup-branding-colours {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.setup-branding-colours input[type="color"] {
+  width: 100%;
+  min-height: 42px;
+  padding: 4px;
+}
+
+.setup-branding-preview {
+  margin-top: 4px;
 }
 
 .onboarding-card h1,
@@ -121,4 +141,5 @@
 
 @media (max-width: 720px) {
   .onboarding-grid { grid-template-columns: 1fr; }
+  .setup-branding-colours { grid-template-columns: 1fr; }
 }

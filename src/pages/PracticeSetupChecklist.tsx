@@ -4,9 +4,10 @@ import { PasswordInput } from '../components/PasswordInput'
 import { onboardingClient, type SetupChecklist } from '../lib/onboardingClient'
 import { autoMatchHeaders, downloadPriceTemplate, parseCsv, previewPriceRows, type PriceImportField, type PriceImportRow } from '../lib/priceListImport'
 import { uploadDocumentFile } from '../lib/storageDocuments'
+import { InvoiceBrandPreview } from './PracticeBranding'
 import readXlsxFile from 'read-excel-file/browser'
 
-const logoPositions = ['none', 'top_left', 'top_right', 'bottom_left', 'bottom_right']
+const FIXED_LOGO_POSITION = 'top_left'
 
 export function PracticeSetupChecklist({ onFinished }: { onFinished: () => void }) {
   const { activeTenant, profile } = useAuth()
@@ -49,7 +50,7 @@ export function PracticeSetupChecklist({ onFinished }: { onFinished: () => void 
 
   return (
     <main className="onboarding-shell setup-shell">
-      <section className="onboarding-card setup-card">
+      <section className={`onboarding-card setup-card${step === 'branding' ? ' setup-card-branding' : ''}`}>
         <img src="/assets/Allidesk_Main_Logo%20copy.png" alt="AlliDesk" />
         <p>First login</p>
         <h1>Set up {activeTenant?.practice_name || 'your practice'}</h1>
@@ -85,10 +86,10 @@ export function PracticeSetupChecklist({ onFinished }: { onFinished: () => void 
           />
         )}
         <div className="setup-nav">
-          {checklist.branding_saved && <button type="button" onClick={() => setStep('branding')}>Branding</button>}
-          {checklist.banking_saved && <button type="button" onClick={() => setStep('banking')}>Banking</button>}
-          {checklist.vat_saved && <button type="button" onClick={() => setStep('vat')}>VAT</button>}
-          {checklist.prices_ready && <button type="button" onClick={() => setStep('prices')}>Prices</button>}
+          {checklist.branding_saved && step !== 'branding' && <button type="button" onClick={() => setStep('branding')}>Branding</button>}
+          {checklist.banking_saved && step !== 'banking' && <button type="button" onClick={() => setStep('banking')}>Banking</button>}
+          {checklist.vat_saved && step !== 'vat' && <button type="button" onClick={() => setStep('vat')}>VAT</button>}
+          {checklist.prices_ready && step !== 'prices' && <button type="button" onClick={() => setStep('prices')}>Prices</button>}
           {checklist.musts_done && checklist.therapist_done && (
             <button type="button" disabled={saving} onClick={() => void (async () => {
               setSaving(true)
@@ -103,11 +104,38 @@ export function PracticeSetupChecklist({ onFinished }: { onFinished: () => void 
 }
 
 function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Promise<void> }) {
-  const [invoicePosition, setInvoicePosition] = useState('bottom_left')
-  const [statementPosition, setStatementPosition] = useState('bottom_left')
+  const { activeTenant } = useAuth()
+  const [primaryColour, setPrimaryColour] = useState('#281878')
+  const [secondaryColour, setSecondaryColour] = useState('#FCEFE8')
+  const [accentColour, setAccentColour] = useState('#FC844C')
   const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState('')
+  const [existingLogoUrl, setExistingLogoUrl] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const displayName = activeTenant?.practice_name || 'Your practice'
+
+  useEffect(() => {
+    const client = onboardingClient()
+    if (!client || !tenantId) return
+    void client.from('practice_branding').select('logo_url, primary_colour, secondary_colour, accent_colour').eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle().then(({ data }) => {
+      if (!data) return
+      if (data.primary_colour) setPrimaryColour(data.primary_colour)
+      if (data.secondary_colour) setSecondaryColour(data.secondary_colour)
+      if (data.accent_colour) setAccentColour(data.accent_colour)
+      setExistingLogoUrl(data.logo_url)
+    })
+  }, [tenantId])
+
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreviewUrl('')
+      return
+    }
+    const objectUrl = URL.createObjectURL(logoFile)
+    setLogoPreviewUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [logoFile])
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -116,7 +144,7 @@ function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => 
     setSaving(true)
     setError('')
     try {
-      let logoUrl: string | null = null
+      let logoUrl = existingLogoUrl
       if (logoFile) {
         const uploaded = await uploadDocumentFile(client as never, {
           tenantId,
@@ -133,9 +161,12 @@ function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => 
       const existing = await client.from('practice_branding').select('id').eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle()
       const payload = {
         tenant_id: tenantId,
-        invoice_logo_position: invoicePosition,
-        statement_logo_position: statementPosition,
+        invoice_logo_position: FIXED_LOGO_POSITION,
+        statement_logo_position: FIXED_LOGO_POSITION,
         logo_url: logoUrl,
+        primary_colour: primaryColour,
+        secondary_colour: secondaryColour,
+        accent_colour: accentColour,
         document_branding_enabled: true,
       }
       const result = existing.data?.id
@@ -153,10 +184,24 @@ function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => 
   return (
     <form onSubmit={(event) => void save(event)}>
       <h2>Branding</h2>
-      <p>A logo is optional. Choose where it sits on invoices and statements, then save even if you skip the logo.</p>
+      <p>Upload your logo (optional) and choose your colours. This is how your invoices will look.</p>
       <label><span>Logo</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)} /></label>
-      <label><span>Invoice logo position</span><select value={invoicePosition} onChange={(event) => setInvoicePosition(event.target.value)}>{logoPositions.map((position) => <option key={position} value={position}>{position.replaceAll('_', ' ')}</option>)}</select></label>
-      <label><span>Statement logo position</span><select value={statementPosition} onChange={(event) => setStatementPosition(event.target.value)}>{logoPositions.map((position) => <option key={position} value={position}>{position.replaceAll('_', ' ')}</option>)}</select></label>
+      <div className="setup-branding-colours">
+        <label><span>Primary colour</span><input type="color" value={primaryColour} onChange={(event) => setPrimaryColour(event.target.value)} /></label>
+        <label><span>Secondary colour</span><input type="color" value={secondaryColour} onChange={(event) => setSecondaryColour(event.target.value)} /></label>
+        <label><span>Accent colour</span><input type="color" value={accentColour} onChange={(event) => setAccentColour(event.target.value)} /></label>
+      </div>
+      <div className="setup-branding-preview">
+        <InvoiceBrandPreview
+          displayName={displayName}
+          logoUrl={logoPreviewUrl}
+          primary={primaryColour}
+          secondary={secondaryColour}
+          accent={accentColour}
+          practiceDetails={['Main location', 'Practice address', 'Practice email', 'Practice phone']}
+          bankDetails={['Bank details appear after banking is saved']}
+        />
+      </div>
       {error && <p className="onboarding-error">{error}</p>}
       <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save branding'}</button>
     </form>
