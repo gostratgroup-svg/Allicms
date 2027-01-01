@@ -9,10 +9,6 @@ function emitRefreshState() {
   }))
 }
 
-export function requestOverviewRefresh() {
-  window.dispatchEvent(new Event(OVERVIEW_REFRESH_EVENT))
-}
-
 export function beginOverviewRefresh() {
   inflight += 1
   emitRefreshState()
@@ -21,8 +17,4 @@ export function beginOverviewRefresh() {
 export function endOverviewRefresh() {
   inflight = Math.max(0, inflight - 1)
   emitRefreshState()
-}
-
-export function isOverviewRefreshing() {
-  return inflight > 0
 }

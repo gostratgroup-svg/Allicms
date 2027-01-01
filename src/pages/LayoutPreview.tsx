@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { AppNoticeStack } from '../components/AppNoticeStack'
-import { RefreshIcon } from '../components/icons'
-import { Button, Card, IconButton, StatusBadge } from '../components/ui'
+import { Button, Card, StatusBadge } from '../components/ui'
 import { AppShell, MainContent, Topbar } from '../layout/AppShell'
 import { PracticeSidebar, practiceNavigationItems } from '../layout/PracticeSidebar'
 import { createAppNoticeId, type AppNotice } from '../lib/appNotice'
@@ -62,11 +61,6 @@ export function LayoutPreviewPage() {
       topbar={(
         <Topbar
           title={view === 'bookings' ? 'Bookings' : 'Overview'}
-          titleAddon={view === 'overview' ? (
-            <IconButton className="topbar-refresh" label="Refresh overview" title="Refresh">
-              <RefreshIcon size={16} />
-            </IconButton>
-          ) : undefined}
           actions={(
             <div className="topbar-actions">
               <AppNoticeStack

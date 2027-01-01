@@ -133,7 +133,6 @@ main {
   margin-left: auto;
 }
 
-.topbar-refresh,
 .topbar-heading .ui-icon-action {
   display: grid;
   place-items: center;

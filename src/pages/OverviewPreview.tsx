@@ -1,7 +1,6 @@
 import { OverviewTodoPanel } from '../components/overview/OverviewTodoPanel'
 import { OverviewUnpaidCard } from '../components/overview/OverviewUnpaidCard'
-import { RefreshIcon } from '../components/icons'
-import { Card, IconButton, StatusBadge } from '../components/ui'
+import { Card, StatusBadge } from '../components/ui'
 import type { OverviewTodoItem } from '../lib/overviewTodos'
 import { sortUnpaidInvoices } from '../lib/overview'
 
@@ -113,9 +112,6 @@ export function OverviewPreviewPage() {
     <div className="overview-dashboard" style={{ padding: 16, maxWidth: 980, margin: '0 auto' }}>
       <div className="topbar-heading" style={{ marginBottom: 12 }}>
         <h1>Overview</h1>
-        <IconButton className="topbar-refresh" label="Refresh overview" title="Refresh">
-          <RefreshIcon size={16} />
-        </IconButton>
       </div>
       <Card className="overview-welcome-card">
         <div>
