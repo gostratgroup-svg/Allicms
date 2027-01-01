@@ -38,11 +38,6 @@
   overflow-y: auto;
 }
 
-.main-nav button:last-child,
-.main-nav a:last-child {
-  margin-top: auto;
-}
-
 .main-nav button,
 .main-nav a {
   display: flex;

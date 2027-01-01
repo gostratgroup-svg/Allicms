@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { AppNoticeStack } from '../components/AppNoticeStack'
-import { SidebarPracticeClock } from '../components/SidebarPracticeClock'
 import { RefreshIcon } from '../components/icons'
-import { UserAccountMenu } from '../components/UserAccountMenu'
 import { Button, Card, IconButton, StatusBadge } from '../components/ui'
-import { AppShell, MainContent, Sidebar, Topbar } from '../layout/AppShell'
+import { AppShell, MainContent, Topbar } from '../layout/AppShell'
+import { PracticeSidebar, practiceNavigationItems } from '../layout/PracticeSidebar'
 import { createAppNoticeId, type AppNotice } from '../lib/appNotice'
+import { appRoutes } from '../routes/appRoutes'
 
 const previewBookings = [
   { time: '08:30', patient: 'Ami Cole', detail: 'Lebo Mokoena · Room 1 · In person', status: 'Confirmed' },
@@ -13,9 +13,18 @@ const previewBookings = [
   { time: '14:15', patient: 'Cara Nguyen', detail: 'Sam Patel · Online', status: 'Confirmed' },
 ]
 
+const adminPreviewRoutes = appRoutes.filter((item) => item.showInNav !== false)
+
+function previewHref(path: string) {
+  if (path === '/bookings') return '/layout-preview?view=bookings'
+  if (path === '/overview') return '/layout-preview?view=overview'
+  return `/layout-preview?view=overview&from=${encodeURIComponent(path)}`
+}
+
 export function LayoutPreviewPage() {
   const params = new URLSearchParams(window.location.search)
   const view = params.get('view') === 'bookings' ? 'bookings' : 'overview'
+  const pathname = view === 'bookings' ? '/bookings' : '/overview'
   const [notices, setNotices] = useState<AppNotice[]>([])
 
   const showToast = (tone: AppNotice['tone']) => {
@@ -35,27 +44,20 @@ export function LayoutPreviewPage() {
   return (
     <AppShell
       sidebar={(
-        <Sidebar>
-          <div className="brand">
-            <img src="/assets/AlliDesk_Main_App_logo.png" alt="AlliDesk" className="brand-logo" />
-          </div>
-          <nav className="main-nav" aria-label="Main navigation">
-            <a className={view === 'overview' ? 'active' : ''} href="/layout-preview?view=overview">Overview</a>
-            <a className={view === 'bookings' ? 'active' : ''} href="/layout-preview?view=bookings">Bookings</a>
-            <a href="/layout-preview?view=overview">Patients</a>
-            <a href="/layout-preview?view=overview">Finance</a>
-          </nav>
-          <div className="sidebar-footer">
-            <SidebarPracticeClock practiceName="Harbour Kids Therapy" timeZone="Africa/Johannesburg" />
-            <UserAccountMenu
-              displayName="Lebo Mokoena"
-              email="lebo@harbour.example"
-              roleLabel="Therapist"
-              workspaceName="Harbour Kids Therapy"
-              onLogout={() => undefined}
-            />
-          </div>
-        </Sidebar>
+        <PracticeSidebar
+          pathname={pathname}
+          routes={adminPreviewRoutes}
+          practiceItems={practiceNavigationItems}
+          practiceName="Harbour Kids Therapy"
+          timeZone="Africa/Johannesburg"
+          displayName="Lebo Mokoena"
+          email="lebo@harbour.example"
+          roleLabel="Admin"
+          workspaceName="Harbour Kids Therapy"
+          onLogout={() => undefined}
+          hrefForPath={previewHref}
+          defaultPracticeOpen
+        />
       )}
       topbar={(
         <Topbar
