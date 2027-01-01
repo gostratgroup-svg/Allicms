@@ -1,17 +1,20 @@
 import { FormEvent, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
-import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { EmptyState } from '../components/UiState'
 import { Button, Card, StatusBadge } from '../components/ui'
+import { coarseUserAgent } from '../lib/patientLinkAccess'
 import { resolvePracticeLogoSrc } from '../lib/storageDocuments'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
 import { FormQuestionField } from '../components/PracticeFormFillModal'
 import type { PracticeFormQuestionDraft } from '../lib/practiceForms'
 
-type PatientLinkContext = {
+export type PatientLinkContext = {
   access_state: string
   public_identifier?: string
+  session_token?: string
   requires_intake?: boolean
+  require_code?: boolean
   practice?: PracticeSummary
   branding?: BrandingSummary
 }
@@ -31,7 +34,7 @@ type PatientLinkForm = {
   }>
 }
 
-type PatientLinkIntake = {
+export type PatientLinkIntake = {
   ok?: boolean
   requires_intake?: boolean
   details_submitted?: boolean
@@ -70,7 +73,7 @@ type PatientLinkIntake = {
   }
 }
 
-type PatientLinkPortalData = {
+export type PatientLinkPortalData = {
   access_state: string
   session?: {
     expires_at?: string
@@ -99,7 +102,7 @@ type PatientLinkPortalData = {
   consents?: ConsentSummary[]
 }
 
-type PracticeSummary = {
+export type PracticeSummary = {
   display_name?: string | null
   legal_name?: string | null
   trading_name?: string | null
@@ -121,7 +124,7 @@ type PracticeSummary = {
   }
 }
 
-type BrandingSummary = {
+export type BrandingSummary = {
   logo_url?: string | null
   primary_colour?: string | null
   accent_colour?: string | null
@@ -209,27 +212,38 @@ type PublicVerificationResponse = {
 }
 
 const patientLinkSessionPrefix = 'allidesk.patientLinkSession.'
+const patientLinkPublicIdPrefix = 'allidesk.patientLinkPublicId.'
 const genericVerificationError = 'We could not verify access. Please check the code or request a new verification code.'
 
-function getStoredSession(publicIdentifier: string) {
+function getStoredSession(accessToken: string) {
   try {
-    return window.localStorage.getItem(`${patientLinkSessionPrefix}${publicIdentifier}`) ?? ''
+    return window.localStorage.getItem(`${patientLinkSessionPrefix}${accessToken}`) ?? ''
   } catch {
     return ''
   }
 }
 
-function storeSession(publicIdentifier: string, token: string) {
+function getStoredPublicIdentifier(accessToken: string) {
   try {
-    window.localStorage.setItem(`${patientLinkSessionPrefix}${publicIdentifier}`, token)
+    return window.localStorage.getItem(`${patientLinkPublicIdPrefix}${accessToken}`) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function storeSession(accessToken: string, token: string, publicIdentifier: string) {
+  try {
+    window.localStorage.setItem(`${patientLinkSessionPrefix}${accessToken}`, token)
+    window.localStorage.setItem(`${patientLinkPublicIdPrefix}${accessToken}`, publicIdentifier)
   } catch {
     // Storage can be blocked in private contexts. The in-memory state still works for this page lifecycle.
   }
 }
 
-function clearStoredSession(publicIdentifier: string) {
+function clearStoredSession(accessToken: string) {
   try {
-    window.localStorage.removeItem(`${patientLinkSessionPrefix}${publicIdentifier}`)
+    window.localStorage.removeItem(`${patientLinkSessionPrefix}${accessToken}`)
+    window.localStorage.removeItem(`${patientLinkPublicIdPrefix}${accessToken}`)
   } catch {
     // Ignore storage cleanup failures.
   }
@@ -246,14 +260,15 @@ function parseJsonObject<T>(value: Json | null): T | null {
   return value as T
 }
 
-export function PatientLinkPortal() {
-  const { publicIdentifier = '' } = useParams()
+export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewState } = {}) {
+  const { publicIdentifier: accessToken = '' } = useParams()
   const navigate = useNavigate()
-  const [context, setContext] = useState<PatientLinkContext | null>(null)
-  const [portalData, setPortalData] = useState<PatientLinkPortalData | null>(null)
-  const [intake, setIntake] = useState<PatientLinkIntake | null>(null)
+  const [context, setContext] = useState<PatientLinkContext | null>(preview?.context ?? null)
+  const [portalData, setPortalData] = useState<PatientLinkPortalData | null>(preview?.portalData ?? null)
+  const [intake, setIntake] = useState<PatientLinkIntake | null>(preview?.intake ?? null)
   const [intakeSaving, setIntakeSaving] = useState(false)
-  const [sessionToken, setSessionToken] = useState(() => publicIdentifier ? getStoredSession(publicIdentifier) : '')
+  const [sessionToken, setSessionToken] = useState(() => preview?.sessionToken ?? (accessToken ? getStoredSession(accessToken) : ''))
+  const [linkPublicIdentifier, setLinkPublicIdentifier] = useState(() => preview?.publicIdentifier ?? (accessToken ? getStoredPublicIdentifier(accessToken) : ''))
   const [selectedPublicIdentifier, setSelectedPublicIdentifier] = useState('')
   const [loadingContext, setLoadingContext] = useState(true)
   const [loadingPortal, setLoadingPortal] = useState(false)
@@ -262,30 +277,38 @@ export function PatientLinkPortal() {
 
   const primaryColour = portalData?.branding?.primary_colour ?? context?.branding?.primary_colour ?? '#27156f'
   const accentColour = portalData?.branding?.accent_colour ?? context?.branding?.accent_colour ?? '#ff7a3d'
-  const practiceName = portalData?.practice?.display_name ?? context?.practice?.display_name ?? 'AlliDesk practice'
+  const practiceName = portalData?.practice?.display_name ?? context?.practice?.display_name ?? 'Your practice'
   const storedLogoUrl = portalData?.branding?.logo_url ?? context?.branding?.logo_url ?? ''
   const [logoSrc, setLogoSrc] = useState('')
 
   useEffect(() => {
     let cancelled = false
+    if (preview?.logoSrc) {
+      setLogoSrc(preview.logoSrc)
+      return
+    }
     void resolvePracticeLogoSrc(supabase, storedLogoUrl).then((resolved) => {
       if (!cancelled) setLogoSrc(resolved)
     })
     return () => {
       cancelled = true
     }
-  }, [storedLogoUrl])
+  }, [preview?.logoSrc, storedLogoUrl])
 
   const clearSession = useCallback(() => {
-    if (publicIdentifier) clearStoredSession(publicIdentifier)
+    if (accessToken) clearStoredSession(accessToken)
     setSessionToken('')
     setPortalData(null)
     setIntake(null)
     setSelectedPublicIdentifier('')
-  }, [publicIdentifier])
+  }, [accessToken])
 
   const loadContext = useCallback(async () => {
-    if (!publicIdentifier) return
+    if (preview) {
+      setLoadingContext(false)
+      return
+    }
+    if (!accessToken) return
     setLoadingContext(true)
     setError('')
 
@@ -295,21 +318,43 @@ export function PatientLinkPortal() {
       return
     }
 
-    const { data, error: contextError } = await supabase.rpc('get_patient_link_public_context', {
-      target_public_identifier: publicIdentifier,
+    const storedSession = getStoredSession(accessToken)
+    const storedPublicIdentifier = getStoredPublicIdentifier(accessToken)
+    if (storedSession && storedPublicIdentifier) {
+      setSessionToken(storedSession)
+      setLinkPublicIdentifier(storedPublicIdentifier)
+      setContext({
+        access_state: 'active',
+        public_identifier: storedPublicIdentifier,
+        session_token: storedSession,
+      })
+      setLoadingContext(false)
+      return
+    }
+
+    const { data, error: contextError } = await supabase.rpc('open_patient_link_with_token', {
+      access_token_input: accessToken,
+      user_agent_input: coarseUserAgent(),
     })
 
-    if (contextError) {
+    const opened = parseJsonObject<PatientLinkContext>(data)
+    if (contextError || !opened) {
       setContext({ access_state: 'temporary_error' })
       setError('Patient Link is temporarily unavailable. Please try again later.')
     } else {
-      setContext(parseJsonObject<PatientLinkContext>(data) ?? { access_state: 'invalid' })
+      setContext(opened)
+      if (opened.public_identifier) setLinkPublicIdentifier(opened.public_identifier)
+      if (opened.access_state === 'active' && opened.session_token && opened.public_identifier) {
+        storeSession(accessToken, opened.session_token, opened.public_identifier)
+        setSessionToken(opened.session_token)
+      }
     }
 
     setLoadingContext(false)
-  }, [publicIdentifier])
+  }, [accessToken, preview])
 
   const loadPortal = useCallback(async (token = sessionToken, selected = selectedPublicIdentifier) => {
+    const publicIdentifier = linkPublicIdentifier
     if (!publicIdentifier || !token || !supabase) return
     const requestId = portalRequestRef.current + 1
     portalRequestRef.current = requestId
@@ -328,15 +373,15 @@ export function PatientLinkPortal() {
     if (requestId !== portalRequestRef.current) return
 
     if (portalError || !nextData) {
-      setError('Patient Link could not load securely. Please verify access again.')
+      setError('Patient Link could not load. Ask the practice to resend your link.')
       clearSession()
-      navigate(`/p/${publicIdentifier}/verify`, { replace: true })
+      navigate(`/p/${accessToken}`, { replace: true })
     } else if (nextData.access_state !== 'active') {
       setPortalData(nextData)
       if (['expired_session', 'revoked', 'suspended', 'tenant_unavailable', 'no_active_grant', 'unavailable'].includes(nextData.access_state)) {
         clearSession()
         setError(getAccessStateMessage(nextData.access_state))
-        navigate(`/p/${publicIdentifier}/verify`, { replace: true })
+        void loadContext()
       }
     } else {
       setPortalData(nextData)
@@ -354,33 +399,36 @@ export function PatientLinkPortal() {
     }
 
     setLoadingPortal(false)
-  }, [clearSession, navigate, publicIdentifier, selectedPublicIdentifier, sessionToken])
+  }, [accessToken, clearSession, linkPublicIdentifier, loadContext, navigate, selectedPublicIdentifier, sessionToken])
 
   useEffect(() => {
     void loadContext()
   }, [loadContext])
 
   useEffect(() => {
-    setSessionToken(publicIdentifier ? getStoredSession(publicIdentifier) : '')
-  }, [publicIdentifier])
+    if (preview) return
+    setSessionToken(accessToken ? getStoredSession(accessToken) : '')
+    setLinkPublicIdentifier(accessToken ? getStoredPublicIdentifier(accessToken) : '')
+  }, [accessToken, preview])
 
   useEffect(() => {
     function handleStorage(event: StorageEvent) {
-      if (event.key === `${patientLinkSessionPrefix}${publicIdentifier}` && !event.newValue) {
+      if (event.key === `${patientLinkSessionPrefix}${accessToken}` && !event.newValue) {
         clearSession()
-        navigate(`/p/${publicIdentifier}/verify`, { replace: true })
+        navigate(`/p/${accessToken}`, { replace: true })
       }
     }
 
     window.addEventListener('storage', handleStorage)
     return () => window.removeEventListener('storage', handleStorage)
-  }, [clearSession, navigate, publicIdentifier])
+  }, [accessToken, clearSession, navigate])
 
   useEffect(() => {
-    if (sessionToken && context?.access_state === 'verification_required') {
+    if (preview) return
+    if (sessionToken && linkPublicIdentifier && (context?.access_state === 'active' || context?.access_state === 'verification_required')) {
       void loadPortal(sessionToken)
     }
-  }, [context?.access_state, loadPortal, sessionToken])
+  }, [context?.access_state, linkPublicIdentifier, loadPortal, preview, sessionToken])
 
   useEffect(() => {
     if (!portalData?.session?.expires_at || !sessionToken) return
@@ -388,17 +436,17 @@ export function PatientLinkPortal() {
     const delay = Math.max(expiresAt - Date.now(), 0)
     const timeoutId = window.setTimeout(() => {
       clearSession()
-      setError('Your secure Patient Link session expired. Please verify access again.')
-      navigate(`/p/${publicIdentifier}/verify`, { replace: true })
+      setError('Your Patient Link session expired. Open the link from your email again.')
+      void loadContext()
     }, delay)
 
     return () => window.clearTimeout(timeoutId)
-  }, [clearSession, navigate, portalData?.session?.expires_at, publicIdentifier, sessionToken])
+  }, [clearSession, loadContext, portalData?.session?.expires_at, sessionToken])
 
   async function logAccess(eventType: string, resourceType?: string, resourceId?: string) {
-    if (!supabase || !sessionToken || !publicIdentifier) return
+    if (!supabase || !sessionToken || !linkPublicIdentifier) return
     await supabase.rpc('log_patient_link_portal_access', {
-      target_public_identifier: publicIdentifier,
+      target_public_identifier: linkPublicIdentifier,
       session_token_input: sessionToken,
       event_type_input: eventType,
       resource_type_input: resourceType ?? undefined,
@@ -415,7 +463,7 @@ export function PatientLinkPortal() {
       })
     }
     clearSession()
-    navigate(`/p/${publicIdentifier}/verify`, { replace: true })
+    navigate(`/p/${accessToken}`, { replace: true })
   }
 
   function handlePatientChange(nextPublicIdentifier: string) {
@@ -424,69 +472,67 @@ export function PatientLinkPortal() {
     void loadPortal(sessionToken, nextPublicIdentifier)
   }
 
+  const chrome = {
+    practiceName,
+    logoSrc,
+    primaryColour,
+    accentColour,
+    practice: portalData?.practice ?? context?.practice,
+  }
+
   if (loadingContext) {
-    return <PatientLinkStateShell><LoadingState title="Opening Patient Link" description="Checking secure access details." /></PatientLinkStateShell>
-  }
-
-  if (!context || context.access_state === 'invalid') {
-    return <PatientLinkStateShell><ErrorState title="Patient Link unavailable" description="This link could not be opened. Please check the link or contact the practice." /></PatientLinkStateShell>
-  }
-
-  if (context.access_state === 'configuration_error') {
-    return <PatientLinkStateShell><ErrorState title="Patient Link not configured" description="The portal cannot connect securely yet. Please contact the practice." /></PatientLinkStateShell>
-  }
-
-  if (['suspended', 'revoked', 'expired', 'archived', 'replaced', 'unavailable'].includes(context.access_state)) {
     return (
-      <PatientLinkStateShell>
-        <ErrorState title="Patient Link access unavailable" description="This Patient Link is not active. Please contact the practice for assistance." />
-      </PatientLinkStateShell>
+      <PatientLinkChrome {...chrome}>
+        <PatientLinkMessage title="Opening Patient Link" description="Checking your practice link." />
+      </PatientLinkChrome>
     )
   }
 
-  const portalActive = Boolean(sessionToken && portalData?.access_state === 'active')
+  if (!context || ['invalid', 'not_found', 'expired', 'revoked', 'suspended', 'archived', 'replaced', 'unavailable'].includes(context.access_state)) {
+    return (
+      <PatientLinkChrome {...chrome}>
+        <PatientLinkMessage title="Ask the practice to resend your link" description="This Patient Link is no longer available. Contact the practice and ask them to send a new link." />
+      </PatientLinkChrome>
+    )
+  }
+
+  if (context.access_state === 'configuration_error' || context.access_state === 'temporary_error') {
+    return (
+      <PatientLinkChrome {...chrome}>
+        <PatientLinkMessage title="Patient Link unavailable" description="The portal cannot be opened right now. Please try again later or contact the practice." />
+      </PatientLinkChrome>
+    )
+  }
+
+  const portalActive = Boolean((preview?.portalData || (sessionToken && portalData?.access_state === 'active')))
+  const needsCode = context.access_state === 'verification_required' || Boolean(context.require_code && !portalActive)
 
   return (
-    <main className="external-patient-link-page" style={{ '--patient-link-primary': primaryColour, '--patient-link-accent': accentColour } as CSSProperties}>
-      <section className="external-patient-link-shell">
-        <header className="external-patient-link-header">
-          <div>
-            <span>Patient Link</span>
-            <h1>{practiceName}</h1>
-            <p>{portalData?.selected_patient?.display_name ?? 'Secure patient access'}</p>
-          </div>
-          {logoSrc ? <img src={logoSrc} alt={practiceName} /> : <img src="/assets/Allidesk_Main_Logo copy.png" alt="AlliDesk" />}
-        </header>
-
+    <PatientLinkChrome {...chrome} subtitle={portalData?.selected_patient?.display_name ?? 'Patient Link'}>
         {error && <p className="external-patient-link-alert" role="alert" aria-live="polite">{error}</p>}
 
         {!portalActive ? (
-          <Routes>
-            <Route path="/" element={<Navigate to="verify" replace />} />
-            <Route
-              path="verify"
-              element={(
-                <VerificationPanel
-                  publicIdentifier={publicIdentifier}
-                  context={context}
-                  onVerified={(token) => {
-                    storeSession(publicIdentifier, token)
-                    setSessionToken(token)
-                    void loadPortal(token).then(() => navigate(`/p/${publicIdentifier}/overview`, { replace: true }))
-                  }}
-                />
-              )}
+          needsCode ? (
+            <VerificationPanel
+              publicIdentifier={linkPublicIdentifier}
+              context={context}
+              onVerified={(token) => {
+                storeSession(accessToken, token, linkPublicIdentifier)
+                setSessionToken(token)
+                void loadPortal(token).then(() => navigate(`/p/${accessToken}/overview`, { replace: true }))
+              }}
             />
-            <Route path="*" element={<Navigate to="verify" replace />} />
-          </Routes>
+          ) : (
+            <PatientLinkMessage title="Opening Patient Link" description="Preparing your practice page." />
+          )
         ) : (
           <>
             <nav className="external-patient-link-nav" aria-label="Patient Link sections">
-              <NavLink to={`/p/${publicIdentifier}/overview`}>Overview</NavLink>
-              <NavLink to={`/p/${publicIdentifier}/appointments`} onClick={() => void logAccess('appointment_viewed', 'appointment_list')}>Appointments</NavLink>
-              <NavLink to={`/p/${publicIdentifier}/invoices`} onClick={() => void logAccess('invoice_viewed', 'invoice_list')}>Invoices</NavLink>
-              <NavLink to={`/p/${publicIdentifier}/receipts`} onClick={() => void logAccess('receipt_viewed', 'receipt_list')}>Receipts</NavLink>
-              <NavLink to={`/p/${publicIdentifier}/privacy`}>Privacy</NavLink>
+              <NavLink to={preview ? '#overview' : `/p/${accessToken}/overview`}>Overview</NavLink>
+              <NavLink to={preview ? '#appointments' : `/p/${accessToken}/appointments`} onClick={() => void logAccess('appointment_viewed', 'appointment_list')}>Appointments</NavLink>
+              <NavLink to={preview ? '#invoices' : `/p/${accessToken}/invoices`} onClick={() => void logAccess('invoice_viewed', 'invoice_list')}>Invoices</NavLink>
+              <NavLink to={preview ? '#receipts' : `/p/${accessToken}/receipts`} onClick={() => void logAccess('receipt_viewed', 'receipt_list')}>Receipts</NavLink>
+              <NavLink to={preview ? '#privacy' : `/p/${accessToken}/privacy`}>Privacy</NavLink>
               <button type="button" onClick={() => void handleLogout()}>Logout</button>
             </nav>
 
@@ -502,17 +548,18 @@ export function PatientLinkPortal() {
             )}
 
             {loadingPortal ? (
-              <LoadingState title="Loading Patient Link" description="Refreshing your secure view." />
+              <PatientLinkMessage title="Loading Patient Link" description="Refreshing your practice page." />
             ) : intake?.requires_intake && !intake.details_submitted ? (
               <PatientLinkIntakeForm
                 intake={intake}
                 saving={intakeSaving}
                 onSubmit={async (payload) => {
-                  if (!supabase || !sessionToken || !publicIdentifier) return
+                  if (preview) return
+                  if (!supabase || !sessionToken || !linkPublicIdentifier) return
                   setIntakeSaving(true)
                   setError('')
                   const result = await supabase.rpc('submit_patient_link_intake', {
-                    target_public_identifier: publicIdentifier,
+                    target_public_identifier: linkPublicIdentifier,
                     session_token_input: sessionToken,
                     intake_input: payload,
                   })
@@ -530,11 +577,11 @@ export function PatientLinkPortal() {
                 form={intake.forms![0]}
                 saving={intakeSaving}
                 onSubmit={async (answers) => {
-                  if (!supabase || !sessionToken || !publicIdentifier || !intake.forms?.[0]) return
+                  if (!supabase || !sessionToken || !linkPublicIdentifier || !intake.forms?.[0]) return
                   setIntakeSaving(true)
                   setError('')
                   const result = await supabase.rpc('submit_patient_link_form', {
-                    target_public_identifier: publicIdentifier,
+                    target_public_identifier: linkPublicIdentifier,
                     session_token_input: sessionToken,
                     target_form_id: intake.forms[0].form_id,
                     answers_input: answers,
@@ -549,9 +596,12 @@ export function PatientLinkPortal() {
                 }}
               />
             ) : (
+              preview?.view === 'appointments' ? <AppointmentsView appointments={portalData?.appointments ?? []} />
+              : preview?.view === 'overview' ? <OverviewView portalData={portalData} />
+              : (
               <Routes>
                 <Route path="/" element={<Navigate to="overview" replace />} />
-                <Route path="verify" element={<Navigate to={`/p/${publicIdentifier}/overview`} replace />} />
+                <Route path="verify" element={<Navigate to={`/p/${accessToken}/overview`} replace />} />
                 <Route path="overview" element={<OverviewView portalData={portalData} />} />
                 <Route path="appointments" element={<AppointmentsView appointments={portalData?.appointments ?? []} />} />
                 <Route path="invoices" element={<InvoicesView invoices={portalData?.invoices ?? []} />} />
@@ -559,16 +609,78 @@ export function PatientLinkPortal() {
                 <Route path="privacy" element={<PrivacyView portalData={portalData} />} />
                 <Route path="*" element={<Navigate to="overview" replace />} />
               </Routes>
+              )
             )}
           </>
         )}
+    </PatientLinkChrome>
+  )
+}
+
+export type PatientLinkPreviewState = {
+  context: PatientLinkContext
+  portalData?: PatientLinkPortalData | null
+  intake?: PatientLinkIntake | null
+  sessionToken?: string
+  publicIdentifier?: string
+  logoSrc?: string
+  view?: 'overview' | 'intake' | 'appointments'
+}
+
+function PatientLinkChrome({
+  children,
+  practiceName,
+  logoSrc,
+  primaryColour,
+  accentColour,
+  practice,
+  subtitle,
+}: {
+  children: ReactNode
+  practiceName: string
+  logoSrc: string
+  primaryColour: string
+  accentColour: string
+  practice?: PracticeSummary
+  subtitle?: string
+}) {
+  const location = practice?.location
+  const contact = [practice?.phone || location?.phone, practice?.email || location?.email, practice?.website].filter(Boolean)
+  const address = [location?.address_line_1, location?.suburb, location?.city, location?.postal_code].filter(Boolean).join(', ')
+
+  return (
+    <main className="external-patient-link-page" style={{ '--patient-link-primary': primaryColour, '--patient-link-accent': accentColour } as CSSProperties}>
+      <section className="external-patient-link-shell">
+        <header className="external-patient-link-header">
+          <div>
+            <span>Patient Link</span>
+            <h1>{practiceName}</h1>
+            <p>{subtitle ?? 'Your practice page'}</p>
+          </div>
+          {logoSrc ? <img src={logoSrc} alt={practiceName} /> : <div className="external-patient-link-logo-fallback">{practiceName.slice(0, 1)}</div>}
+        </header>
+        {children}
+        <footer className="external-patient-link-footer">
+          <div>
+            <strong>{practiceName}</strong>
+            {address && <p>{address}</p>}
+            {contact.length > 0 && <p>{contact.join(' · ')}</p>}
+          </div>
+          <a href="https://allidesk.co.za" target="_blank" rel="noreferrer">Powered by AlliDesk</a>
+        </footer>
       </section>
     </main>
   )
 }
 
-function PatientLinkStateShell({ children }: { children: ReactNode }) {
-  return <main className="external-patient-link-page"><section className="external-patient-link-shell">{children}</section></main>
+function PatientLinkMessage({ title, description }: { title: string; description: string }) {
+  return (
+    <Card className="external-patient-link-card external-patient-link-verification">
+      <span>Patient Link</span>
+      <h2>{title}</h2>
+      <p>{description}</p>
+    </Card>
+  )
 }
 
 function VerificationPanel({ publicIdentifier, context, onVerified }: { publicIdentifier: string; context: PatientLinkContext; onVerified: (token: string) => void }) {
@@ -682,7 +794,7 @@ function VerificationPanel({ publicIdentifier, context, onVerified }: { publicId
       <span>Secure access</span>
       <h2>Verify access</h2>
       <p>
-        Secure Patient Link access requires a verification code before any patient-facing information is shown.
+        This practice asks for a verification code before any patient-facing information is shown.
       </p>
 
       <div className="external-patient-link-methods">

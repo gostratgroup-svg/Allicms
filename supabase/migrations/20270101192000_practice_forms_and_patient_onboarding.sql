@@ -1,8 +1,13 @@
 -- FLAG: Do not apply this migration from the agent. Review and apply separately.
+-- Apply only after 20270101182000_patient_link_direct_access_branding_numbers.sql.
 -- Practice forms (multiple custom forms), booking attachments, Patient Link
 -- onboarding status, and outstanding-form to-dos. Public access stays on
 -- security-definer RPCs scoped to a valid Patient Link session.
--- Patient Link verification and token storage are unchanged.
+-- This file does not replace open_patient_link_with_token, branding payloads,
+-- token issue/resend/revoke, or token lookup rate limits from 20270101182000.
+-- get_patient_link_intake and submit_patient_link_intake stay session-scoped:
+-- the portal opens with an access token, then calls these RPCs with the
+-- public identifier and session token created by that open.
 
 -- ---------------------------------------------------------------------------
 -- 1. Personal to-dos can be created by booking triggers for another owner.
@@ -890,9 +895,7 @@ set search_path = public, pg_temp
 as $$
 declare
   patient_record public.patients%rowtype;
-  link_row record;
-  booking_record public.bookings%rowtype;
-  event_key text;
+  issued jsonb;
 begin
   select * into patient_record from public.patients where id = target_patient_id and deleted_at is null;
   if patient_record.id is null then
@@ -902,7 +905,7 @@ begin
     raise exception 'Not allowed to send the Patient Link for this patient';
   end if;
 
-  select * into link_row from public.create_or_get_patient_link(target_patient_id);
+  issued := public.staff_resend_patient_link(target_patient_id);
 
   update public.patients
   set intake_sent_at = coalesce(intake_sent_at, now()),
@@ -910,30 +913,8 @@ begin
       updated_at = now()
   where id = patient_record.id and intake_completed_at is null;
 
-  select b.* into booking_record
-  from public.bookings b
-  where b.patient_id = patient_record.id
-    and b.tenant_id = patient_record.tenant_id
-    and b.deleted_at is null
-    and b.booking_status in ('scheduled', 'confirmed')
-    and b.start_at is not null
-  order by b.start_at asc
-  limit 1;
-
-  if booking_record.id is not null then
-    event_key := 'email-v1:booking_confirmed:' || booking_record.id::text || ':onboarding-resend:' || floor(extract(epoch from now()))::bigint::text;
-    perform public.enqueue_workflow_event(
-      booking_record.tenant_id, 'booking_confirmed', 'booking', 'bookings', null, booking_record.id, event_key,
-      jsonb_build_object('notification', 'email-v1', 'email_kind', 'booking_confirmed', 'source', 'send_patient_onboarding_link'),
-      booking_record.patient_id, null, booking_record.id
-    );
-  end if;
-
-  return jsonb_build_object(
+  return issued || jsonb_build_object(
     'ok', true,
-    'emailed', booking_record.id is not null,
-    'public_identifier', link_row.public_identifier,
-    'patient_link_id', link_row.patient_link_id,
     'status', public.derive_patient_onboarding_status(patient_record.id)
   );
 end;
@@ -2006,4 +1987,4 @@ grant execute on function public.submit_patient_link_intake(text, text, jsonb) t
 comment on table public.practice_forms is
   'Practice-defined forms that can be included in Patient Link onboarding or attached to bookings.';
 comment on function public.send_patient_onboarding_link(uuid) is
-  'Creates or reuses the Patient Link, marks intake as sent, and requeues the existing booking confirmation email when a scheduled booking exists.';
+  'Marks intake as sent and resends the Patient Link through staff_resend_patient_link, which issues a new access token.';

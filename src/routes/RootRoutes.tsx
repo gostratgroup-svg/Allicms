@@ -8,6 +8,7 @@ import ResetPassword from '../pages/ResetPassword'
 import { LayoutPreviewPage } from '../pages/LayoutPreview'
 import { OverviewPreviewPage } from '../pages/OverviewPreview'
 import { PatientFilePreviewPage } from '../pages/PatientFilePreview'
+import { PatientLinkPreviewPage } from '../pages/PatientLinkPreview'
 import { ResourcesPreviewPage } from '../pages/Resources'
 import { OnboardingPreviewPage } from '../pages/OnboardingPreview'
 import { SessionPreviewPage } from '../pages/SessionPreview'
@@ -34,6 +35,7 @@ export function RootRoutes() {
   return (
     <Routes>
       <Route path="/p/:publicIdentifier/*" element={<PatientLinkPortal />} />
+      {import.meta.env.DEV && <Route path="/patient-link-preview" element={<PatientLinkPreviewPage />} />}
       <Route path="/r/:token" element={<SharedResourcePage />} />
       <Route path="/onboarding/:token" element={<PracticeOnboardingForm />} />
       <Route path="/staff-invite/:token" element={<StaffInviteForm />} />

@@ -62,6 +62,45 @@
   object-fit: contain;
 }
 
+.external-patient-link-logo-fallback {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.external-patient-link-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-end;
+  margin-top: 24px;
+  padding: 18px 8px 8px;
+  color: var(--muted);
+}
+
+.external-patient-link-footer strong,
+.external-patient-link-footer p {
+  margin: 0;
+}
+
+.external-patient-link-footer p {
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+
+.external-patient-link-footer a {
+  color: var(--patient-link-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .external-patient-link-alert {
   margin: 16px 0 0;
   padding: 12px 14px;
