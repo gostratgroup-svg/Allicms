@@ -11,35 +11,43 @@
 .password-input input[type="password"],
 .password-input input[type="text"] {
   width: 100%;
-  padding-right: 46px;
+  padding-right: 42px;
 }
 
 .password-input-toggle {
   position: absolute;
-  top: 5px;
-  right: 6px;
+  top: 0;
+  right: 11px;
+  bottom: 0;
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: auto 0;
   padding: 0;
-  border-radius: 8px;
-  color: var(--indigo);
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+}
+
+.password-input-toggle:hover,
+.password-input-toggle:focus-visible {
+  color: var(--ink);
   background: transparent;
 }
 
-.password-input-toggle:hover {
-  color: var(--coral);
-  background: var(--cloud);
-}
-
 .password-input-toggle:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
 
 .password-input-toggle svg {
   display: block;
+  width: 18px;
+  height: 18px;
 }
 
 .account-patient-list {

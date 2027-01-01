@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { PasswordInput } from '../components/PasswordInput'
 import { getPasswordConfirmationError, getPasswordPolicyError } from '../lib/passwordPolicy'
+import { readFunctionInvokeError } from '../lib/functionErrors'
 import { publicOnboardingClient } from '../lib/onboardingClient'
 
 export function StaffInviteForm() {
@@ -40,7 +41,11 @@ export function StaffInviteForm() {
       body: { action: 'complete_staff', token, password },
     })
     setSaving(false)
-    if (submitError || !(data as { ok?: boolean } | null)?.ok) {
+    if (submitError) {
+      setError(await readFunctionInvokeError(submitError, 'The staff login could not be created.'))
+      return
+    }
+    if (!(data as { ok?: boolean } | null)?.ok) {
       setError((data as { message?: string } | null)?.message || 'The staff login could not be created.')
       return
     }

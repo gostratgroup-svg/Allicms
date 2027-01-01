@@ -7,6 +7,7 @@ import { ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { normalizeWebsite } from '../lib/website'
 import type { Database } from '../lib/database.types'
 
 type PracticeProfileRow = Database['public']['Tables']['practice_profiles']['Row']
@@ -81,7 +82,7 @@ function toPracticeProfilePayload(formState: PracticeProfileFormState): Omit<Pra
     vat_number: emptyToNull(formState.vat_number),
     main_email: emptyToNull(formState.main_email),
     main_phone: emptyToNull(formState.main_phone),
-    website: emptyToNull(formState.website),
+    website: emptyToNull(normalizeWebsite(formState.website)),
     default_time_zone: formState.default_time_zone,
     default_country: formState.default_country,
     default_currency: formState.default_currency.trim().toUpperCase(),
@@ -285,7 +286,7 @@ export function PracticeProfilePage() {
             <input value={formState.main_phone} disabled={isReadOnly} onChange={(event) => updateField('main_phone', event.target.value)} />
           </EditableField>
           <EditableField label="Website" isEditing={showEditableFields} value={formState.website}>
-            <input type="url" value={formState.website} disabled={isReadOnly} onChange={(event) => updateField('website', event.target.value)} />
+            <input value={formState.website} disabled={isReadOnly} onChange={(event) => updateField('website', event.target.value)} onBlur={() => updateField('website', normalizeWebsite(formState.website))} />
           </EditableField>
           <EditableField label="Default timezone" isEditing={showEditableFields} value={formState.default_time_zone}>
             <select value={formState.default_time_zone} disabled={isReadOnly} onChange={(event) => updateField('default_time_zone', event.target.value)}>

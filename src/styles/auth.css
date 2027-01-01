@@ -104,7 +104,7 @@
 
 .login-form .password-input input[type="password"],
 .login-form .password-input input[type="text"] {
-  padding-right: 46px;
+  padding-right: 42px;
 }
 
 .login-form button[type="submit"] {
@@ -126,16 +126,17 @@
 }
 
 .login-form .password-input-toggle {
-  min-height: 34px;
+  min-height: 0;
   margin-top: 0;
-  color: var(--indigo);
+  color: var(--muted);
   background: transparent;
   font-weight: 500;
 }
 
-.login-form .password-input-toggle:hover:not(:disabled) {
-  color: var(--coral);
-  background: var(--cloud);
+.login-form .password-input-toggle:hover:not(:disabled),
+.login-form .password-input-toggle:focus-visible {
+  color: var(--ink);
+  background: transparent;
 }
 
 .login-error {

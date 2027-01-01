@@ -52,8 +52,8 @@
   padding: 8px 10px;
 }
 
-.onboarding-card button,
-.onboarding-inline button {
+.onboarding-card button:not(.password-input-toggle),
+.onboarding-inline button:not(.password-input-toggle) {
   justify-self: start;
   border: 0;
   border-radius: 999px;
@@ -62,7 +62,51 @@
   padding: 10px 16px;
 }
 
+.onboarding-card .password-input input[type="password"],
+.onboarding-card .password-input input[type="text"],
+.onboarding-inline .password-input input[type="password"],
+.onboarding-inline .password-input input[type="text"] {
+  padding-right: 42px;
+}
+
+.onboarding-card .password-input-toggle,
+.onboarding-inline .password-input-toggle {
+  top: 0;
+  right: 11px;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.onboarding-card .password-input-toggle:hover,
+.onboarding-card .password-input-toggle:focus-visible,
+.onboarding-inline .password-input-toggle:hover,
+.onboarding-inline .password-input-toggle:focus-visible {
+  background: transparent;
+  color: var(--ink);
+}
+
 .onboarding-error { color: #9b2c2c; }
+.onboarding-hint {
+  margin: 0;
+  color: #6d6a87;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.onboarding-card input.invalid,
+.onboarding-card select.invalid,
+.onboarding-inline input.invalid {
+  border-color: #c24141;
+  box-shadow: 0 0 0 3px rgba(194, 65, 65, 0.12);
+}
 .onboarding-check { display: flex !important; align-items: center; gap: 8px; }
 .setup-steps { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 .setup-steps li { background: #f3efe8; border-radius: 999px; padding: 6px 10px; }

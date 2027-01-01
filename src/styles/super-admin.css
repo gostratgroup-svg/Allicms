@@ -1092,12 +1092,14 @@
 .super-admin-console-hero p,
 .super-admin-console-hero span,
 .super-admin-section-heading p,
+.super-admin-section-heading span,
 .super-admin-empty,
 .super-admin-privacy-note,
 .super-admin-staff-list span,
 .super-admin-audit-list span,
 .super-admin-audit-list small,
-.super-admin-checklist span,
+.super-admin-checklist small,
+.super-admin-checklist-note,
 .super-admin-tenant-card span,
 .super-admin-tenant-card small {
   color: var(--muted);
@@ -1165,6 +1167,12 @@
   min-width: 0;
 }
 
+.super-admin-checklist-card {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
 .super-admin-tenant-card dl,
 .super-admin-detail-list,
 .super-admin-setup-flags,
@@ -1200,17 +1208,73 @@
   list-style: none;
 }
 
-.super-admin-setup-flags li,
-.super-admin-checklist li {
+.super-admin-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.super-admin-setup-flags li {
   padding: 8px;
   border-radius: 8px;
   background: var(--cloud);
 }
 
-.super-admin-setup-flags li.ready,
-.super-admin-checklist li.ready {
+.super-admin-checklist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--cloud);
+}
+
+.super-admin-checklist li > div {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.super-admin-checklist strong {
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.super-admin-checklist small {
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.super-admin-checklist .ui-status-badge {
+  flex: 0 0 auto;
+  gap: 4px;
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.super-admin-checklist-note {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.super-admin-setup-flags li.ready {
   background: var(--color-success-bg);
   color: var(--color-success-text);
+}
+
+.super-admin-checklist li.ready {
+  border-color: rgba(19, 97, 58, 0.16);
+  background: var(--color-success-bg);
 }
 
 .super-admin-tabs {
@@ -1270,5 +1334,15 @@
   .super-admin-health-metrics {
     grid-template-columns: 1fr;
     gap: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .super-admin-checklist li {
+    align-items: stretch;
+  }
+
+  .super-admin-checklist .ui-status-badge {
+    align-self: flex-start;
   }
 }

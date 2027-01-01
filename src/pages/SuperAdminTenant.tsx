@@ -145,6 +145,7 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
     { label: 'Billing settings', ready: detail.setup.has_billing_settings, help: 'Default billing settings should exist after the practice is created.' },
     { label: 'Main location', ready: detail.setup.has_main_location, help: 'A default Johannesburg location is created with the practice.' },
   ]), [detail.setup])
+  const setupReadyCount = setupItems.filter((item) => item.ready).length
 
   const saveStatus = async () => {
     setSaving(true)
@@ -191,17 +192,23 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
         </div>
       </Card>
 
-      <Card>
-        <h3>Setup completeness</h3>
+      <Card className="super-admin-checklist-card">
+        <div className="super-admin-section-heading">
+          <h3>Setup completeness</h3>
+          <span>{setupReadyCount} of {setupItems.length} complete</span>
+        </div>
         <ul className="super-admin-checklist">
           {setupItems.map((item) => (
             <li key={item.label} className={item.ready ? 'ready' : ''}>
-              <strong>{item.label}</strong>
-              <span>{item.ready ? 'Ready' : item.help}</span>
+              <div>
+                <strong>{item.label}</strong>
+                {!item.ready && <small>{item.help}</small>}
+              </div>
+              <StatusBadge tone={item.ready ? 'success' : 'warning'}>{item.ready ? 'Ready' : 'To do'}</StatusBadge>
             </li>
           ))}
         </ul>
-        <p className="super-admin-privacy-note">Use this checklist when helping a practice finish setup. Super Admin support stays on practice configuration, users, and operational health.</p>
+        <p className="super-admin-checklist-note">Use this checklist to help a practice finish setup.</p>
       </Card>
 
       <Card>
@@ -397,7 +404,7 @@ function InviteUserModal({
                 ))}
               </select>
             </label>
-            <p className="super-admin-privacy-note">Use a fictional staff email while testing. If invitation email is not configured, AlliDesk still creates the login and reports that clearly.</p>
+            <p className="super-admin-privacy-note">If invitation email is not configured, AlliDesk still creates the login and reports that clearly.</p>
           </div>
           <div className="modal-footer">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>

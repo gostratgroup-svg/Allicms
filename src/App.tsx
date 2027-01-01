@@ -8,6 +8,7 @@ import { FinanceIcon } from './components/icons'
 import { ModalCloseButton } from './components/ui'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, type AppNotice } from './lib/appNotice'
+import { normalizeWebsite } from './lib/website'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
 import { SuperAdminRoutes } from './routes/SuperAdminRoutes'
 
@@ -5595,7 +5596,7 @@ function Settings({
     setIsPracticeEditMode(false)
   }
   const savePracticeDraft = () => {
-    setPracticeConfig({ ...draftPracticeConfig, updatedAt: appTodayIso })
+    setPracticeConfig({ ...draftPracticeConfig, website: normalizeWebsite(draftPracticeConfig.website), updatedAt: appTodayIso })
     setPracticeLogoFileName(draftPracticeLogoFileName)
     setIsPracticeEditMode(false)
   }
@@ -6123,7 +6124,7 @@ function Settings({
                     </label>
                     <label><span>Phone</span><input value={draftPracticeConfig.phone} onChange={(event) => updatePracticeConfig('phone', event.target.value)} /></label>
                     <label><span>Email</span><input value={draftPracticeConfig.email} onChange={(event) => updatePracticeConfig('email', event.target.value)} /></label>
-                    <label><span>Website</span><input value={draftPracticeConfig.website} onChange={(event) => updatePracticeConfig('website', event.target.value)} /></label>
+                    <label><span>Website</span><input value={draftPracticeConfig.website} onChange={(event) => updatePracticeConfig('website', event.target.value)} onBlur={() => updatePracticeConfig('website', normalizeWebsite(draftPracticeConfig.website))} /></label>
                     <label><span>Invoice prefix</span><input value={draftPracticeConfig.invoicePrefix} onChange={(event) => updatePracticeConfig('invoicePrefix', event.target.value)} /></label>
                     <label><span>Tax number</span><input value={draftPracticeConfig.taxNumber} onChange={(event) => updatePracticeConfig('taxNumber', event.target.value)} /></label>
                     <label><span>VAT number</span><input value={draftPracticeConfig.vatNumber} onChange={(event) => updatePracticeConfig('vatNumber', event.target.value)} /></label>
