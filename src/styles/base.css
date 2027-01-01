@@ -243,31 +243,65 @@ button:disabled {
 }
 
 .rich-text-composer-toolbar button {
-  width: 30px;
-  min-height: 28px;
+  width: 32px;
+  min-height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink);
   font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .rich-text-composer-toolbar button:hover:not(:disabled) {
   background: var(--lilac);
 }
 
-.rich-text-composer textarea {
+.rich-text-composer-toolbar button.is-active {
+  background: var(--lilac);
+  color: var(--indigo);
+}
+
+.rich-text-composer-toolbar button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.rich-text-composer textarea,
+.rich-text-composer-editor {
   width: 100%;
-  min-height: 150px;
-  padding: 12px;
+  min-height: 240px;
+  padding: 14px 16px;
   border: 0;
   outline: 0;
-  resize: vertical;
+  resize: none;
+  overflow: auto;
   background: white;
   color: var(--ink);
   font: inherit;
-  line-height: 1.55;
+  line-height: 1.6;
+}
+
+.rich-text-composer-editor:empty:before,
+.rich-text-composer-editor[data-placeholder]:not(:focus):has(> p:only-child > br:only-child):before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+}
+
+.rich-text-composer-editor p,
+.rich-text-composer-preview p {
+  margin: 0 0 6px;
+}
+
+.rich-text-composer-editor ul,
+.rich-text-composer-editor ol,
+.rich-text-composer-preview ul,
+.rich-text-composer-preview ol {
+  margin: 0 0 8px;
+  padding-left: 1.3em;
 }
 
 

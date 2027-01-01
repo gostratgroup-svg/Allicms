@@ -15352,6 +15352,9 @@ export type Database = {
         Args: {
           body_input: string
           booking_id_input?: string
+          recipient_emails_input?: string[]
+          resource_ids_input?: string[]
+          resources_input?: Json
           session_id_input?: string
           subject_input: string
           target_patient_id: string
