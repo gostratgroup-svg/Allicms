@@ -6,6 +6,8 @@ import { coarseUserAgent } from '../lib/patientLinkAccess'
 import { resolvePracticeLogoSrc } from '../lib/storageDocuments'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
+import { FormQuestionField } from '../components/PracticeFormFillModal'
+import type { PracticeFormQuestionDraft } from '../lib/practiceForms'
 
 export type PatientLinkContext = {
   access_state: string
@@ -17,9 +19,27 @@ export type PatientLinkContext = {
   branding?: BrandingSummary
 }
 
+type PatientLinkForm = {
+  form_id: string
+  name: string
+  description?: string | null
+  questions: Array<{
+    question_key: string
+    question_type: PracticeFormQuestionDraft['question_type']
+    question_text: string
+    help_text: string
+    is_required: boolean
+    options: string[]
+    profile_value?: string | null
+  }>
+}
+
 export type PatientLinkIntake = {
   ok?: boolean
   requires_intake?: boolean
+  details_submitted?: boolean
+  requires_forms?: boolean
+  forms?: PatientLinkForm[]
   patient?: {
     first_name?: string | null
     last_name?: string | null
@@ -529,7 +549,7 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
 
             {loadingPortal ? (
               <PatientLinkMessage title="Loading Patient Link" description="Refreshing your practice page." />
-            ) : intake?.requires_intake ? (
+            ) : intake?.requires_intake && !intake.details_submitted ? (
               <PatientLinkIntakeForm
                 intake={intake}
                 saving={intakeSaving}
@@ -544,12 +564,34 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
                     intake_input: payload,
                   })
                   setIntakeSaving(false)
-                  const saved = parseJsonObject<{ ok?: boolean; error?: string }>(result.data)
+                  const saved = parseJsonObject<{ ok?: boolean; error?: string; requires_forms?: boolean }>(result.data)
                   if (result.error || !saved?.ok) {
                     setError(saved?.error === 'consent_required' ? 'Please acknowledge POPIA and sign with your name.' : 'Your details could not be saved. Please try again.')
                     return
                   }
-                  setIntake({ ...intake, requires_intake: false })
+                  void loadPortal(sessionToken)
+                }}
+              />
+            ) : intake?.requires_forms && (intake.forms?.length ?? 0) > 0 ? (
+              <PatientLinkFormStep
+                form={intake.forms![0]}
+                saving={intakeSaving}
+                onSubmit={async (answers) => {
+                  if (!supabase || !sessionToken || !linkPublicIdentifier || !intake.forms?.[0]) return
+                  setIntakeSaving(true)
+                  setError('')
+                  const result = await supabase.rpc('submit_patient_link_form', {
+                    target_public_identifier: linkPublicIdentifier,
+                    session_token_input: sessionToken,
+                    target_form_id: intake.forms[0].form_id,
+                    answers_input: answers,
+                  })
+                  setIntakeSaving(false)
+                  const saved = parseJsonObject<{ ok?: boolean; error?: string }>(result.data)
+                  if (result.error || !saved?.ok) {
+                    setError(saved?.error === 'required_answers' ? 'Please complete the required questions.' : 'This form could not be saved. Please try again.')
+                    return
+                  }
                   void loadPortal(sessionToken)
                 }}
               />
@@ -1050,6 +1092,52 @@ function PatientLinkIntakeForm({
         <label><span>Sign with your full name</span><input value={form.signed_by_name} onChange={(event) => updateField('signed_by_name', event.target.value)} required /></label>
         <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save details and continue'}</Button>
       </form>
+      <div className="consent-placeholder-slot">Consent, POPIA and privacy will be added here as a later onboarding step.</div>
+    </Card>
+  )
+}
+
+function PatientLinkFormStep({
+  form,
+  saving,
+  onSubmit,
+}: {
+  form: PatientLinkForm
+  saving: boolean
+  onSubmit: (answers: Array<{ question_key: string; answer_text: string; answer_json: string[] | null }>) => Promise<void>
+}) {
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({})
+
+  return (
+    <Card className="external-patient-link-card external-patient-link-intake">
+      <span>Before your visit</span>
+      <h2>{form.name}</h2>
+      <p>{form.description || 'Please complete these questions so the practice can prepare for the appointment.'}</p>
+      <form
+        className="external-patient-link-intake-form practice-form-fill-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void onSubmit(form.questions.map((question) => {
+            const value = answers[question.question_key]
+            return {
+              question_key: question.question_key,
+              answer_text: Array.isArray(value) ? value.join(', ') : value ?? '',
+              answer_json: Array.isArray(value) ? value : null,
+            }
+          }))
+        }}
+      >
+        {form.questions.map((question) => (
+          <FormQuestionField
+            key={question.question_key}
+            question={question}
+            value={answers[question.question_key]}
+            onChange={(value) => setAnswers((current) => ({ ...current, [question.question_key]: value }))}
+          />
+        ))}
+        <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save and continue'}</Button>
+      </form>
+      <div className="consent-placeholder-slot">Consent, POPIA and privacy will be added here as a later onboarding step.</div>
     </Card>
   )
 }

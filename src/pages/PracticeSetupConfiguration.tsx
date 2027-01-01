@@ -5,6 +5,7 @@ import { FinancePriceListsPage } from './FinancePriceLists'
 import { PracticeBankingPage } from './PracticeBanking'
 import { PracticeBillingPage } from './PracticeBilling'
 import { PracticeBrandingPage } from './PracticeBranding'
+import { PracticeFormsPage } from './PracticeForms'
 import { PracticeLocationsPage } from './PracticeLocations'
 import { PracticeProfilePage } from './PracticeProfile'
 import { PracticeVatSettings } from './PracticeSetupChecklist'
@@ -12,7 +13,7 @@ import { PracticeTherapistsPage } from './PracticeTherapists'
 import { PasswordSecuritySection } from './Settings'
 import { Tabs } from '../components/ui'
 
-type PracticeSetupSection = 'profile' | 'locations' | 'therapists' | 'branding' | 'banking' | 'billing' | 'services' | 'password'
+type PracticeSetupSection = 'profile' | 'locations' | 'therapists' | 'branding' | 'forms' | 'banking' | 'billing' | 'services' | 'password'
 
 export function PracticeSetupConfigurationPage() {
   const authorization = useAuthorization()
@@ -22,6 +23,7 @@ export function PracticeSetupConfigurationPage() {
     authorization.hasPermission('tenant.practice.configure') && { id: 'locations' as const, label: 'Locations' },
     authorization.hasPermission('tenant.team.view', 'tenant.practice.configure') && { id: 'therapists' as const, label: 'Therapists & Team' },
     authorization.hasPermission('tenant.practice.configure') && { id: 'branding' as const, label: 'Branding' },
+    authorization.hasPermission('tenant.practice.configure') && { id: 'forms' as const, label: 'Forms' },
     authorization.canAccess('practice_banking') && { id: 'banking' as const, label: 'Banking' },
     authorization.canAccess('practice_billing') && { id: 'billing' as const, label: 'Billing' },
     authorization.canAccess('practice_billing') && { id: 'services' as const, label: 'Services' },
@@ -51,6 +53,7 @@ export function PracticeSetupConfigurationPage() {
       {activeSection === 'locations' && <PracticeLocationsPage />}
       {activeSection === 'therapists' && <PracticeTherapistsPage />}
       {activeSection === 'branding' && <PracticeBrandingPage />}
+      {activeSection === 'forms' && <PracticeFormsPage />}
       {activeSection === 'banking' && <PracticeBankingPage />}
       {activeSection === 'billing' && (
         <>

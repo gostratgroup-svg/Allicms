@@ -5,6 +5,7 @@ import { useAuthorization } from '../auth/permissions'
 import { FeedbackCommunicationComposer } from './patients/FeedbackCommunicationComposer'
 import { RichTextComposer } from './RichTextComposer'
 import { Button, ModalCloseButton } from './ui'
+import { OnboardingOutstandingNotice } from './OnboardingOutstandingNotice'
 import type { Database, Json } from '../lib/database.types'
 import {
   confirmableInvoiceStatuses,
@@ -680,6 +681,7 @@ export function SessionWrapUpWizard({
           <div>
             <p>{queueLabel || 'Session wrap-up'}</p>
             <h2 id="session-wrapup-title">{patientName}</h2>
+            {patient && <OnboardingOutstandingNotice patient={patient} bookingId={booking?.id} compact />}
           </div>
           <div className="session-wrapup-progress">
             {step !== 'summary' && <span>Step {stepNumber} of 4</span>}

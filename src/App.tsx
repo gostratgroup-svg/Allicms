@@ -5757,6 +5757,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-forms', title: 'Patient onboarding and practice forms', version: '0.9.6', summary: 'Staff can see when Patient Link onboarding is outstanding, send or copy the link, and use practice forms during onboarding or a booking.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-documents', title: 'Practice documents', version: '0.9.5', summary: 'Staff can write a long practice document, apply the practice branding automatically, then share or print the page.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-shell', title: 'Practice workspace layout', version: '0.9.4', summary: 'The practice name and clock sit at the bottom of the sidebar, page titles stay clear, and notices plus a short greeting appear in the top right.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-resources', title: 'Practice resources', version: '0.9.3', summary: 'Practices can keep files, links, videos and lists in Resources, then copy a share link for patients.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
