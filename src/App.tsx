@@ -1521,6 +1521,7 @@ function getRouteIcon(path: string) {
 
 const practiceNavigationItems = [
   { path: '/practice/profile', label: 'Practice Setup' },
+  { path: '/practice/report', label: 'Practice Report' },
 ]
 
 function App() {

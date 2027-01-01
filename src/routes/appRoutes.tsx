@@ -11,6 +11,7 @@ import { PatientsPage } from '../pages/Patients'
 import { ClinicalTemplatesPage } from '../pages/ClinicalTemplates'
 import { PracticeCommunicationTemplatesPage } from '../pages/PracticeCommunicationTemplates'
 import { PracticePage } from '../pages/Practice'
+import { PracticeReportPage } from '../pages/PracticeReport'
 import { PracticeSetupConfigurationPage } from '../pages/PracticeSetupConfiguration'
 import { PracticeWorkflowsPage } from '../pages/PracticeWorkflows'
 import { SessionsPage } from '../pages/Sessions'
@@ -21,7 +22,7 @@ export type AppRoute = {
   title: string
   description: string
   accessArea: AccessArea
-  placeholderPattern: 'overview' | 'bookings' | 'sessions' | 'patients' | 'clinical' | 'finance' | 'financePriceLists' | 'practice' | 'practiceProfile' | 'practiceLocations' | 'practiceBanking' | 'practiceBilling' | 'practiceBranding' | 'clinicalTemplates' | 'practiceCommunicationTemplates' | 'practiceTherapists' | 'practiceWorkflows' | 'settings'
+  placeholderPattern: 'overview' | 'bookings' | 'sessions' | 'patients' | 'clinical' | 'finance' | 'financePriceLists' | 'practice' | 'practiceProfile' | 'practiceLocations' | 'practiceBanking' | 'practiceBilling' | 'practiceBranding' | 'clinicalTemplates' | 'practiceCommunicationTemplates' | 'practiceTherapists' | 'practiceWorkflows' | 'practiceReport' | 'settings'
   showInNav?: boolean
 }
 
@@ -175,6 +176,15 @@ export const appRoutes: AppRoute[] = [
     showInNav: false,
   },
   {
+    path: '/practice/report',
+    label: 'Practice Report',
+    title: 'Practice Report',
+    accessArea: 'practice_report',
+    description: 'Bird’s-eye view of practice revenue, collections, bookings and attendance.',
+    placeholderPattern: 'practiceReport',
+    showInNav: false,
+  },
+  {
     path: '/settings',
     label: 'Settings',
     title: 'Settings',
@@ -289,6 +299,7 @@ function PlaceholderPage({ route }: { route: AppRoute }) {
       {route.placeholderPattern === 'practiceLocations' && <Navigate to="/practice/profile?section=locations" replace />}
       {route.placeholderPattern === 'practiceTherapists' && <Navigate to="/practice/profile?section=therapists" replace />}
       {route.placeholderPattern === 'practiceWorkflows' && <PracticeWorkflowsPage />}
+      {route.placeholderPattern === 'practiceReport' && <PracticeReportPage />}
       {route.placeholderPattern === 'settings' && <Navigate to="/practice/profile?section=password" replace />}
     </RoutedPageFrame>
   )
