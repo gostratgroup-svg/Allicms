@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { BrandedDocument } from '../components/resources/BrandedDocument'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Button } from '../components/ui'
 import { fetchSharedResource, type SharedResourcePayload } from '../lib/resourcesClient'
@@ -10,6 +11,10 @@ import {
   listLineText,
   parseListLines,
 } from '../lib/resources'
+import {
+  fictionalPracticeDocumentBranding,
+  publicDocumentBranding,
+} from '../lib/practiceDocumentBranding'
 
 function ListBody({ body }: { body: string }) {
   return (
@@ -49,7 +54,9 @@ export function SharedResourcePage() {
         const resources = fictionalPracticeResources()
         const match = token === 'preview-list'
           ? resources.find((resource) => resource.resource_type === 'list')
-          : resources.find((resource) => resource.share_token === token)
+          : token === 'preview-document'
+            ? resources.find((resource) => resource.resource_type === 'document')
+            : resources.find((resource) => resource.share_token === token)
         if (!isMounted) return
         if (!match || !match.is_active) {
           setPayload({ ok: false, error: 'not_found' })
@@ -60,6 +67,15 @@ export function SharedResourcePage() {
             title: match.title,
             description: match.description,
             body_text: match.body_text,
+          })
+        } else if (match.resource_type === 'document') {
+          setPayload({
+            ok: true,
+            resource_type: 'document',
+            title: match.title,
+            description: match.description,
+            body_html: match.body_html,
+            branding: fictionalPracticeDocumentBranding(),
           })
         } else {
           setPayload({
@@ -79,7 +95,7 @@ export function SharedResourcePage() {
         const result = await fetchSharedResource(token)
         if (!isMounted) return
         setPayload(result)
-        if (result.ok && result.url && result.resource_type !== 'list') {
+        if (result.ok && result.url && result.resource_type !== 'list' && result.resource_type !== 'document') {
           window.location.replace(result.url)
         }
       } catch {
@@ -110,6 +126,19 @@ export function SharedResourcePage() {
         <ErrorState
           title="Resource unavailable"
           description="This link is invalid, or the practice has archived the resource."
+        />
+      </main>
+    )
+  }
+
+  if (payload.resource_type === 'document') {
+    return (
+      <main className="shared-document-page">
+        <BrandedDocument
+          title={payload.title ?? 'Practice document'}
+          html={payload.body_html ?? ''}
+          description={payload.description}
+          branding={publicDocumentBranding(payload.branding)}
         />
       </main>
     )

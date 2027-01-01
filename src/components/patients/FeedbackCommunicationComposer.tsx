@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { MailIcon } from '../icons'
+import { ResourcePicker } from '../resources/ResourcePicker'
 import { Button, ButtonLink, Card } from '../ui'
 import { showErrorNotice, showSuccessNotice } from '../../lib/appNotice'
 import {
@@ -9,6 +10,8 @@ import {
   sendFeedbackCommunication,
   type FeedbackCommunicationRow,
 } from '../../lib/feedbackCommunication'
+import { renderResourcesEmailHtml, renderResourcesEmailText, type ShareableResource } from '../../lib/resources'
+import { appendResourcesToFeedbackBody } from '../../lib/sessionWrapUp'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 
 type Contact = {
@@ -54,10 +57,16 @@ export function FeedbackCommunicationComposer({
   const [previewOpen, setPreviewOpen] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [resourcesOpen, setResourcesOpen] = useState(false)
+  const [attachedResources, setAttachedResources] = useState<ShareableResource[]>([])
   const recipient = useMemo(() => resolveFeedbackRecipient(patient, contacts), [contacts, patient])
   const preview = useMemo(
-    () => previewFeedbackEmail({ practiceName, subject: subject.trim() || 'Message from your practice', body: body.trim() || ' ' }),
-    [body, practiceName, subject],
+    () => previewFeedbackEmail({
+      practiceName,
+      subject: subject.trim() || 'Message from your practice',
+      body: appendResourcesToFeedbackBody(body.trim() || ' ', renderResourcesEmailText(attachedResources)) || ' ',
+    }),
+    [attachedResources, body, practiceName, subject],
   )
 
   if (!canCreate) return null
@@ -68,6 +77,8 @@ export function FeedbackCommunicationComposer({
     setBody('')
     setPreviewOpen(false)
     setError('')
+    setResourcesOpen(false)
+    setAttachedResources([])
   }
 
   const send = async () => {
@@ -75,6 +86,7 @@ export function FeedbackCommunicationComposer({
       setError('Enter a subject and message before sending.')
       return
     }
+    const composedBody = appendResourcesToFeedbackBody(body.trim(), renderResourcesEmailText(attachedResources))
     if (!previewOpen) {
       setPreviewOpen(true)
       return
@@ -94,7 +106,7 @@ export function FeedbackCommunicationComposer({
           author_profile_id: 'preview-author',
           author_display_name: 'Lebo Mokoena',
           subject: subject.trim(),
-          body: body.trim(),
+          body: composedBody,
           recipient_email: recipient.email,
           recipient_type: recipient.recipientType,
           email_status: recipient.email ? 'accepted' : 'not_emailed_no_email',
@@ -118,7 +130,7 @@ export function FeedbackCommunicationComposer({
         tenantId,
         patientId: patient.id,
         subject: subject.trim(),
-        body: body.trim(),
+        body: composedBody,
         sessionId,
         bookingId,
       })
@@ -168,6 +180,22 @@ export function FeedbackCommunicationComposer({
             <span>Message</span>
             <textarea rows={6} value={body} disabled={sending} onChange={(event) => { setBody(event.target.value); setPreviewOpen(false) }} />
           </label>
+          <button className="session-wrapup-details-toggle" type="button" onClick={() => setResourcesOpen((current) => !current)}>
+            {resourcesOpen ? 'Hide resources' : 'Attach resources'}
+          </button>
+          {resourcesOpen && (
+            <ResourcePicker
+              fixtureMode={previewMode}
+              selectedIds={attachedResources.map((resource) => resource.id)}
+              onChange={(resources) => {
+                setAttachedResources(resources)
+                setPreviewOpen(false)
+              }}
+            />
+          )}
+          {attachedResources.length > 0 && (
+            <div className="resource-email-preview" dangerouslySetInnerHTML={{ __html: renderResourcesEmailHtml(attachedResources) }} />
+          )}
           <div className="patients-case-composer-actions">
             <Button variant="secondary" disabled={sending || !subject.trim() || !body.trim()} onClick={() => setPreviewOpen(true)}>Preview email</Button>
             {previewOpen && (
