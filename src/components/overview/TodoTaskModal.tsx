@@ -167,9 +167,7 @@ function ProcessNoteTodoModal({ item, onClose, onFinished, previewNoteBody }: To
           <RichTextComposer
             value={body}
             onChange={setBody}
-            onSave={() => void saveNote(false)}
             onEdit={note && !isEditableProcessNoteStatus(note.note_status) ? undefined : () => setEditing(true)}
-            onComplete={() => void saveNote(true)}
             readOnly={!editing}
             disabled={saving}
             saving={saving}
@@ -180,6 +178,7 @@ function ProcessNoteTodoModal({ item, onClose, onFinished, previewNoteBody }: To
               <Button variant="ghost" disabled={saving} onClick={() => void skipNote()}>Skip note</Button>
             )}
             <Button variant="secondary" disabled={saving} onClick={onClose}>Close</Button>
+            {editing && <Button variant="secondary" disabled={saving || !body.trim()} onClick={() => void saveNote(false)}>Save draft</Button>}
             <Button disabled={saving || !body.trim()} onClick={() => void saveNote(true)}>Complete note</Button>
           </div>
         </>

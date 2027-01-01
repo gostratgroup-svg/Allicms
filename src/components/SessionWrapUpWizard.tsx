@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
-import { ResourcePicker } from './resources/ResourcePicker'
+import { FeedbackCommunicationComposer } from './patients/FeedbackCommunicationComposer'
+import { RichTextComposer } from './RichTextComposer'
 import { Button, ModalCloseButton } from './ui'
 import { OnboardingOutstandingNotice } from './OnboardingOutstandingNotice'
 import type { Database, Json } from '../lib/database.types'
@@ -15,11 +16,7 @@ import {
   validateInvoiceReadyToConfirm,
   type InvoiceConfirmDetail,
 } from '../lib/invoiceConfirm'
-import {
-  previewFeedbackEmail,
-  resolveFeedbackRecipient,
-  sendFeedbackCommunication,
-} from '../lib/feedbackCommunication'
+import { resolveFeedbackRecipient } from '../lib/feedbackCommunication'
 import { formatMoney } from '../lib/overview'
 import { buildPersonalTodoInsert, personalTodoSaveErrorMessage } from '../lib/personalTodos'
 import {
@@ -28,10 +25,8 @@ import {
   saveClinicalNoteComposer,
   skipProcessNoteForSession,
 } from '../lib/processNotes'
-import { renderResourcesEmailText, type ShareableResource } from '../lib/resources'
 import {
   WRAP_UP_STEP_LABELS,
-  appendResourcesToFeedbackBody,
   fromDateTimeLocal,
   invoiceDestinationLabel,
   isInvoiceConfirmed,
@@ -153,10 +148,7 @@ export function SessionWrapUpWizard({
   const [lineEdits, setLineEdits] = useState<LineEdit[]>([])
   const [processNote, setProcessNote] = useState(preview?.processNote ?? '')
   const [processNoteLocked, setProcessNoteLocked] = useState(false)
-  const [feedbackSubject, setFeedbackSubject] = useState('')
-  const [feedbackBody, setFeedbackBody] = useState('')
-  const [attachedResources, setAttachedResources] = useState<ShareableResource[]>([])
-  const [resourcesOpen, setResourcesOpen] = useState(false)
+  const [feedbackDirty, setFeedbackDirty] = useState(false)
   const [todoTitle, setTodoTitle] = useState('')
   const [todoDueDate, setTodoDueDate] = useState('')
   const [todos, setTodos] = useState<WrapUpTodoDraft[]>([])
@@ -194,15 +186,9 @@ export function SessionWrapUpWizard({
     && invoiceDetail
     && editableInvoiceStatuses.includes(invoiceDetail.invoice.invoice_status),
   )
-  const previewEmail = useMemo(() => previewFeedbackEmail({
-    practiceName,
-    subject: feedbackSubject.trim() || 'Message from your practice',
-    body: appendResourcesToFeedbackBody(feedbackBody.trim() || ' ', renderResourcesEmailText(attachedResources)) || ' ',
-  }), [attachedResources, feedbackBody, feedbackSubject, practiceName])
-
   const unsavedInput = Boolean(
     (step === 'note' && processNote.trim() && noteResult !== 'saved')
-    || (step === 'feedback' && (feedbackSubject.trim() || feedbackBody.trim() || attachedResources.length) && !emailResult)
+    || (step === 'feedback' && feedbackDirty && !emailResult)
     || (step === 'todos' && (todoTitle.trim() || todos.length) && savedTodoCount === 0)
     || (step === 'invoice' && detailsOpen),
   )
@@ -564,35 +550,10 @@ export function SessionWrapUpWizard({
     }
   }
 
-  const sendFeedback = async () => {
-    setSaving(true)
-    setError('')
-    try {
-      if (!feedbackSubject.trim() || !feedbackBody.trim()) {
-        throw new Error('Enter a subject and message, or skip this step.')
-      }
-      const body = appendResourcesToFeedbackBody(feedbackBody, renderResourcesEmailText(attachedResources))
-      if (previewMode) {
-        setEmailResult(recipient.email ? 'sent' : 'saved')
-        setStep('todos')
-        return
-      }
-      if (!supabase || !activeTenant?.id || !patient) throw new Error('Feedback & Communication could not be sent.')
-      const saved = await sendFeedbackCommunication(supabase, {
-        tenantId: activeTenant.id,
-        patientId: patient.id,
-        subject: feedbackSubject.trim(),
-        body,
-        sessionId: session?.id,
-        bookingId: booking?.id ?? session?.booking_id,
-      })
-      setEmailResult(saved.email_status === 'not_emailed_no_email' ? 'saved' : 'sent')
-      setStep('todos')
-    } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : 'Feedback & Communication could not be sent.')
-    } finally {
-      setSaving(false)
-    }
+  const handleFeedbackSent = (saved: { email_status: string }) => {
+    setEmailResult(saved.email_status === 'not_emailed_no_email' ? 'saved' : 'sent')
+    setFeedbackDirty(false)
+    setStep('todos')
   }
 
   const addTodo = () => {
@@ -649,7 +610,6 @@ export function SessionWrapUpWizard({
       return
     }
     if (step === 'feedback') {
-      void sendFeedback()
       return
     }
     if (step === 'todos') {
@@ -814,16 +774,14 @@ export function SessionWrapUpWizard({
                   <p className="session-wrapup-kicker">{WRAP_UP_STEP_LABELS.note}</p>
                   <h3>Add a process note?</h3>
                   <p>Internal, never shared with the patient. You can skip this step.</p>
-                  <label className="session-wrapup-note">
-                    <span>Process note</span>
-                    <textarea
-                      rows={6}
-                      value={processNote}
-                      disabled={saving || processNoteLocked || !canWriteProcessNote}
-                      placeholder="What happened in the session, and what should the next session pick up?"
-                      onChange={(event) => setProcessNote(event.target.value)}
-                    />
-                  </label>
+                  <RichTextComposer
+                    value={processNote}
+                    onChange={setProcessNote}
+                    disabled={saving || processNoteLocked || !canWriteProcessNote}
+                    placeholder="What happened in the session, and what should the next session pick up?"
+                    ariaLabel="Process note"
+                    minHeight={200}
+                  />
                 </>
               )}
 
@@ -831,27 +789,35 @@ export function SessionWrapUpWizard({
                 <>
                   <p className="session-wrapup-kicker">{WRAP_UP_STEP_LABELS.feedback}</p>
                   <h3>Send feedback?</h3>
-                  <p>Optional. {recipient.email ? `This will email ${recipient.email}.` : 'No email on file. The message can still be saved, or you can skip.'}</p>
-                  <div className="session-wrapup-fields">
-                    <label><span>Subject</span><input value={feedbackSubject} disabled={saving || !canCreateFeedback} onChange={(event) => setFeedbackSubject(event.target.value)} /></label>
-                    <label><span>Message</span><textarea rows={4} value={feedbackBody} disabled={saving || !canCreateFeedback} onChange={(event) => setFeedbackBody(event.target.value)} /></label>
-                  </div>
-                  <button className="session-wrapup-details-toggle" type="button" onClick={() => setResourcesOpen((current) => !current)}>
-                    {resourcesOpen ? 'Hide resources' : 'Attach resources'}
-                  </button>
-                  {resourcesOpen && (
-                    <ResourcePicker
-                      fixtureMode={previewMode}
-                      selectedIds={attachedResources.map((resource) => resource.id)}
-                      onChange={setAttachedResources}
+                  <p>Optional. Add recipients, preview the email, then send. You can also skip this step.</p>
+                  {(previewMode || patient) && (
+                    <FeedbackCommunicationComposer
+                      tenantId={activeTenant?.id ?? null}
+                      patient={patient ?? {
+                        id: 'pat-preview',
+                        email: preview?.recipientEmail ?? null,
+                        patient_type: 'child',
+                        first_name: preview?.patientName?.split(' ')[0] || 'Patient',
+                        preferred_name: preview?.patientName?.split(' ')[0] || 'Patient',
+                      }}
+                      contacts={previewMode ? [{
+                        id: 'party-preview',
+                        email: 'jordan.nguyen@example.test',
+                        full_name: 'Jordan Nguyen',
+                        is_primary: true,
+                        is_billing_contact: true,
+                        relationship_to_patient: 'parent',
+                      }] : contacts}
+                      practiceName={practiceName}
+                      sessionId={session?.id ?? 'ses-preview'}
+                      bookingId={booking?.id ?? session?.booking_id ?? 'book-preview'}
+                      canCreate={canCreateFeedback}
+                      previewMode={previewMode}
+                      embedded
+                      hideCancel
+                      onDraftChange={setFeedbackDirty}
+                      onSent={handleFeedbackSent}
                     />
-                  )}
-                  {(feedbackSubject.trim() || feedbackBody.trim()) && (
-                    <div className="session-wrapup-preview">
-                      <span>Email preview</span>
-                      <strong>{previewEmail.subject}</strong>
-                      <iframe title="Feedback email preview" srcDoc={previewEmail.html} />
-                    </div>
                   )}
                 </>
               )}
@@ -920,9 +886,11 @@ export function SessionWrapUpWizard({
                 <Button variant="secondary" disabled={saving} onClick={onNextSession}>Next session</Button>
               )}
             </div>
-            <Button disabled={saving || loading} onClick={goPrimary}>
-              {primaryLabel}
-            </Button>
+            {step !== 'feedback' && (
+              <Button disabled={saving || loading} onClick={goPrimary}>
+                {primaryLabel}
+              </Button>
+            )}
           </footer>
         )}
       </section>

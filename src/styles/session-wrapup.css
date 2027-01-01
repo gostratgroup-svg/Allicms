@@ -9,7 +9,7 @@
 }
 
 .session-wrapup-card {
-  width: min(520px, calc(100vw - 24px));
+  width: min(640px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   overflow: hidden;
   display: grid;
@@ -261,6 +261,13 @@
 
 .session-wrapup-footer .ui-button-primary {
   min-width: 132px;
+}
+
+.session-wrapup-step .patients-feedback-panel {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 
 .session-wrapup-confirm {
