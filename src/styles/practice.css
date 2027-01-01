@@ -110,9 +110,16 @@
 
 .practice-billing-configuration-tabs,
 .practice-setup-configuration-tabs {
-  width: fit-content;
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
   max-width: 100%;
   overflow-x: auto;
+}
+
+.practice-setup-configuration-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .practice-profile-summary {
@@ -904,6 +911,164 @@
 .practice-logo-upload {
   align-self: stretch;
   min-height: 50px;
+}
+
+.practice-logo-field {
+  align-content: start;
+}
+
+.practice-logo-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+}
+
+.practice-branding-saved {
+  display: grid;
+  gap: 10px;
+}
+
+.practice-branding-saved-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.practice-branding-saved-identity strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.practice-logo-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.practice-branding-swatches,
+.practice-branding-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.practice-branding-swatch,
+.practice-branding-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fbfbfe;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.practice-branding-swatch i {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(21, 18, 51, 0.12);
+}
+
+.practice-branding-flag.is-on {
+  color: #13613a;
+  background: #e5f6ea;
+  border-color: #b7e0c4;
+}
+
+.practice-branding-flag.is-off {
+  color: #9b2c2c;
+  background: #fff4f0;
+  border-color: #f0c7c0;
+}
+
+.settings-form-grid.is-compact-saved {
+  gap: 2px 12px;
+}
+
+.settings-form-grid.is-compact-saved .ui-readonly-field {
+  padding: 4px 0;
+  gap: 1px;
+}
+
+.finance-price-lists-page,
+.setup-services {
+  padding-bottom: 72px;
+}
+
+.price-import-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.price-import-modal {
+  width: min(560px, 100%);
+}
+
+.price-import-modal-body {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  overflow: auto;
+}
+
+.price-import-modal-body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.price-import-modal-body label {
+  display: grid;
+  gap: 4px;
+}
+
+.price-import-review {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.price-import-review li {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #f7f5ff;
+  font-size: 13px;
+}
+
+.price-import-review li.bad {
+  background: #fff4f0;
+}
+
+@media (max-width: 720px) {
+  .price-import-bar {
+    position: sticky;
+    bottom: 0;
+  }
+
+  .price-import-modal {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+  }
 }
 
 .billing-config-list {

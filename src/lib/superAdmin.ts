@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Json } from './database.types'
+import { readFunctionInvokeError } from './functionErrors'
 
 function looseClient() {
   const client = requireClient()
@@ -649,7 +650,7 @@ export async function inviteSuperAdminUser(input: {
   const { data, error } = await client.functions.invoke('super-admin-users', {
     body: { action: 'invite', ...input },
   })
-  if (error) throw new Error(error.message || 'The staff invitation could not be sent.')
+  if (error) throw new Error(await readFunctionInvokeError(error, 'The staff invitation could not be sent.'))
   if (data?.error) throw new Error(data.message || 'The staff invitation could not be sent.')
   return data as { message?: string; email_sent?: boolean; invite_status?: string }
 }
@@ -663,7 +664,7 @@ export async function sendSuperAdminPasswordReset(input: {
   const { data, error } = await client.functions.invoke('super-admin-users', {
     body: { action: 'password_reset', ...input },
   })
-  if (error) throw new Error(error.message || 'The password reset email could not be sent.')
+  if (error) throw new Error(await readFunctionInvokeError(error, 'The password reset email could not be sent.'))
   if (data?.error) throw new Error(data.message || 'The password reset email could not be sent.')
   return data as { message?: string; email_sent?: boolean }
 }

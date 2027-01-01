@@ -131,6 +131,28 @@ main {
   gap: 10px;
 }
 
+.topbar-overview-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.topbar-refresh {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--indigo);
+}
+
 .topbar-notice {
   position: relative;
   z-index: 130;

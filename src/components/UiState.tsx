@@ -24,7 +24,7 @@ export function LoadingState({ title = 'Loading', description = 'Please wait whi
 }
 
 export function EmptyState({ title, description, actions }: Pick<UiStateProps, 'title' | 'description' | 'actions'>) {
-  return <UiState eyebrow="No data yet" title={title} description={description} actions={actions} />
+  return <UiState title={title} description={description} actions={actions} className="empty-state-panel" />
 }
 
 export function ErrorState({ title = 'Something went wrong', description, actions }: Pick<UiStateProps, 'description' | 'actions'> & Partial<Pick<UiStateProps, 'title'>>) {

@@ -242,7 +242,7 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
                 ))}
               </select>
             </label>
-            <p className="super-admin-privacy-note">This creates the practice and invites the primary contact as the main admin. Super Admin cannot fill in the practice details form. Use fictional details while testing.</p>
+            <p className="super-admin-privacy-note">This creates the practice and invites the primary contact as the main admin. Super Admin cannot fill in the practice details form.</p>
           </div>
           <div className="modal-footer">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>

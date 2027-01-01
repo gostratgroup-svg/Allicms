@@ -5,12 +5,12 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
-import { Button, Card, ModalCloseButton, SearchBar, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, ModalCloseButton, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { buildFinancialPdfFile } from '../lib/financePdf'
 import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename } from '../lib/invoicePdf'
-import { createSignedDocumentUrl, uploadDocumentFile } from '../lib/storageDocuments'
+import { createSignedDocumentUrl, resolvePracticeLogoSrc, uploadDocumentFile } from '../lib/storageDocuments'
 import { supabase } from '../lib/supabase'
 
 type InvoiceRow = Database['public']['Tables']['invoices']['Row']
@@ -558,8 +558,19 @@ function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
     || issuer?.practice_legal_name
     || getMetadataText(branding, 'patient_facing_display_name')
     || 'Practice'
-  const logoUrl = getMetadataText(branding, 'logo_url')
+  const storedLogoUrl = getMetadataText(branding, 'logo_url')
+  const [logoUrl, setLogoUrl] = useState('')
   const primary = getMetadataText(branding, 'primary_colour') || '#2b217f'
+
+  useEffect(() => {
+    let cancelled = false
+    void resolvePracticeLogoSrc(supabase, storedLogoUrl).then((resolved) => {
+      if (!cancelled) setLogoUrl(resolved)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [storedLogoUrl])
   const locationSnapshot = getMetadataValue(issuer?.snapshot ?? {}, 'main_location')
   const locationAddress = formatJsonAddress(getMetadataValue(locationSnapshot, 'address'))
     || formatJsonAddress(issuer?.practice_address ?? {})
@@ -2455,20 +2466,16 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
       )}
 
       {!embeddedPatientAccountId && <div className="page-toolbar finance-toolbar-row">
-        <div className="segmented finance-tabs" role="tablist" aria-label="Finance workspace sections">
-          {(['invoices', 'accounts'] satisfies FinanceSection[]).map((section) => (
-            <button
-              key={section}
-              type="button"
-              className={activeSection === section ? 'active' : ''}
-              role="tab"
-              aria-selected={activeSection === section}
-              onClick={() => setActiveSection(section)}
-            >
-              {section === 'accounts' ? 'Patient Accounts' : formatLabel(section)}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          className="finance-tabs"
+          label="Finance workspace sections"
+          value={activeSection}
+          onChange={setActiveSection}
+          items={[
+            { id: 'invoices', label: 'Invoices' },
+            { id: 'accounts', label: 'Patient Accounts' },
+          ]}
+        />
         <Button variant="secondary" onClick={refreshWorkspace} disabled={saving}>Refresh</Button>
       </div>}
 
@@ -3190,20 +3197,18 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                   <div><span>Available credit</span><strong>{formatMoney(selectedPatientCredits)}</strong></div>
                 </div>
 
-                <div className="segmented patient-account-tabs" role="tablist" aria-label="Patient account views">
-                  {(['invoices', 'flags', 'history', 'patient_details'] satisfies PatientAccountView[]).map((view) => (
-                    <button
-                      type="button"
-                      className={patientAccountView === view ? 'active' : ''}
-                      role="tab"
-                      aria-selected={patientAccountView === view}
-                      key={view}
-                      onClick={() => setPatientAccountView(view)}
-                    >
-                      {formatLabel(view)}
-                    </button>
-                  ))}
-                </div>
+                <Tabs
+                  className="patient-account-tabs"
+                  label="Patient account views"
+                  value={patientAccountView}
+                  onChange={setPatientAccountView}
+                  items={[
+                    { id: 'invoices', label: 'Invoices' },
+                    { id: 'flags', label: 'Flags' },
+                    { id: 'history', label: 'History' },
+                    { id: 'patient_details', label: 'Patient Details' },
+                  ]}
+                />
 
                 {patientAccountView === 'invoices' && (
                   <div className="patient-account-invoices">
@@ -3294,7 +3299,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                           ))}
                         </div>
                       ) : (
-                        <p className="patient-account-flag-empty">Payment flags appear when monthly statement billing is enabled in Billing Configuration.</p>
+                        <p className="patient-account-flag-empty">Payment flags appear when monthly statement billing is enabled in Practice Setup.</p>
                       )}
                     </section>
 
@@ -3328,7 +3333,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                     <section>
                       <div className="patient-account-section-heading">
                         <div><span>Patient</span><h3>{formatPatientName(selectedAccountPatient)}</h3></div>
-                        <Link className="ui-button ui-button-secondary" to={`/patients?patient=${selectedAccountPatient.id}`}>Open Patient File</Link>
+                        <ButtonLink variant="secondary" to={`/patients?patient=${selectedAccountPatient.id}`}>Open Patient File</ButtonLink>
                       </div>
                       <dl className="patient-account-detail-grid">
                         <div><dt>Patient number</dt><dd>{selectedAccountPatient.patient_number || 'Not captured'}</dd></div>

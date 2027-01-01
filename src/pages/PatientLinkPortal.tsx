@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState, type CSSProperties
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card, StatusBadge } from '../components/ui'
+import { resolvePracticeLogoSrc } from '../lib/storageDocuments'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
 
@@ -204,6 +205,18 @@ export function PatientLinkPortal() {
   const primaryColour = portalData?.branding?.primary_colour ?? context?.branding?.primary_colour ?? '#27156f'
   const accentColour = portalData?.branding?.accent_colour ?? context?.branding?.accent_colour ?? '#ff7a3d'
   const practiceName = portalData?.practice?.display_name ?? context?.practice?.display_name ?? 'AlliDesk practice'
+  const storedLogoUrl = portalData?.branding?.logo_url ?? context?.branding?.logo_url ?? ''
+  const [logoSrc, setLogoSrc] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    void resolvePracticeLogoSrc(supabase, storedLogoUrl).then((resolved) => {
+      if (!cancelled) setLogoSrc(resolved)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [storedLogoUrl])
 
   const clearSession = useCallback(() => {
     if (publicIdentifier) clearStoredSession(publicIdentifier)
@@ -378,7 +391,7 @@ export function PatientLinkPortal() {
             <h1>{practiceName}</h1>
             <p>{portalData?.selected_patient?.display_name ?? 'Secure patient access'}</p>
           </div>
-          {context.branding?.logo_url ? <img src={context.branding.logo_url} alt={practiceName} /> : <img src="/assets/Allidesk_Main_Logo copy.png" alt="AlliDesk" />}
+          {logoSrc ? <img src={logoSrc} alt={practiceName} /> : <img src="/assets/Allidesk_Main_Logo copy.png" alt="AlliDesk" />}
         </header>
 
         {error && <p className="external-patient-link-alert" role="alert" aria-live="polite">{error}</p>}

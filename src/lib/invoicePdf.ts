@@ -235,6 +235,7 @@ export function buildInvoicePdfDefinition(input: {
       ],
       terms: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Payment is due by the date shown above.',
       accentColour: metadataText(issuer?.branding, 'primary_colour') || '#2B9A9A',
+      logoPosition: 'top_left',
     },
   }
 }
