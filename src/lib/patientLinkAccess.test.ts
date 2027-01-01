@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { coarseUserAgent, currentPatientLinkUrl, formatPatientLinkUntil, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName, patientLinkStaffLabel } from './patientLinkAccess.ts'
+import { coarseUserAgent, currentPatientLinkUrl, formatPatientLinkUntil, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName } from './patientLinkAccess.ts'
 
 test('copied Patient Link urls use the current origin when a window exists', () => {
   assert.equal(
@@ -16,11 +16,6 @@ test('coarse user agent keeps browser and device family only', () => {
 
 test('staff Patient Link status formats the expiry date', () => {
   assert.match(formatPatientLinkUntil('2027-01-31T00:00:00.000Z'), /2027/)
-})
-
-test('staff Patient Link bar labels stay active without a date', () => {
-  assert.equal(patientLinkStaffLabel({ active: true, active_until: null }), 'Patient Link: active')
-  assert.equal(patientLinkStaffLabel({ active: false, link_status: 'revoked' }), 'Patient Link: switched off')
 })
 
 test('Patient Link display names prefer the preferred name then first name', () => {

@@ -534,6 +534,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-3);
+  overflow: visible;
 }
 
 .patients-file-workspace-head .onboarding-outstanding-notice {
@@ -630,28 +631,42 @@
   opacity: 0.62;
 }
 
-.patient-link-access-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: var(--space-3) 0 var(--space-1);
-  padding: var(--space-3) var(--space-3);
+.patient-link-actions-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.patient-link-actions-menu-list {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 220px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: white;
+  box-shadow: var(--shadow-md);
 }
 
-.patient-link-access-controls span {
-  color: var(--ink);
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-medium);
-}
-
-.patient-link-access-controls div {
+.patient-link-actions-menu-list button {
   display: flex;
-  gap: var(--space-2);
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.patient-link-actions-menu-list button:hover,
+.patient-link-actions-menu-list button:focus-visible {
+  background: var(--surface-muted, #f4f4f5);
 }
 
 .practice-location-cards .patient-list-row {
