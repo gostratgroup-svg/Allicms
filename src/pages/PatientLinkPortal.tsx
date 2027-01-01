@@ -278,8 +278,8 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
   const [loadingContext, setLoadingContext] = useState(true)
   const [loadingPortal, setLoadingPortal] = useState(false)
   const [error, setError] = useState('')
-  const [showOnboardingThanks, setShowOnboardingThanks] = useState(preview?.view === 'complete')
   const [previewOnboardingDone, setPreviewOnboardingDone] = useState(preview?.view !== 'intake')
+  const [onboardingNotice, setOnboardingNotice] = useState(preview?.view === 'complete')
   const portalRequestRef = useRef(0)
 
   const branding = portalData?.branding ?? context?.branding
@@ -450,6 +450,12 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
     return () => window.clearTimeout(timeoutId)
   }, [clearSession, loadContext, portalData?.session?.expires_at, sessionToken])
 
+  useEffect(() => {
+    if (!onboardingNotice) return
+    const timer = window.setTimeout(() => setOnboardingNotice(false), 4200)
+    return () => window.clearTimeout(timer)
+  }, [onboardingNotice])
+
   async function logAccess(eventType: string, resourceType?: string, resourceId?: string) {
     if (!supabase || !sessionToken || !linkPublicIdentifier) return
     await supabase.rpc('log_patient_link_portal_access', {
@@ -535,8 +541,7 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
   const portalActive = sessionOpened
   const needsCode = context.access_state === 'verification_required' || Boolean(context.require_code && !portalActive)
   const onboardingOutstanding = portalActive && (
-    showOnboardingThanks
-    || (preview ? (!previewOnboardingDone && (preview.view === 'intake' || showOnboardingThanks)) : (loadingPortal || intake === null || patientLinkOnboardingOutstanding(intake)))
+    preview ? (!previewOnboardingDone && preview.view === 'intake') : (loadingPortal || intake === null || patientLinkOnboardingOutstanding(intake))
   )
   const onboardingPath = preview ? '#onboarding' : `/p/${accessToken}`
 
@@ -545,9 +550,21 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
     await loadPortal(sessionToken)
   }
 
+  function finishOnboarding() {
+    setPreviewOnboardingDone(true)
+    setOnboardingNotice(true)
+    if (!preview) navigate(`/p/${accessToken}/overview`, { replace: true })
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }
+
   return (
     <PatientLinkChrome {...chrome}>
         {error && <p className="external-patient-link-alert" role="alert" aria-live="polite">{error}</p>}
+        {onboardingNotice && (
+          <p className="external-patient-link-toast" role="status" aria-live="polite">
+            You're all set. Your details are with the practice.
+          </p>
+        )}
 
         {!portalActive ? (
           needsCode ? (
@@ -567,17 +584,6 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
           <>
             {loadingPortal && !intake ? (
               <PatientLinkMessage title="Loading Patient Link" description="Preparing your onboarding." />
-            ) : showOnboardingThanks ? (
-              <Card className="external-patient-link-card external-patient-link-thanks">
-                <span>Onboarding</span>
-                <h2>You're all set</h2>
-                <p>Your details are with the practice. You can now view appointments, invoices and other Patient Link sections.</p>
-                <Button type="button" onClick={() => {
-                  setShowOnboardingThanks(false)
-                  if (preview) setPreviewOnboardingDone(true)
-                  if (!preview) navigate(`/p/${accessToken}/overview`, { replace: true })
-                }}>Continue to Patient Link</Button>
-              </Card>
             ) : intake ? (
               <PatientLinkOnboardingFlow
                 intake={intake}
@@ -587,7 +593,7 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
                 saving={intakeSaving}
                 onSubmit={async ({ intake: intakePayload, forms }) => {
                   if (preview) {
-                    setShowOnboardingThanks(true)
+                    finishOnboarding()
                     return
                   }
                   if (!supabase || !sessionToken || !linkPublicIdentifier) return
@@ -622,7 +628,7 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
                   }
                   setIntakeSaving(false)
                   await reloadAfterOnboardingStep()
-                  setShowOnboardingThanks(true)
+                  finishOnboarding()
                 }}
               />
             ) : (
@@ -666,17 +672,17 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
               preview?.view === 'appointments' ? <AppointmentsView appointments={portalData?.appointments ?? []} practice={portalData?.practice} />
               : preview?.view === 'invoices' ? <InvoicesView invoices={portalData?.invoices ?? []} portalData={portalData} />
               : preview?.view === 'receipts' ? <ReceiptsView receipts={portalData?.receipts ?? []} />
-              : preview?.view === 'privacy' ? <PrivacyView portalData={portalData} />
-              : preview?.view === 'overview' || preview?.view === 'complete' ? <OverviewView portalData={portalData} preview={Boolean(preview)} accessToken={accessToken} />
+              : preview?.view === 'privacy' ? <PrivacyView portalData={portalData} logoSrc={logoSrc} />
+              : preview ? <OverviewView portalData={portalData} preview accessToken={accessToken} logoSrc={logoSrc} />
               : (
               <Routes>
                 <Route path="/" element={<Navigate to="overview" replace />} />
                 <Route path="verify" element={<Navigate to={`/p/${accessToken}/overview`} replace />} />
-                <Route path="overview" element={<OverviewView portalData={portalData} accessToken={accessToken} />} />
+                <Route path="overview" element={<OverviewView portalData={portalData} accessToken={accessToken} logoSrc={logoSrc} />} />
                 <Route path="appointments" element={<AppointmentsView appointments={portalData?.appointments ?? []} practice={portalData?.practice} />} />
                 <Route path="invoices" element={<InvoicesView invoices={portalData?.invoices ?? []} portalData={portalData} />} />
                 <Route path="receipts" element={<ReceiptsView receipts={portalData?.receipts ?? []} />} />
-                <Route path="privacy" element={<PrivacyView portalData={portalData} />} />
+                <Route path="privacy" element={<PrivacyView portalData={portalData} logoSrc={logoSrc} />} />
                 <Route path="*" element={<Navigate to="overview" replace />} />
               </Routes>
               )
@@ -970,7 +976,7 @@ function PatientLinkNav({
   )
 }
 
-function OverviewView({ portalData, preview, accessToken }: { portalData: PatientLinkPortalData | null; preview?: boolean; accessToken?: string }) {
+function OverviewView({ portalData, preview, accessToken, logoSrc }: { portalData: PatientLinkPortalData | null; preview?: boolean; accessToken?: string; logoSrc?: string }) {
   const nextAppointment = portalData?.overview?.next_appointment
   const balance = portalData?.overview?.outstanding_balance ?? 0
   const invoicesHref = preview ? '/patient-link-preview?state=invoices' : `/p/${accessToken}/invoices`
@@ -979,10 +985,7 @@ function OverviewView({ portalData, preview, accessToken }: { portalData: Patien
       <Card className="external-patient-link-card">
         <h2>Your next appointment</h2>
         {nextAppointment ? <AppointmentContent appointment={nextAppointment} /> : (
-          <div className="external-patient-link-empty-copy">
-            <p>No upcoming appointments. Contact the practice to book.</p>
-            <PracticeContactLinks practice={portalData?.practice} />
-          </div>
+          <p>No upcoming appointments. Contact the practice to book.</p>
         )}
       </Card>
       <Card className="external-patient-link-card">
@@ -999,7 +1002,7 @@ function OverviewView({ portalData, preview, accessToken }: { portalData: Patien
       </Card>
       <Card className="external-patient-link-card">
         <h2>Contact the practice</h2>
-        <PracticeContactCard practice={portalData?.practice} />
+        <PracticeContactCard practice={portalData?.practice} logoSrc={logoSrc} />
       </Card>
     </div>
   )
@@ -1125,7 +1128,7 @@ function ReceiptsView({ receipts }: { receipts: ReceiptSummary[] }) {
   )
 }
 
-function PrivacyView({ portalData }: { portalData: PatientLinkPortalData | null }) {
+function PrivacyView({ portalData, logoSrc }: { portalData: PatientLinkPortalData | null; logoSrc?: string }) {
   const consents = portalData?.consents ?? []
   return (
     <div className="external-patient-link-home">
@@ -1135,7 +1138,7 @@ function PrivacyView({ portalData }: { portalData: PatientLinkPortalData | null 
       </Card>
       <Card className="external-patient-link-card">
         <h2>Contact the practice</h2>
-        <PracticeContactCard practice={portalData?.practice} />
+        <PracticeContactCard practice={portalData?.practice} logoSrc={logoSrc} />
       </Card>
       <Card className="external-patient-link-card">
         <h2>Consent</h2>
@@ -1156,15 +1159,83 @@ function PrivacyView({ portalData }: { portalData: PatientLinkPortalData | null 
   )
 }
 
-function PracticeContactCard({ practice }: { practice?: PracticeSummary }) {
+function PracticeContactCard({ practice, logoSrc }: { practice?: PracticeSummary; logoSrc?: string }) {
   const location = practice?.location
-  const address = [location?.address_line_1, location?.suburb, location?.city, location?.postal_code].filter(Boolean).join(', ')
+  const practiceName = practice?.display_name?.trim() || 'Your practice'
+  const address = [location?.address_line_1, location?.address_line_2, location?.suburb, location?.city, location?.postal_code].filter(Boolean).join(', ')
+  const phone = (practice?.phone || location?.phone || '').trim()
+  const email = (practice?.email || location?.email || '').trim()
+  const website = (practice?.website || '').trim()
+  const websiteHref = website ? (/^https?:\/\//i.test(website) ? website : `https://${website}`) : ''
+  const mapHref = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : ''
+
   return (
-    <div className="external-patient-link-contact">
-      {practice?.display_name && <p>{practice.display_name}</p>}
-      {address && <p>{address}</p>}
-      <PracticeContactLinks practice={practice} />
+    <div className="external-patient-link-signature">
+      <div className="external-patient-link-signature-brand">
+        {logoSrc ? (
+          <img className="external-patient-link-signature-logo" src={logoSrc} alt="" />
+        ) : (
+          <div className="external-patient-link-signature-logo is-fallback" aria-hidden="true">{practiceName.slice(0, 1)}</div>
+        )}
+        <strong className="external-patient-link-signature-name">{practiceName}</strong>
+      </div>
+      <hr className="external-patient-link-signature-divider" />
+      <div className="external-patient-link-signature-rows">
+        {address && (
+          <a className="external-patient-link-signature-row" href={mapHref} target="_blank" rel="noreferrer" aria-label={`Open map for ${address}`}>
+            <ContactIcon name="pin" />
+            <span>{address}</span>
+          </a>
+        )}
+        {phone && (
+          <a className="external-patient-link-signature-row" href={`tel:${phone.replace(/\s+/g, '')}`} aria-label={`Call ${phone}`}>
+            <ContactIcon name="phone" />
+            <span>{phone}</span>
+          </a>
+        )}
+        {email && (
+          <a className="external-patient-link-signature-row" href={`mailto:${email}`} aria-label={`Email ${email}`}>
+            <ContactIcon name="email" />
+            <span>{email}</span>
+          </a>
+        )}
+        {website && (
+          <a className="external-patient-link-signature-row" href={websiteHref} target="_blank" rel="noreferrer" aria-label={`Open website ${website}`}>
+            <ContactIcon name="globe" />
+            <span>{website}</span>
+          </a>
+        )}
+      </div>
     </div>
+  )
+}
+
+function ContactIcon({ name }: { name: 'pin' | 'phone' | 'email' | 'globe' }) {
+  const paths = {
+    pin: (
+      <>
+        <path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11z" />
+        <circle cx="12" cy="10" r="2.4" />
+      </>
+    ),
+    phone: <path d="M7.2 3.8h2.3l1.2 3.1-1.6 1.1a12.4 12.4 0 0 0 5.9 5.9l1.1-1.6 3.1 1.2v2.3c0 .8-.6 1.5-1.4 1.6A15.6 15.6 0 0 1 3.6 5.2c.1-.8.8-1.4 1.6-1.4z" />,
+    email: (
+      <>
+        <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+        <path d="m4.2 7.2 7.8 6 7.8-6" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="8.2" />
+        <path d="M3.8 12h16.4M12 3.8c2.4 2.6 3.6 5.4 3.6 8.2s-1.2 5.6-3.6 8.2c-2.4-2.6-3.6-5.4-3.6-8.2s1.2-5.6 3.6-8.2z" />
+      </>
+    ),
+  }
+  return (
+    <svg className="external-patient-link-contact-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {paths[name]}
+    </svg>
   )
 }
 

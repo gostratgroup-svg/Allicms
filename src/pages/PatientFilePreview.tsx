@@ -250,6 +250,7 @@ export function PatientFilePreviewPage() {
   const requested = (params.get('section') ?? 'process_notes') as PatientCaseSection
   const requestedTab = params.get('tab')
   const requestedWorkspace = requestedTab === 'overview' || requestedTab === 'details' ? requestedTab : 'case_management'
+  const previewLinkOff = params.get('link') === 'off'
   const [section, setSection] = useState<PatientWorkspaceSection>(requestedWorkspace)
   const previewSignature = useMemo(() => fictionalSignaturePng(), [])
   const [caseSection, setCaseSection] = useState<PatientCaseSection>(requested)
@@ -321,7 +322,9 @@ export function PatientFilePreviewPage() {
       <PatientLinkAccessControls
         patientId="pat-ami"
         canManage
-        previewStatus={{ active: true, active_until: '2027-01-31T00:00:00.000Z', link_status: 'active' }}
+        previewStatus={previewLinkOff
+          ? { active: false, active_until: null, link_status: 'revoked' }
+          : { active: true, active_until: null, link_status: 'active' }}
       />
       {section === 'overview' ? (
         <div className="patient-overview-workspace">

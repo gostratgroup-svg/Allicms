@@ -9690,7 +9690,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by_profile_id: string | null
-          expires_at: string
+          expires_at: string | null
           id: string
           issued_reason: string
           last_used_at: string | null
@@ -9703,7 +9703,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by_profile_id?: string | null
-          expires_at: string
+          expires_at?: string | null
           id?: string
           issued_reason?: string
           last_used_at?: string | null
@@ -9716,7 +9716,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by_profile_id?: string | null
-          expires_at?: string
+          expires_at?: string | null
           id?: string
           issued_reason?: string
           last_used_at?: string | null

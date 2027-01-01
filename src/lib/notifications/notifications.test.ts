@@ -219,6 +219,21 @@ test('verification emails show the code and expiry without clinical details', ()
   assert.equal(rendered.html.includes('Open Patient Link'), false)
 })
 
+test('Patient Link emails keep the link available without a 30-day limit', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'patient_link_resent',
+    practiceName: 'Example Practice',
+    merge: {
+      patient_preferred_name: 'Ami',
+      practice_name: 'Example Practice',
+      patient_link_url: 'https://allidesk.co.za/p/publicid1',
+    },
+  })
+  assert.match(rendered.text, /stays available while you are a patient of the practice/)
+  assert.equal(rendered.text.includes('30 days'), false)
+  assert.equal(rendered.html.includes('30 days'), false)
+})
+
 test('invoice emails mention the attached PDF', () => {
   const rendered = renderBrandedEmail({
     kind: 'invoice_available',
