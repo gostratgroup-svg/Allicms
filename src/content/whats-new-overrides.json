@@ -1,128 +1,274 @@
 {
-  "24": {
-    "title": "Session status follows the appointment time",
-    "description": "A booking now shows In session once its start time arrives, and Awaiting completion after it ends, unless it was cancelled, marked as a no-show, or already completed.",
-    "area": "Bookings"
-  },
-  "25": {
-    "title": "Case Management keeps notes and feedback together",
-    "description": "Process Notes, Feedback and Communication, History, Reports and Files now sit under one Case Management tab on the Patient File. Staff can save a process note and preview a feedback email before it is sent.",
-    "area": "Patients"
-  },
-  "26": {
-    "title": "Resources library for files you share with patients",
-    "description": "Practice staff can keep files, links, videos and lists in Resources, then share the right ones with patients.",
-    "area": "Resources"
-  },
-  "27": {
-    "title": "Practice logos show again in notification emails",
-    "description": "Appointment and invoice emails can include the practice logo again, so patients see the practice branding in the message.",
-    "area": "Practice"
-  },
   "12": {
-    "title": "Account menu moved to the sidebar",
-    "description": "The signed-in account menu now sits at the bottom of the sidebar, so practice staff can open it from every page.",
+    "title": "You can now open your account from the sidebar",
+    "description": "Your name and sign-out sit at the bottom of every page, so you do not need to hunt for them.",
+    "steps": [
+      "Look at the bottom of the sidebar.",
+      "Click your name to open the account menu.",
+      "Click Logout when you want to sign out."
+    ],
     "area": "Practice"
   },
   "16": {
-    "title": "Booking, reminder and invoice emails",
-    "description": "Practices can send appointment confirmations, reminders and invoice emails. Patients open Patient Link with the code in that email.",
+    "title": "You can now send booking, reminder and invoice emails",
+    "description": "Patients receive the appointment or invoice message, and they open Patient Link with the code in that email.",
+    "steps": [
+      "Open Practice, then Communication Templates.",
+      "Turn on Appointment booked, Appointment reminder or Invoice available.",
+      "Save the email settings for this practice."
+    ],
     "area": "Patient Link"
   },
   "17": {
-    "title": "New practices can be invited and set up",
-    "description": "A new practice receives an invite, completes its details, and finishes first-login setup for VAT, services, team and branding.",
+    "title": "You can now invite a new practice and finish first-login setup",
+    "description": "A new practice can accept the invite, save its details, and finish VAT, services, team and branding.",
+    "steps": [
+      "Open the invite email and click the setup link.",
+      "Fill in the practice details, then click Save details and create login.",
+      "Sign in and finish First login for Branding, VAT, Services and prices, and Therapists."
+    ],
     "area": "Practice"
   },
   "18": {
-    "title": "Practice emails carry the right logo",
-    "description": "Practice invites use the AlliDesk logo. Patient emails use the practice branding, with a short AlliDesk footer.",
+    "title": "You can now send emails with the right logo",
+    "description": "Practice invites show the AlliDesk logo, and patient emails show your practice branding.",
+    "steps": [
+      "Open Practice, then Practice Setup.",
+      "Choose Branding and add the practice logo.",
+      "Send a patient email and check that the practice logo appears."
+    ],
     "area": "Practice"
   },
   "19": {
-    "title": "Practice setup is easier to finish",
-    "description": "First-login setup, VAT, services, team and branding are clearer, and Practice Setup keeps those settings in one place.",
+    "title": "You can now finish practice setup in one place",
+    "description": "First-login setup and the later settings for VAT, services, team and branding stay together.",
+    "steps": [
+      "Open Practice, then Practice Setup.",
+      "Use Practice Profile, Branding, Billing, Services and Therapists & Team.",
+      "Save each section before you leave the page."
+    ],
     "area": "Practice"
   },
   "20": {
-    "title": "Overview shows to-dos and unpaid accounts",
-    "description": "Overview now lists Practice actions, private My To Do's, and unpaid accounts that still need follow-up.",
+    "title": "You can now see to-dos and unpaid accounts on Overview",
+    "description": "The day’s unfinished work and unpaid invoices sit on the home screen, so follow-up is easier to start.",
+    "steps": [
+      "Open Overview.",
+      "Review Practice actions and My To Do’s.",
+      "Open Unpaid and overdue to follow up an unpaid account."
+    ],
     "area": "Practice"
   },
   "21": {
-    "title": "Practice Report shows the month at a glance",
-    "description": "Practice Report summarises revenue, collections, bookings and attendance for the practice.",
+    "title": "You can now see the month on Practice Report",
+    "description": "Revenue, collections, bookings and attendance are summarised for the practice in one report.",
+    "steps": [
+      "Open Practice, then Practice Report.",
+      "Choose the month you want to review.",
+      "Read the revenue, collections, bookings and attendance figures."
+    ],
     "area": "Practice"
   },
   "22": {
-    "title": "To-dos save reliably and Overview can refresh",
-    "description": "My To Do's save when you press Enter or use the add button. Overview refresh reloads bookings, to-dos and unpaid invoices, and completed patient tasks appear in History.",
+    "title": "You can now save a to-do and refresh Overview",
+    "description": "Personal tasks save straight away, and Overview can reload bookings, to-dos and unpaid invoices.",
+    "steps": [
+      "Open Overview and choose My To Do’s.",
+      "Type the task, then press Enter or use the add button.",
+      "Click Refresh to reload bookings, to-dos and unpaid invoices."
+    ],
     "area": "Patients"
   },
   "23": {
-    "title": "Booking emails use the practice brand",
-    "description": "Patient emails use the practice logo and colours, include Patient Link when needed, and invite the family to finish onboarding before the visit.",
+    "title": "You can now send booking emails in the practice brand",
+    "description": "Patients see the practice logo and colours, and the email can invite them to finish onboarding before the visit.",
+    "steps": [
+      "Open Practice, then Practice Setup, and choose Branding.",
+      "Add the logo and colours, then save.",
+      "Create a booking so the patient receives the branded email."
+    ],
     "area": "Patient Link"
+  },
+  "24": {
+    "title": "You can now see session status follow the appointment time",
+    "description": "The booking shows In session when it starts, and Awaiting completion after it ends, unless it was cancelled, marked No Show, or already Completed.",
+    "steps": [
+      "Open Bookings and choose Day.",
+      "Find the appointment on the calendar.",
+      "Check whether it shows In session or Awaiting completion."
+    ],
+    "area": "Bookings"
+  },
+  "25": {
+    "title": "You can now keep notes and feedback on Case Management",
+    "description": "Process notes, feedback, history, reports and files sit on one Patient File tab.",
+    "steps": [
+      "Open Patients and choose a Patient File.",
+      "Click Case Management.",
+      "Open Process Notes, Feedback & Communication, History, Reports or Files."
+    ],
+    "area": "Patients"
+  },
+  "26": {
+    "title": "You can now keep files for patients in Resources",
+    "description": "The practice can store documents, files, links and videos, then send the right ones to a patient.",
+    "steps": [
+      "Open Resources.",
+      "Click Add resource and choose Document, File, Link or Video.",
+      "Save the item, then use Copy link when you want to send it."
+    ],
+    "area": "Resources"
+  },
+  "27": {
+    "title": "You can now show the practice logo in notification emails",
+    "description": "Appointment and invoice emails can include the practice logo again.",
+    "steps": [
+      "Open Practice, then Practice Setup.",
+      "Choose Branding and upload the practice logo.",
+      "Save, then send an appointment or invoice email."
+    ],
+    "area": "Practice"
   },
   "28": {
     "hidden": true
   },
   "29": {
-    "title": "Wrap-up guides the end of each session",
-    "description": "Clicking Completed opens a short wrap-up. Confirm the invoice when billing is part of your role, then keep or skip the optional process note, feedback email and to-do steps.",
+    "title": "You can now finish a session with wrap-up",
+    "description": "Completed opens a short wrap-up, so the invoice, process note, feedback and to-do can be handled before you leave the visit.",
+    "steps": [
+      "Open the appointment and click Completed.",
+      "In Session wrap-up, click Confirm invoice if billing is part of your role.",
+      "Keep or Skip the process note, feedback and to-do steps.",
+      "Click Done, then close wrap-up."
+    ],
     "area": "Bookings"
   },
   "30": {
-    "title": "A clearer practice layout and notice area",
-    "description": "The practice name and clock now sit in the sidebar, and success or error messages appear together in the top-right corner.",
+    "title": "You can now see the practice name, clock and notices more clearly",
+    "description": "The practice name and clock stay in the sidebar, and success or error messages appear together in the top-right corner.",
+    "steps": [
+      "Look at the bottom of the sidebar for the practice name and clock.",
+      "Save a change and watch the message appear in the top-right corner."
+    ],
     "area": "Practice"
   },
   "31": {
-    "title": "Write and share branded practice documents",
-    "description": "Staff can write a longer document in Resources, keep headings and lists pasted from Word or Google Docs, and share a branded page that patients can print.",
+    "title": "You can now write and send a branded practice document",
+    "description": "Staff can write a longer document, keep headings and lists, and send a branded page the patient can print.",
+    "steps": [
+      "Open Resources and click Add resource.",
+      "Choose Document, write the page, then click Save document.",
+      "Use Copy link to send the branded page."
+    ],
     "area": "Resources"
   },
   "32": {
-    "title": "Add an intake note when a booking creates a patient",
-    "description": "When you create a patient from a new booking, you can save an internal intake note on the Patient File. That note stays with the practice and is not shared on Patient Link.",
+    "title": "You can now add an intake note when a booking creates a patient",
+    "description": "The note stays on the Patient File for the practice, and it is not shown on Patient Link.",
+    "steps": [
+      "Open Bookings and click Add Booking.",
+      "Create the New patient and fill in Booking intake note.",
+      "Click Create Booking.",
+      "Open the Patient File to read the Booking intake note."
+    ],
     "area": "Bookings"
   },
   "33": {
-    "title": "Easier note, feedback and History screens",
-    "description": "Case Management notes and feedback are simpler to write, and History now shows session cards and the full communication record.",
+    "title": "You can now write notes and read History more easily",
+    "description": "Case Management notes and feedback are simpler to complete, and History shows the session cards and communication record.",
+    "steps": [
+      "Open a Patient File and click Case Management.",
+      "Write a note on Process Notes, or prepare a message on Feedback & Communication.",
+      "Open History to review the session cards and messages."
+    ],
     "area": "Patients"
   },
   "34": {
-    "title": "Patient Link uses your practice branding",
-    "description": "Patient Link pages show the practice logo, colours and contact details. Emailed links open directly, staff can copy or resend a link, and new patients receive a practice number.",
+    "title": "You can now use a branded Patient Link and a patient number",
+    "description": "Patients see the practice logo and colours, emailed links open directly, and each new patient receives a practice number.",
+    "steps": [
+      "Open Practice, then Practice Setup, and choose Branding.",
+      "Turn on Patient Link branding enabled and save the logo and colours.",
+      "Open a Patient File and click Copy link.",
+      "Check Patient number on the Patient File Overview."
+    ],
     "area": "Patient Link"
   },
   "35": {
-    "title": "See unfinished onboarding and collect practice forms",
-    "description": "Staff can see when Patient Link onboarding is still outstanding, copy or send the link, and ask patients to complete practice forms during onboarding or a booking.",
+    "title": "You can now see unfinished onboarding and collect practice forms",
+    "description": "Staff can tell when Patient Link onboarding is still open, and patients can complete practice forms during onboarding or a booking.",
+    "steps": [
+      "Open a Patient File and look for Onboarding outstanding above the tabs.",
+      "Click Email, Copy or Open on that notice.",
+      "Open Practice Setup, then Forms, and turn on Include in Patient Link onboarding.",
+      "On a booking, use Attach forms if the patient should complete a form for that visit."
+    ],
     "area": "Patient Link"
   },
-  "37": {
-    "title": "Wrap-up issues the invoice",
-    "description": "Confirming the invoice in session wrap-up now issues it. The invoice is emailed or added to the statement from the practice billing settings, and Finance is no longer a required review step.",
-    "area": "Finance"
-  },
   "36": {
-    "title": "Dialogs use the same close button",
-    "description": "Pop-up windows now share one close button, and pressing Escape closes the ones that support it.",
+    "title": "You can now close pop-up windows the same way",
+    "description": "Dialogs share one Close button, and Escape closes the ones that support it.",
+    "steps": [
+      "Open a pop-up such as New Booking.",
+      "Click Close, or press Escape."
+    ],
     "area": "Practice"
   },
-  "40": {
-    "title": "Each therapist has a calendar colour",
-    "description": "Booking cards use the therapist’s colour, so a practice with more than one therapist can see whose appointment is whose.",
-    "area": "Bookings"
+  "37": {
+    "title": "You can now issue the invoice during session wrap-up",
+    "description": "Confirming the invoice in wrap-up issues it, so Finance is no longer a required review step.",
+    "steps": [
+      "Open the appointment and click Completed.",
+      "In Session wrap-up, click Confirm invoice.",
+      "Keep or Skip the optional steps, then close wrap-up.",
+      "Open Finance to see the issued invoice."
+    ],
+    "area": "Finance"
   },
   "38": {
-    "title": "Resources shows files in a compact table",
-    "description": "The Resources library lists files in a table, so staff can find, download or delete a file without opening each card.",
+    "title": "You can now find Resources in a compact table",
+    "description": "Staff can find, download or delete a file without opening each card.",
+    "steps": [
+      "Open Resources.",
+      "Find the file in the table.",
+      "Use Download or Delete in the Actions column."
+    ],
     "area": "Resources"
   },
   "39": {
     "hidden": true
+  },
+  "40": {
+    "title": "You can now give each therapist a calendar colour",
+    "description": "Booking cards use that colour, so a practice with more than one therapist can see whose appointment is whose.",
+    "steps": [
+      "Open Practice, then Practice Setup.",
+      "Choose Therapists & Team and open a therapist.",
+      "Set Calendar colour and save.",
+      "Open Bookings to see the colour on that therapist’s appointments."
+    ],
+    "area": "Bookings"
+  },
+  "41": {
+    "title": "You can now follow a shorter onboarding notice and a clearer Patient Link",
+    "description": "Staff can spot unfinished onboarding quickly, and patients complete a step-by-step welcome form before the rest of Patient Link opens.",
+    "steps": [
+      "Open a Patient File. Onboarding outstanding sits above the tabs when it is unfinished.",
+      "Click Copy link on the Patient File to copy Patient Link.",
+      "The patient opens the link, sees their name, and follows the welcome steps.",
+      "The Patient Link menu stays hidden until onboarding is finished."
+    ],
+    "area": "Patient Link"
+  },
+  "42": {
+    "title": "You can now keep Patient Link appointments and invoices private until onboarding is done",
+    "description": "Families finish their details before they see visits and accounts, and Patient Link uses the practice secondary colour.",
+    "steps": [
+      "Open Practice, then Practice Setup, and choose Branding.",
+      "Set Secondary colour and turn on Patient Link branding enabled.",
+      "Ask the patient to finish onboarding on Patient Link.",
+      "After onboarding, the patient can open Appointments and Invoices."
+    ],
+    "area": "Patient Link"
   }
 }

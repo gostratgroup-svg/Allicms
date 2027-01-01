@@ -7,7 +7,31 @@ export type WhatsNewEntry = {
   mergedAt: string
   title: string
   description: string
+  steps: string[]
   area: WhatsNewArea
+}
+
+const bannedWhatsNewWords = ['cursor', 'pr', 'rpc', 'migration', 'sha']
+
+export function whatsNewEntryBodyText(entry: Pick<WhatsNewEntry, 'title' | 'description' | 'steps'>) {
+  return [entry.title, entry.description, ...(entry.steps ?? [])]
+}
+
+export function whatsNewEntryProblems(entry: Pick<WhatsNewEntry, 'title' | 'description' | 'steps'>) {
+  const problems: string[] = []
+  if (!entry.title.startsWith('You can now ')) problems.push('title must start with You can now')
+  if (!Array.isArray(entry.steps) || entry.steps.length < 1 || entry.steps.length > 4) {
+    problems.push('entry needs 1 to 4 steps')
+  }
+  for (const text of whatsNewEntryBodyText(entry)) {
+    if (text.includes('<!--') || text.includes('##') || text.includes('`')) {
+      problems.push(`markup in: ${text}`)
+    }
+    for (const word of bannedWhatsNewWords) {
+      if (new RegExp(`\\b${word}\\b`, 'i').test(text)) problems.push(`${word} in: ${text}`)
+    }
+  }
+  return problems
 }
 
 export type WhatsNewFeed = {
