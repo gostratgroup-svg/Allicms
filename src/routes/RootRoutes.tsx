@@ -6,6 +6,7 @@ import { PracticeOnboardingForm } from '../pages/PracticeOnboardingForm'
 import { StaffInviteForm } from '../pages/StaffInviteForm'
 import ResetPassword from '../pages/ResetPassword'
 import { OverviewPreviewPage } from '../pages/OverviewPreview'
+import { PatientFilePreviewPage } from '../pages/PatientFilePreview'
 import { ResourcesPreviewPage } from '../pages/Resources'
 import { SessionPreviewPage } from '../pages/SessionPreview'
 import { SharedResourcePage } from '../pages/SharedResource'
@@ -15,6 +16,7 @@ function AuthenticatedAppRoutes() {
     <Routes>
       <Route path="/reset-password" element={<ResetPassword />} />
       {import.meta.env.DEV && <Route path="/overview-preview" element={<OverviewPreviewPage />} />}
+      {import.meta.env.DEV && <Route path="/patients-preview" element={<PatientFilePreviewPage />} />}
       {import.meta.env.DEV && <Route path="/resources-preview" element={<ResourcesPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/session-preview" element={<SessionPreviewPage />} />}
       <Route path="*" element={<AppModeGuard />} />
