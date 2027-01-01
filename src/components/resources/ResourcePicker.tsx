@@ -5,9 +5,9 @@ import { Button, SearchBar, StatusBadge } from '../ui'
 import { loadPracticeResources } from '../../lib/resourcesClient'
 import {
   RESOURCE_TYPE_LABELS,
-  RESOURCE_TYPES,
   fictionalPracticeResources,
   filterResources,
+  resourceFilterTypes,
   toShareableResource,
   type PracticeResource,
   type ResourceType,
@@ -81,6 +81,7 @@ export function ResourcePicker({ selectedIds, onChange, fixtureMode = false }: R
     () => filterResources(resources, { query, type: typeFilter, status: 'active' }),
     [query, resources, typeFilter],
   )
+  const typeOptions = useMemo(() => resourceFilterTypes(resources), [resources])
 
   const emitChange = (nextIds: string[]) => {
     setChosenIds(nextIds)
@@ -118,7 +119,7 @@ export function ResourcePicker({ selectedIds, onChange, fixtureMode = false }: R
           <span>Type</span>
           <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as ResourceType | 'all')}>
             <option value="all">All types</option>
-            {RESOURCE_TYPES.map((type) => (
+            {typeOptions.map((type) => (
               <option value={type} key={type}>{RESOURCE_TYPE_LABELS[type]}</option>
             ))}
           </select>

@@ -274,6 +274,64 @@ export function RefreshIcon({ className, size = 16 }: FinanceIconProps) {
   )
 }
 
+export function PrintIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 8V4.8h10V8" />
+      <path d="M7 16H5.5A1.5 1.5 0 0 1 4 14.5v-5A1.5 1.5 0 0 1 5.5 8h13A1.5 1.5 0 0 1 20 9.5v5a1.5 1.5 0 0 1-1.5 1.5H17" />
+      <path d="M7 13.5h10V20H7z" />
+    </svg>
+  )
+}
+
+export function LinkIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 13.5a4 4 0 0 0 5.7.2l2.1-2.1a4 4 0 0 0-5.7-5.7L11 6.9" />
+      <path d="M14 10.5a4 4 0 0 0-5.7-.2L6.2 12.4a4 4 0 1 0 5.7 5.7L13 17.1" />
+    </svg>
+  )
+}
+
+export function MoreIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <circle cx="6" cy="12" r="1.6" />
+      <circle cx="12" cy="12" r="1.6" />
+      <circle cx="18" cy="12" r="1.6" />
+    </svg>
+  )
+}
+
 export function TrashIcon({ className, size = 18 }: FinanceIconProps) {
   return (
     <svg

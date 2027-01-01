@@ -9,6 +9,7 @@ This change adds a migration file and an Edge Function. Neither has been applied
 - Open **Resources** in the sidebar, after Finance and before Practice.
 - Search the library and filter by type or active/archived status.
 - Add, edit, archive and restore resources. Admin, therapist and receptionist can manage. Every tenant member, including finance, can view.
+- New resources are Documents, Files, Links or Videos. Existing List resources stay available to preview, share, edit and archive, and can be copied into a new Document.
 - Copy a share link for a patient email.
 
 Resource types:
@@ -18,7 +19,7 @@ Resource types:
 | File | Private object in `practice-resources` | `/r/{token}` on the AlliDesk app |
 | Link | HTTPS URL | The URL itself |
 | Video | HTTPS URL, YouTube thumbnail when easy | The URL itself |
-| List | Plain text or checklist written in AlliDesk | `/r/{token}` on the AlliDesk app |
+| List | Legacy plain text or checklist already stored in AlliDesk | `/r/{token}` on the AlliDesk app |
 | Document | Sanitized HTML and editor JSON written in AlliDesk | Branded `/r/{token}` page that can be printed or saved as PDF |
 
 ## Sharing files without exposing the bucket
