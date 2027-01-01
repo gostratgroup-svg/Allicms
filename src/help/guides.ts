@@ -124,7 +124,7 @@ export const helpGuides: HelpGuide[] = [
     steps: [
       'Open Communication Templates and review which emails this practice sends: appointment booked, reminders, invoices, statements and late payment reminders.',
       'On Overview, Practice actions lists unfinished work such as Complete process note and wrap-up left from earlier days. Use the orange Wrap up today button to finish today’s ended sessions. The button shows how many sessions still need wrap-up, and it hides when that count is zero.',
-      'Open My To Do’s for your own reminders.',
+      'Open My to-dos for your own reminders.',
       'Open Patients and check a payment flag. Orange, red and black flags mean an issued invoice is still unpaid.',
       'Follow the unpaid balance up from the Patient File, Bookings or Finance Patient Accounts.',
       'Patients receive those emails only when an email address is stored for the patient or guardian.',

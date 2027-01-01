@@ -764,13 +764,14 @@
 }
 
 .overview-todo-panel {
+  container-type: inline-size;
   min-height: 0;
 }
 
 .overview-todo-tab-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
 }
 
@@ -806,42 +807,77 @@
 
 .overview-todo-tabs {
   display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
   gap: var(--space-1);
+  max-width: 100%;
   padding: var(--space-1);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  background: var(--cloud);
 }
 
 .overview-todo-tabs button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  min-height: 28px;
+  min-height: var(--control-height-sm);
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   font-size: var(--font-size-label);
-  font-weight: var(--font-weight-heavy);
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .overview-todo-tabs button.active {
-  background: var(--indigo);
-  color: var(--panel);
+  background: var(--panel);
+  color: var(--indigo);
 }
 
 .overview-todo-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 18px;
-  padding: 1px var(--space-1);
+  height: 18px;
+  padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
-  background: rgba(35, 23, 111, 0.1);
+  background: rgba(34, 22, 114, 0.1);
   font-size: var(--font-size-badge);
+  line-height: 1;
 }
 
 .overview-todo-tabs button.active .overview-todo-tab-count {
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--lilac);
+  color: var(--indigo);
+}
+
+.overview-todo-tab-row .ui-button.overview-wrap-up-today {
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-height: var(--control-height-sm);
+  white-space: nowrap;
+}
+
+@container (max-width: 440px) {
+  .overview-todo-tabs {
+    width: 100%;
+  }
+
+  .overview-todo-tabs button {
+    flex: 1 1 0;
+  }
+
+  .overview-todo-tab-row .ui-button.overview-wrap-up-today {
+    flex: 1 0 100%;
+    width: 100%;
+    margin-left: 0;
+  }
 }
 
 .overview-personal-todos {

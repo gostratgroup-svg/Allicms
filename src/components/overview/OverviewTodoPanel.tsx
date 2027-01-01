@@ -325,7 +325,7 @@ export function OverviewTodoPanel({
             <span className="overview-todo-tab-count">{practiceCount}</span>
           </button>
           <button type="button" role="tab" aria-selected={tab === 'mine'} className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
-            My To Do’s
+            My to-dos
             <span className="overview-todo-tab-count">{personalCount}</span>
           </button>
         </div>
