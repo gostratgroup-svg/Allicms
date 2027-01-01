@@ -1,6 +1,6 @@
 # Practice Resources
 
-Practices can keep a library of files, links, videos and in-app lists, then share those items with patients.
+Practices can keep a library of files, links, videos, in-app lists and branded documents, then share those items with patients.
 
 This change adds a migration file and an Edge Function. Neither has been applied or deployed.
 
@@ -19,6 +19,7 @@ Resource types:
 | Link | HTTPS URL | The URL itself |
 | Video | HTTPS URL, YouTube thumbnail when easy | The URL itself |
 | List | Plain text or checklist written in AlliDesk | `/r/{token}` on the AlliDesk app |
+| Document | Sanitized HTML and editor JSON written in AlliDesk | Branded `/r/{token}` page that can be printed or saved as PDF |
 
 ## Sharing files without exposing the bucket
 
@@ -31,6 +32,7 @@ The `practice-resources` bucket is private. Patients never receive a storage pat
 5. The function hashes the token, loads the matching active resource, and:
    - for a file, returns a signed URL that expires after 120 seconds
    - for a list, returns the title and body
+   - for a document, returns the sanitized HTML plus public practice branding only
    - for a link or video, returns the original HTTPS URL
 6. Archived or unknown tokens return not found.
 
@@ -61,10 +63,11 @@ const html = `${composerHtml}${renderResourcesEmailHtml(attachedResources)}`
 const text = `${composerText}\n\n${renderResourcesEmailText(attachedResources)}`
 ```
 
-`ResourcePicker` returns each chosen resource with a `shareUrl`. Files and lists use the public `/r/{token}` route. Links and videos use their own HTTPS URL.
+`ResourcePicker` returns each chosen resource with a `shareUrl`. Files, lists and documents use the public `/r/{token}` route. Links and videos use their own HTTPS URL.
 
 ## Apply later
 
-1. Apply `supabase/migrations/20270101151000_practice_resources.sql`.
-2. Deploy `supabase/functions/resource-share`.
-3. Confirm the public app origin is the same host patients will open, for example `https://app.allidesk.co.za`.
+1. Apply `supabase/migrations/20270101151000_practice_resources.sql` if it is not already applied.
+2. Apply `supabase/migrations/20270101180000_practice_resource_documents.sql`.
+3. Deploy `supabase/functions/resource-share`.
+4. Confirm the public app origin is the same host patients will open, for example `https://app.allidesk.co.za`.

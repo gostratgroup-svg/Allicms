@@ -11622,6 +11622,8 @@ export type Database = {
           archived_at: string | null
           archived_by_profile_id: string | null
           body_text: string | null
+          body_html: string | null
+          body_json: Json | null
           category: string | null
           content_type: string | null
           created_at: string
@@ -11648,6 +11650,8 @@ export type Database = {
           archived_at?: string | null
           archived_by_profile_id?: string | null
           body_text?: string | null
+          body_html?: string | null
+          body_json?: Json | null
           category?: string | null
           content_type?: string | null
           created_at?: string
@@ -11674,6 +11678,8 @@ export type Database = {
           archived_at?: string | null
           archived_by_profile_id?: string | null
           body_text?: string | null
+          body_html?: string | null
+          body_json?: Json | null
           category?: string | null
           content_type?: string | null
           created_at?: string
@@ -15018,6 +15024,8 @@ export type Database = {
       }
       create_practice_resource: {
         Args: {
+          body_html_input?: string | null
+          body_json_input?: Json | null
           body_text_input?: string | null
           category_input?: string | null
           content_type_input?: string | null
@@ -15491,6 +15499,9 @@ export type Database = {
         Args: {
           body_input: string
           booking_id_input?: string
+          recipient_emails_input?: string[]
+          resource_ids_input?: string[]
+          resources_input?: Json
           session_id_input?: string
           subject_input: string
           target_patient_id: string

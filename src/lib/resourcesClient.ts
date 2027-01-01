@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Database } from './database.types'
+import type { Database, Json } from './database.types'
+import {
+  documentHasContent,
+  documentPlainText,
+  sanitizeDocumentHtml,
+  serializeDocumentJson,
+} from './documentHtml'
 import {
   isResourceType,
   normalizeHttpsUrl,
@@ -21,6 +27,8 @@ const RESOURCE_SELECT = `
   category,
   tags,
   body_text,
+  body_html,
+  body_json,
   source_url,
   storage_bucket,
   storage_path,
@@ -40,6 +48,8 @@ function asResource(row: ResourceRow, createdByName?: string | null): PracticeRe
     ...row,
     resource_type: isResourceType(row.resource_type) ? row.resource_type : 'file',
     tags: row.tags ?? [],
+    body_html: row.body_html ?? null,
+    body_json: row.body_json ?? null,
     created_by_name: createdByName ?? null,
   }
 }
@@ -94,7 +104,13 @@ function draftPayload(draft: ResourceDraft) {
     description: draft.description.trim() || null,
     category: draft.category.trim() || null,
     tags: parseTags(draft.tags),
-    body_text: resourceType === 'list' ? draft.body_text.trim() : null,
+    body_text: resourceType === 'list'
+      ? draft.body_text.trim()
+      : resourceType === 'document'
+        ? documentPlainText(draft.body_html).slice(0, 20000)
+        : null,
+    body_html: resourceType === 'document' ? sanitizeDocumentHtml(draft.body_html) : null,
+    body_json: resourceType === 'document' ? serializeDocumentJson(draft.body_json) : null,
     source_url: resourceType === 'link' || resourceType === 'video' ? normalizeHttpsUrl(draft.source_url) : null,
   }
 }
@@ -102,6 +118,7 @@ function draftPayload(draft: ResourceDraft) {
 export function validateResourceDraft(draft: ResourceDraft, file: File | null, isEditing: boolean) {
   if (!draft.title.trim()) return 'Enter a title.'
   if (draft.resource_type === 'list' && !draft.body_text.trim()) return 'Write the list or notes patients should see.'
+  if (draft.resource_type === 'document' && !documentHasContent(draft.body_html)) return 'Write the document patients should see.'
   if (draft.resource_type === 'link' || draft.resource_type === 'video') {
     const url = normalizeHttpsUrl(draft.source_url)
     if (!url.startsWith('https://')) return 'Enter a full https:// link.'
@@ -127,7 +144,15 @@ export async function savePracticeResource(
     const updateResult = await client
       .from('practice_resources')
       .update({
-        ...payload,
+        title: payload.title,
+        resource_type: payload.resource_type,
+        description: payload.description,
+        category: payload.category,
+        tags: payload.tags,
+        body_text: payload.body_text,
+        body_html: payload.body_html,
+        body_json: payload.body_json as Json | null,
+        source_url: payload.source_url,
         updated_by_profile_id: input.profileId,
       })
       .eq('id', input.resource.id)
@@ -148,6 +173,8 @@ export async function savePracticeResource(
     category_input: payload.category,
     tags_input: payload.tags,
     body_text_input: payload.body_text,
+    body_html_input: payload.body_html,
+    body_json_input: payload.body_json as Json | null,
     source_url_input: payload.source_url,
     original_filename_input: input.file?.name ?? null,
     content_type_input: input.file?.type || (input.file ? 'application/octet-stream' : null),
@@ -237,6 +264,20 @@ export type SharedResourcePayload = {
   title?: string
   description?: string | null
   body_text?: string | null
+  body_html?: string | null
+  branding?: {
+    practiceName?: string
+    logoUrl?: string
+    primaryColour?: string
+    secondaryColour?: string
+    accentColour?: string
+    address?: string
+    phone?: string
+    email?: string
+    website?: string
+    registrationNumber?: string
+    practiceNumber?: string
+  } | null
   original_filename?: string | null
   content_type?: string | null
   url?: string

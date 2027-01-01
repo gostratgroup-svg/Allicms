@@ -11,6 +11,7 @@ import { PatientFilePreviewPage } from '../pages/PatientFilePreview'
 import { PatientLinkPreviewPage } from '../pages/PatientLinkPreview'
 import { ResourcesPreviewPage } from '../pages/Resources'
 import { SessionPreviewPage } from '../pages/SessionPreview'
+import { BookingsPreviewPage } from '../pages/BookingsPreview'
 import { SharedResourcePage } from '../pages/SharedResource'
 
 function AuthenticatedAppRoutes() {
@@ -22,6 +23,7 @@ function AuthenticatedAppRoutes() {
       {import.meta.env.DEV && <Route path="/patients-preview" element={<PatientFilePreviewPage />} />}
       {import.meta.env.DEV && <Route path="/resources-preview" element={<ResourcesPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/session-preview" element={<SessionPreviewPage />} />}
+      {import.meta.env.DEV && <Route path="/bookings-preview" element={<BookingsPreviewPage />} />}
       <Route path="*" element={<AppModeGuard />} />
     </Routes>
   )

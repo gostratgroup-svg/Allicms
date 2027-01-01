@@ -382,14 +382,59 @@ async function prepareFeedbackCommunication(
     session_id: string | null
     subject: string
     body: string
+    recipient_email: string | null
+    recipient_type: string | null
+    metadata: Record<string, unknown> | null
     deleted_at: string | null
-  }>(supabase, 'patient_feedback_communications', sourceId, event.tenant_id, 'id, tenant_id, patient_id, booking_id, session_id, subject, body, deleted_at')
+  }>(supabase, 'patient_feedback_communications', sourceId, event.tenant_id, 'id, tenant_id, patient_id, booking_id, session_id, subject, body, recipient_email, recipient_type, metadata, deleted_at')
 
   if (!feedback || feedback.deleted_at) return 'skipped'
 
   const context = await loadPracticeContext(supabase, event.tenant_id, feedback.patient_id, null, null)
-  const recipient = resolveNotificationRecipient(context.patient, context.contacts)
-  if (!recipient.email) {
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  const metadataRecipients = Array.isArray(feedback.metadata?.recipients)
+    ? feedback.metadata.recipients.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : []
+  const fallbackRecipient = resolveNotificationRecipient(context.patient, context.contacts)
+  const recipients = (metadataRecipients.length
+    ? metadataRecipients.map((email) => email.trim().toLowerCase())
+    : feedback.recipient_email
+      ? [feedback.recipient_email.trim().toLowerCase()]
+      : fallbackRecipient.email
+        ? [fallbackRecipient.email]
+        : []
+  ).filter((email) => emailPattern.test(email))
+
+  const resourceIds = Array.isArray(feedback.metadata?.resource_ids)
+    ? feedback.metadata.resource_ids.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : []
+  let emailBody = feedback.body
+  if (resourceIds.length) {
+    const resourceResult = await supabase
+      .from('practice_resources')
+      .select('id, title, resource_type, source_url, share_token, tenant_id, is_active, deleted_at')
+      .eq('tenant_id', event.tenant_id)
+      .in('id', resourceIds)
+      .eq('is_active', true)
+      .is('deleted_at', null)
+    const owned = (resourceResult.data ?? []) as Array<{
+      id: string
+      title: string
+      resource_type: string
+      source_url: string | null
+      share_token: string
+    }>
+    const lines = owned.map((resource) => {
+      const shareUrl = resource.resource_type === 'link' || resource.resource_type === 'video'
+        ? (resource.source_url ?? '')
+        : `https://app.allidesk.co.za/r/${resource.share_token}`
+      const safeUrl = /^https:\/\/[^\s]+$/i.test(shareUrl) ? shareUrl : ''
+      return safeUrl ? `- ${resource.title}: ${safeUrl}` : ''
+    }).filter(Boolean)
+    if (lines.length) emailBody = `${feedback.body.trim()}\n\nResources from your practice\n${lines.join('\n')}`
+  }
+
+  if (!recipients.length) {
     await supabase.from('patient_feedback_communications').update({
       email_status: 'not_emailed_no_email',
       recipient_email: null,
@@ -405,44 +450,47 @@ async function prepareFeedbackCommunication(
     merge: {
       practice_name: context.practiceName,
       custom_subject: feedback.subject,
-      custom_body: feedback.body,
+      custom_body: emailBody,
     },
   })
 
-  const insertResult = await supabase.from('communication_requests').insert({
-    tenant_id: event.tenant_id,
-    recipient_type: recipient.recipientType,
-    recipient_patient_id: recipient.recipientType === 'patient' ? feedback.patient_id : null,
-    recipient_responsible_party_id: recipient.responsiblePartyId,
-    recipient_email: recipient.email,
-    channel: 'email',
-    template_key: 'feedback_communication',
-    template_version: 'email-v1',
-    approved_merge_fields: {
-      ...rendered.merge,
-      email_kind: 'feedback_communication',
-      custom_subject: feedback.subject,
-      custom_body: feedback.body,
-      feedback_id: feedback.id,
-      reply_to: context.replyTo ?? '',
-    },
-    related_patient_id: feedback.patient_id,
-    related_booking_id: feedback.booking_id,
-    related_session_id: feedback.session_id,
-    subject: feedback.subject,
-    status: 'ready',
-    delivery_status: 'pending',
-    idempotency_key: requestKey('feedback_communication', event.idempotency_key),
-  }).select('id').maybeSingle()
+  let firstRequestId: string | null = null
+  for (const recipientEmail of recipients) {
+    const insertResult = await supabase.from('communication_requests').insert({
+      tenant_id: event.tenant_id,
+      recipient_type: recipientEmail === (context.patient.email ?? '').trim().toLowerCase() ? 'patient' : 'responsible_party',
+      recipient_patient_id: recipientEmail === (context.patient.email ?? '').trim().toLowerCase() ? feedback.patient_id : null,
+      recipient_responsible_party_id: null,
+      recipient_email: recipientEmail,
+      channel: 'email',
+      template_key: 'feedback_communication',
+      template_version: 'email-v1',
+      approved_merge_fields: {
+        ...rendered.merge,
+        email_kind: 'feedback_communication',
+        custom_subject: feedback.subject,
+        custom_body: emailBody,
+        feedback_id: feedback.id,
+        reply_to: context.replyTo ?? '',
+      },
+      related_patient_id: feedback.patient_id,
+      related_booking_id: feedback.booking_id,
+      related_session_id: feedback.session_id,
+      subject: feedback.subject,
+      status: 'ready',
+      delivery_status: 'pending',
+      idempotency_key: requestKey('feedback_communication', `${event.idempotency_key}:${recipientEmail}`),
+    }).select('id').maybeSingle()
 
-  if (insertResult.error && insertResult.error.code !== '23505') throw new Error(insertResult.error.message)
+    if (insertResult.error && insertResult.error.code !== '23505') throw new Error(insertResult.error.message)
+    firstRequestId ??= (insertResult.data as { id?: string } | null)?.id ?? null
+  }
 
-  const requestId = (insertResult.data as { id?: string } | null)?.id ?? null
   await supabase.from('patient_feedback_communications').update({
     email_status: 'pending',
-    recipient_email: recipient.email,
-    recipient_type: recipient.recipientType,
-    communication_request_id: requestId,
+    recipient_email: recipients[0],
+    recipient_type: recipients[0] === (context.patient.email ?? '').trim().toLowerCase() ? 'patient' : (feedback.recipient_type ?? 'responsible_party'),
+    communication_request_id: firstRequestId,
   }).eq('id', feedback.id).eq('tenant_id', event.tenant_id)
 
   return 'queued'

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EmptyState, LoadingState } from '../UiState'
 import { RichTextComposer } from '../RichTextComposer'
-import { Button, ButtonLink, Card, Tabs } from '../ui'
+import { Button, ButtonLink, Card, ModalCloseButton, Tabs } from '../ui'
 import { showErrorNotice, showSuccessNotice } from '../../lib/appNotice'
 import type { Database } from '../../lib/database.types'
 import {
@@ -17,6 +17,8 @@ import {
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import type { FeedbackCommunicationRow } from '../../lib/feedbackCommunication'
 import { FeedbackCommunicationComposer, FeedbackCommunicationList } from './FeedbackCommunicationComposer'
+import { PatientHistoryFeed } from './PatientHistoryFeed'
+import type { HistoryCommunicationDetail, HistorySessionCard } from '../../lib/patientCaseHistory'
 
 type ClinicalNoteRow = Database['public']['Tables']['clinical_notes']['Row']
 type ClinicalNoteVersionRow = Database['public']['Tables']['clinical_note_versions']['Row']
@@ -52,6 +54,8 @@ type PatientCaseManagementProps = {
   onProcessNoteSaved?: (note: ClinicalNoteRow) => void
   onFeedbackSent?: (item: FeedbackCommunicationRow) => void
   previewNoteBodies?: Record<string, string>
+  previewHistorySessions?: Record<string, HistorySessionCard>
+  previewHistoryCommunications?: Record<string, HistoryCommunicationDetail>
 }
 
 function formatLabel(value: string) {
@@ -83,6 +87,8 @@ export function PatientCaseManagement({
   onProcessNoteSaved,
   onFeedbackSent,
   previewNoteBodies,
+  previewHistorySessions,
+  previewHistoryCommunications,
 }: PatientCaseManagementProps) {
   const previewMode = Boolean(previewNoteBodies)
   const visibleSections = visibleCaseSections(canViewClinical, canViewFeedback)
@@ -268,7 +274,6 @@ export function PatientCaseManagement({
     <section className="patients-file-section">
       <div className="patients-file-section-heading">
         <div>
-          <span>Patient file</span>
           <h3>Case Management</h3>
         </div>
       </div>
@@ -283,30 +288,28 @@ export function PatientCaseManagement({
       {activeSection === 'process_notes' && canViewClinical && (
         <>
           <div className="patients-case-toolbar">
-            {canManageClinical && (
+            {canManageClinical && !composerOpen && (
               <button className="session-note-add" type="button" disabled={composerSaving} onClick={startNewProcessNote}>
                 + New Process Note
               </button>
             )}
-            <span>Internal · Draft remains private</span>
+            {!composerOpen && <span>Internal · Draft remains private</span>}
           </div>
           {composerOpen && (
-            <Card className="patients-process-note-composer">
-              <div className="patients-file-section-heading">
-                <div>
-                  <span>{activeNote?.session_id ? 'Session process note' : 'Standalone process note'}</span>
-                  <h3>{activeNote ? (activeNote.note_title || 'Process Note') : 'New Process Note'}</h3>
+            <Card className="patients-process-note-composer patients-note-panel">
+              <div className="patients-composer-header">
+                <div className="patients-composer-title">
+                  <h3>{activeNote ? (activeNote.note_title || 'Process note') : 'New process note'}</h3>
+                  <span className="patients-composer-pill">Internal · only staff can see this</span>
                 </div>
-                <Button variant="ghost" onClick={closeComposer}>Close</Button>
+                <ModalCloseButton label="Close process note" disabled={composerSaving} onClick={closeComposer} />
               </div>
               {composerError && <p className="patients-case-error" role="alert">{composerError}</p>}
               {composerLoading ? <LoadingState title="Loading process note" /> : (
                 <RichTextComposer
                   value={composerBody}
                   onChange={setComposerBody}
-                  onSave={() => void saveProcessNote(false)}
                   onEdit={activeNote && !isEditableProcessNoteStatus(activeNote.note_status) ? undefined : () => setComposerEditing(true)}
-                  onComplete={activeNote && isEditableProcessNoteStatus(activeNote.note_status) && !composerEditing ? () => void saveProcessNote(true) : undefined}
                   readOnly={!composerEditing}
                   disabled={composerSaving || !canManageClinical || Boolean(activeNote && !isEditableProcessNoteStatus(activeNote.note_status))}
                   saving={composerSaving}
@@ -316,8 +319,15 @@ export function PatientCaseManagement({
               )}
               {composerEditing && canManageClinical && (
                 <div className="patients-case-composer-actions">
-                  <Button variant="secondary" disabled={composerSaving} onClick={closeComposer}>Cancel</Button>
+                  <Button variant="ghost" disabled={composerSaving} onClick={closeComposer}>Cancel</Button>
+                  <Button variant="secondary" disabled={composerSaving || !composerBody.trim()} onClick={() => void saveProcessNote(false)}>Save draft</Button>
                   <Button disabled={composerSaving || !composerBody.trim()} onClick={() => void saveProcessNote(true)}>Complete note</Button>
+                </div>
+              )}
+              {!composerEditing && activeNote && isEditableProcessNoteStatus(activeNote.note_status) && canManageClinical && (
+                <div className="patients-case-composer-actions">
+                  <Button variant="ghost" disabled={composerSaving} onClick={closeComposer}>Cancel</Button>
+                  <Button disabled={composerSaving} onClick={() => void saveProcessNote(true)}>Complete note</Button>
                 </div>
               )}
             </Card>
@@ -374,23 +384,16 @@ export function PatientCaseManagement({
           {historyEvents.length === 0 ? (
             <EmptyState title="No history yet" description="Meaningful patient, consent, alert and administrative events will appear here." />
           ) : (
-            <div className="patients-history-list">
-              {historyEvents.map((event) => {
-                const isPaidEvent = event.event_type === 'payment_recorded' || event.event_type === 'invoice_paid'
-                return (
-                  <article className={isPaidEvent ? 'is-paid' : undefined} key={event.id}>
-                    <div>
-                      <div className="patients-history-title">
-                        <strong>{event.event_title}</strong>
-                        {isPaidEvent && <span>Paid</span>}
-                      </div>
-                      <span>{new Date(event.occurred_at).toLocaleString()}</span>
-                    </div>
-                    {event.event_body && <p>{event.event_body}</p>}
-                  </article>
-                )
-              })}
-            </div>
+            <PatientHistoryFeed
+              events={historyEvents}
+              tenantId={tenantId}
+              patientId={patient.id}
+              previewMode={previewMode}
+              previewContext={{
+                sessions: previewHistorySessions,
+                communications: previewHistoryCommunications,
+              }}
+            />
           )}
         </Card>
       )}
