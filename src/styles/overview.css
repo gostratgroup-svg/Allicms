@@ -732,34 +732,434 @@
   color: #FF8247;
 }
 
-.overview-action-grid {
+.overview-todo-panel {
+  min-height: 0;
+}
+
+.overview-todo-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.overview-todo-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.overview-todo-tabs button.active {
+  background: #23176F;
+  color: #fff;
+}
+
+.overview-todo-tab-count {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(35, 23, 111, 0.1);
+  font-size: 11px;
+}
+
+.overview-todo-tabs button.active .overview-todo-tab-count {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.overview-personal-todos {
   display: grid;
-  grid-template-columns: 1fr;
   gap: 8px;
 }
 
-.overview-action-grid .ui-button {
-  justify-content: center;
-  min-height: 40px;
-  text-decoration: none;
-}
-
-.overview-action-grid .ui-button-primary {
-  background: #23176F;
-}
-
-.overview-account-summary {
+.overview-personal-add,
+.overview-personal-item.is-editing {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 6px;
 }
 
-.overview-account-summary > div {
+.overview-personal-add input:first-child,
+.overview-personal-patient-picker,
+.overview-personal-item.is-editing input:first-child,
+.overview-personal-item.is-editing select {
+  grid-column: 1 / -1;
+}
+
+.overview-personal-add input,
+.overview-personal-item.is-editing input,
+.overview-personal-item.is-editing select {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.overview-personal-patient-picker {
+  position: relative;
+}
+
+.overview-personal-patient-options {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
   display: grid;
-  gap: 4px;
-  padding: 10px;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(21, 18, 51, 0.12);
+}
+
+.overview-personal-patient-options button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+}
+
+.overview-personal-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.overview-personal-toggle,
+.overview-personal-actions button {
+  border: 0;
+  background: transparent;
+  color: #23176F;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.overview-personal-items {
+  display: grid;
+  gap: 6px;
+}
+
+.overview-personal-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 8px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  background: #fbfbfe;
+}
+
+.overview-personal-item label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.overview-personal-item strong,
+.overview-personal-item small {
+  display: block;
+  font-size: 12px;
+}
+
+.overview-personal-item small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.overview-personal-item.is-complete strong {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.overview-personal-item.is-complete {
+  opacity: 0.62;
+  transition: opacity 0.28s ease;
+}
+
+.overview-personal-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.overview-todo-items {
+  display: grid;
+  gap: 6px;
+}
+
+.overview-todo-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  background: #fbfbfe;
+  text-align: left;
+  cursor: pointer;
+}
+
+.overview-todo-item:hover {
+  border-color: rgba(35, 23, 111, 0.28);
+  background: #fff;
+}
+
+.overview-todo-item.is-complete {
+  opacity: 0.55;
+  transform: translateX(6px);
+  transition: opacity 0.28s ease, transform 0.28s ease, background 0.28s ease;
+  background: rgba(46, 160, 110, 0.08);
+}
+
+.overview-todo-kind {
+  min-width: 48px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--lilac, #eceaf8);
+  color: #23176F;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.overview-todo-kind.is-invoice_confirm,
+.overview-todo-kind.is-invoice_issue,
+.overview-todo-kind.is-session_bill {
+  background: rgba(255, 130, 71, 0.14);
+  color: #c4511d;
+}
+
+.overview-todo-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.overview-todo-copy strong,
+.overview-todo-item time {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.overview-todo-copy small,
+.overview-todo-item time {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.overview-todo-modal {
+  width: min(560px, 100%);
+}
+
+.overview-todo-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 0;
+}
+
+.overview-todo-modal-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.overview-todo-modal-header h2 {
+  margin: 3px 0 0;
+  color: #23176F;
+  font-size: 1.05rem;
+}
+
+.overview-todo-modal-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  overflow: auto;
+}
+
+.overview-todo-modal-copy,
+.overview-todo-invoice-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.overview-todo-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.overview-todo-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.overview-todo-invoice-empty {
+  display: grid;
+  gap: 10px;
+}
+
+.overview-todo-invoice-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overview-todo-invoice-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.overview-unpaid-heading {
+  align-items: center;
+}
+
+.overview-unpaid-heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.overview-stat-chip {
+  display: grid;
+  gap: 1px;
+  min-width: 88px;
+  padding: 4px 8px;
   border: 1px solid rgba(222, 223, 240, 0.9);
   border-radius: 8px;
   background: #fff;
+}
+
+.overview-stat-chip span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.overview-stat-chip strong {
+  color: #23176F;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.overview-stat-chip.is-alert strong {
+  color: #c4511d;
+}
+
+.overview-unpaid-open {
+  min-height: 28px;
+  padding: 0 10px;
+  text-decoration: none;
+}
+
+.overview-unpaid-scroll {
+  display: grid;
+  gap: 6px;
+  max-height: 228px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.overview-unpaid-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 7px 8px;
+  border: 1px solid rgba(222, 223, 240, 0.9);
+  border-radius: 8px;
+  background: #fbfbfe;
+  color: inherit;
+  text-decoration: none;
+}
+
+.overview-unpaid-row:hover {
+  border-color: rgba(35, 23, 111, 0.28);
+  background: #fff;
+}
+
+.overview-unpaid-row.is-overdue {
+  border-color: rgba(255, 130, 71, 0.35);
+}
+
+.overview-unpaid-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.overview-unpaid-copy strong,
+.overview-unpaid-amount {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.overview-unpaid-copy small,
+.overview-unpaid-due {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.overview-unpaid-copy strong,
+.overview-unpaid-copy small,
+.overview-unpaid-amount,
+.overview-unpaid-due {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-unpaid-amount,
+.overview-unpaid-row .ui-status-badge {
+  justify-self: end;
+}
+
+.overview-unpaid-empty,
+.overview-todo-empty {
+  margin: 0;
+  padding: 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .overview-panel .ui-state-panel,
@@ -771,8 +1171,7 @@
 
 @media (max-width: 1080px) {
 .overview-kpi-grid,
-  .overview-main-grid,
-  .overview-account-summary {
+  .overview-main-grid {
     grid-template-columns: 1fr;
   }
 
@@ -790,7 +1189,14 @@
     align-items: stretch;
   }
 
-.overview-list-item {
+.overview-list-item,
+  .overview-unpaid-row,
+  .overview-todo-item {
     display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .overview-unpaid-heading-meta {
+    justify-content: flex-start;
   }
 }

@@ -10,6 +10,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { PATIENT_EMAIL_HELPER_TEXT, isValidEmailAddress } from '../lib/notifications/bookingContact'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
+import { isSkippedProcessNote } from '../lib/processNotes'
 import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
 import { SessionsPage } from './Sessions'
@@ -105,16 +106,6 @@ const bookingDurationOptions = Array.from({ length: 10 }, (_, index) => (index +
 const defaultCalendarStartHour = 7
 const defaultCalendarEndHour = 19
 const calendarHourHeight = 72
-function isSkippedProcessNote(metadata: Json) {
-  return Boolean(
-    metadata
-    && typeof metadata === 'object'
-    && !Array.isArray(metadata)
-    && metadata.task_type === 'process_note'
-    && metadata.disposition === 'skipped',
-  )
-}
-
 const emptyBookingForm: BookingFormState = {
   patient_id: '',
   therapist_profile_id: '',

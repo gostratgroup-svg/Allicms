@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { OverviewTodoPanel } from '../components/overview/OverviewTodoPanel'
+import { OverviewUnpaidCard } from '../components/overview/OverviewUnpaidCard'
 import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
 import type { Database } from '../lib/database.types'
 import {
@@ -13,12 +15,12 @@ import {
   formatTimeInTimeZone,
   getBookingQueryWindow,
   getBookingStatusTone,
-  getInvoiceStatusTone,
   getPracticeTimeZone,
   isDraftInvoiceStatus,
   isInvoiceReadyToIssue,
   isOverdueInvoice,
   isReceivableInvoice,
+  sortUnpaidInvoices,
 } from '../lib/overview'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
@@ -58,8 +60,6 @@ export function OverviewPage() {
   const authorization = useAuthorization()
   const canViewBookings = authorization.canAccess('bookings')
   const canManageBookings = authorization.hasPermission('tenant.bookings.manage')
-  const canManagePatients = authorization.hasPermission('tenant.patients.manage')
-  const canViewFinance = authorization.canAccess('finance')
   const canReadFinanceRecords = authorization.hasRole('admin', 'finance')
   const isTherapist = authorization.hasRole('therapist')
 
@@ -215,14 +215,9 @@ export function OverviewPage() {
     [invoicedSessionIds, sessions],
   )
 
-  const invoicesToIssue = useMemo(
-    () => invoices.filter((invoice) => isDraftInvoiceStatus(invoice.invoice_status) || isInvoiceReadyToIssue(invoice)),
-    [invoices],
-  )
-
   const unpaidInvoices = useMemo(
-    () => invoices.filter((invoice) => isReceivableInvoice(invoice)).sort((left, right) => (left.due_date ?? '9999').localeCompare(right.due_date ?? '9999')),
-    [invoices],
+    () => sortUnpaidInvoices(invoices.filter((invoice) => isReceivableInvoice(invoice)), todayKey),
+    [invoices, todayKey],
   )
 
   const overdueInvoices = useMemo(
@@ -240,7 +235,8 @@ export function OverviewPage() {
     [overdueInvoices],
   )
 
-  const billingTaskCount = sessionsToBill.length + invoicesToIssue.length
+  const invoicesToIssueCount = invoices.filter((invoice) => isDraftInvoiceStatus(invoice.invoice_status) || isInvoiceReadyToIssue(invoice)).length
+  const billingTaskCount = sessionsToBill.length + invoicesToIssueCount
   const currencyCode = unpaidInvoices[0]?.currency_code ?? invoices[0]?.currency_code ?? 'ZAR'
 
   if (identityLoading || loading) {
@@ -352,140 +348,19 @@ export function OverviewPage() {
           )}
         </Card>
 
-        <Card className="overview-panel overview-actions-panel">
-          <div className="overview-panel-heading">
-            <div>
-              <span>Quick actions</span>
-              <h3>Start the next task</h3>
-            </div>
-          </div>
-          <div className="overview-action-grid">
-            {canManageBookings && <ButtonLink to="/bookings?new=1">New Booking</ButtonLink>}
-            {canManagePatients && canManageBookings && <ButtonLink variant="secondary" to="/bookings?new=1">New Patient</ButtonLink>}
-            {canViewFinance && <ButtonLink variant="secondary" to="/finance">Finance / Invoices</ButtonLink>}
-            {canViewBookings && <ButtonLink variant="ghost" to="/bookings">Open Calendar</ButtonLink>}
-          </div>
-          {!canManageBookings && !canManagePatients && !canViewFinance && (
-            <p className="overview-muted-copy">Your role can review today’s work from this page. Creating bookings or invoices stays with the roles that manage those areas.</p>
-          )}
-          {canManagePatients && (
-            <p className="overview-muted-copy">New patients are added from the New Booking workflow, so their first appointment and record stay together.</p>
-          )}
-        </Card>
+        <OverviewTodoPanel />
 
         {canReadFinanceRecords && (
           <>
-            <Card className="overview-panel">
-              <div className="overview-panel-heading">
-                <div>
-                  <span>Needs billing</span>
-                  <h3>Invoices to issue</h3>
-                </div>
-                <ButtonLink variant="ghost" to="/finance">Open Finance</ButtonLink>
-              </div>
-
-              {billingTaskCount ? (
-                <div className="overview-list">
-                  {sessionsToBill.map((session) => {
-                    const patient = patientById.get(session.patient_id)
-                    const therapist = session.therapist_profile_id ? therapistById.get(session.therapist_profile_id) : null
-                    return (
-                      <article className="overview-list-item" key={`session-${session.id}`}>
-                        <time>{session.completed_at ? formatTimeInTimeZone(session.completed_at, timeZone) : 'Done'}</time>
-                        <div>
-                          <strong>{formatPatientPreferredName(patient)}</strong>
-                          <span>
-                            Completed session
-                            {therapist ? ` · ${therapist.display_name}` : ''}
-                            {session.completed_at ? ` · ${formatDateInTimeZone(new Date(session.completed_at), timeZone)}` : ''}
-                          </span>
-                        </div>
-                        <div className="overview-list-meta">
-                          <StatusBadge tone="warning">Not invoiced</StatusBadge>
-                          <Link className="overview-inline-link" to={`/finance?section=accounts&patient=${session.patient_id}`}>Bill</Link>
-                        </div>
-                      </article>
-                    )
-                  })}
-                  {invoicesToIssue.map((invoice) => {
-                    const patient = patientById.get(invoice.patient_id)
-                    return (
-                      <article className="overview-list-item" key={invoice.id}>
-                        <time>{invoice.invoice_number ?? invoice.draft_reference}</time>
-                        <div>
-                          <strong>{formatPatientPreferredName(patient)}</strong>
-                          <span>
-                            {isInvoiceReadyToIssue(invoice) ? 'Confirmed invoice ready to issue' : 'Draft invoice waiting for review'}
-                          </span>
-                        </div>
-                        <div className="overview-list-meta">
-                          <StatusBadge tone={getInvoiceStatusTone(invoice.invoice_status)}>{formatLabel(invoice.invoice_status)}</StatusBadge>
-                          <Link className="overview-inline-link" to={`/finance?invoice=${invoice.id}`}>Open</Link>
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              ) : (
-                <EmptyState
-                  title="Nothing waiting to be billed"
-                  description="Completed sessions and draft invoices will appear here when they need to be confirmed or issued."
-                  actions={<ButtonLink variant="secondary" to="/finance">Open Finance</ButtonLink>}
-                />
-              )}
-            </Card>
-
-            <Card className="overview-panel">
-              <div className="overview-panel-heading">
-                <div>
-                  <span>Accounts</span>
-                  <h3>Unpaid and overdue</h3>
-                </div>
-                <ButtonLink variant="ghost" to="/finance">Open invoices</ButtonLink>
-              </div>
-
-              <div className="overview-account-summary">
-                <div>
-                  <span>Outstanding balance</span>
-                  <strong>{formatMoney(outstandingTotal, currencyCode)}</strong>
-                </div>
-                <div className={overdueInvoices.length ? 'is-alert' : ''}>
-                  <span>Past due</span>
-                  <strong>{formatMoney(overdueTotal, currencyCode)}</strong>
-                </div>
-              </div>
-
-              {unpaidInvoices.length ? (
-                <div className="overview-list">
-                  {unpaidInvoices.map((invoice) => {
-                    const patient = patientById.get(invoice.patient_id)
-                    const overdue = isOverdueInvoice(invoice, todayKey)
-                    return (
-                      <article className={`overview-list-item ${overdue ? 'is-overdue' : ''}`.trim()} key={invoice.id}>
-                        <time>{invoice.due_date ?? 'No due date'}</time>
-                        <div>
-                          <strong>{formatPatientPreferredName(patient)}</strong>
-                          <span>
-                            {invoice.invoice_number ?? invoice.draft_reference}
-                            {' · '}
-                            {formatMoney(invoice.balance_due, invoice.currency_code)} due
-                          </span>
-                        </div>
-                        <div className="overview-list-meta">
-                          <StatusBadge tone={overdue ? 'danger' : 'warning'}>{overdue ? 'Overdue' : 'Unpaid'}</StatusBadge>
-                          <Link className="overview-inline-link" to={`/finance?invoice=${invoice.id}`}>Open</Link>
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              ) : (
-                <EmptyState
-                  title="No unpaid invoices"
-                  description="Issued invoices with a remaining balance will show here, including any that are already past their due date."
-                />
-              )}
-            </Card>
+            <OverviewUnpaidCard
+              invoices={unpaidInvoices}
+              patients={patients}
+              todayKey={todayKey}
+              outstandingTotal={outstandingTotal}
+              overdueTotal={overdueTotal}
+              currencyCode={currencyCode}
+              overdueCount={overdueInvoices.length}
+            />
           </>
         )}
       </div>
