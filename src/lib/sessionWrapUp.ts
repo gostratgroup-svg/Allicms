@@ -1,0 +1,166 @@
+import type { Json } from './database.types.ts'
+import { formatDateInTimeZone, getPracticeTimeZone } from './overview.ts'
+import { getDisplayedSessionStatus } from './sessionStatus.ts'
+
+export const WRAP_UP_STEPS = ['invoice', 'note', 'feedback', 'todos', 'summary'] as const
+export type WrapUpStep = (typeof WRAP_UP_STEPS)[number]
+
+export const WRAP_UP_STEP_LABELS: Record<WrapUpStep, string> = {
+  invoice: 'Confirm invoice',
+  note: 'Process note',
+  feedback: 'Feedback & Communication',
+  todos: 'Add to-dos',
+  summary: 'Wrap-up summary',
+}
+
+export type WrapUpQueueItem = {
+  sessionId: string
+  bookingId: string
+  patientId: string
+  patientName: string
+  startAt: string | null
+  endAt: string | null
+  sessionStatus: string
+  bookingStatus: string
+  invoiceStatus: string | null
+  processNoteOutstanding: boolean
+}
+
+type QueueBooking = {
+  id: string
+  patient_id: string
+  booking_status: string
+  start_at: string | null
+  end_at: string | null
+}
+
+type QueueSession = {
+  id: string
+  booking_id: string
+  patient_id: string
+  session_status: string
+  scheduled_start_at?: string | null
+  scheduled_end_at?: string | null
+}
+
+type QueueInvoice = {
+  session_id: string | null
+  invoice_status: string
+  deleted_at?: string | null
+}
+
+const CLOSED_INVOICE_STATUSES = new Set(['cancelled', 'voided'])
+const CONFIRMED_INVOICE_STATUSES = new Set([
+  'confirmed',
+  'issued',
+  'awaiting_payment',
+  'partially_paid',
+  'paid',
+  'overdue',
+])
+
+export function wrapUpStepNumber(step: WrapUpStep) {
+  if (step === 'summary') return 4
+  return WRAP_UP_STEPS.indexOf(step) + 1
+}
+
+export function isInvoiceConfirmed(status: string | null | undefined) {
+  return Boolean(status && CONFIRMED_INVOICE_STATUSES.has(status))
+}
+
+export function invoiceDestinationLabel(input: {
+  billingMetadata?: Json | null
+  recipientEmail?: string | null
+}) {
+  const metadata = input.billingMetadata
+  const perStatement = Boolean(
+    metadata
+    && typeof metadata === 'object'
+    && !Array.isArray(metadata)
+    && metadata.billing_cycle === 'per_statement',
+  )
+  if (perStatement) return 'Added to the monthly statement'
+  const email = input.recipientEmail?.trim()
+  return email ? `Emailed to ${email}` : 'Emailed when a billing email is on file'
+}
+
+export function toDateTimeLocal(dateValue: string | null | undefined) {
+  if (!dateValue) return ''
+  const date = new Date(dateValue)
+  if (Number.isNaN(date.getTime())) return ''
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return localDate.toISOString().slice(0, 16)
+}
+
+export function fromDateTimeLocal(value: string) {
+  return new Date(value).toISOString()
+}
+
+export function selectTodayWrapUpSessions(input: {
+  bookings: QueueBooking[]
+  sessions: QueueSession[]
+  invoices?: QueueInvoice[]
+  patientNameById: Map<string, string>
+  processNoteOutstandingBySessionId?: Map<string, boolean>
+  todayKey: string
+  timeZone?: string | null
+  now?: Date | number
+}): WrapUpQueueItem[] {
+  const timeZone = getPracticeTimeZone(input.timeZone)
+  const now = input.now ?? Date.now()
+  const bookingById = new Map(input.bookings.map((booking) => [booking.id, booking]))
+  const invoiceBySessionId = new Map<string, QueueInvoice>()
+  for (const invoice of input.invoices ?? []) {
+    if (!invoice.session_id || invoice.deleted_at || CLOSED_INVOICE_STATUSES.has(invoice.invoice_status)) continue
+    invoiceBySessionId.set(invoice.session_id, invoice)
+  }
+
+  const items: WrapUpQueueItem[] = []
+  for (const session of input.sessions) {
+    if (['cancelled', 'no_show'].includes(session.session_status)) continue
+    const booking = bookingById.get(session.booking_id)
+    if (!booking || ['cancelled', 'no_show', 'draft', 'rescheduled'].includes(booking.booking_status)) continue
+
+    const startAt = booking.start_at ?? session.scheduled_start_at ?? null
+    const endAt = booking.end_at ?? session.scheduled_end_at ?? null
+    const dayKey = startAt ? formatDateInTimeZone(new Date(startAt), timeZone) : ''
+    if (dayKey !== input.todayKey) continue
+
+    const displayed = getDisplayedSessionStatus({
+      sessionStatus: session.session_status,
+      bookingStatus: booking.booking_status,
+      startAt,
+      endAt,
+      now,
+      timeZone,
+    })
+    const invoice = invoiceBySessionId.get(session.id) ?? null
+    const invoiceOutstanding = !isInvoiceConfirmed(invoice?.invoice_status)
+    const processNoteOutstanding = input.processNoteOutstandingBySessionId?.get(session.id) ?? false
+    const awaitingCompletion = displayed.key === 'awaiting_completion'
+    const completedButOpen = session.session_status === 'completed' && (invoiceOutstanding || processNoteOutstanding)
+    if (!awaitingCompletion && !completedButOpen) continue
+
+    items.push({
+      sessionId: session.id,
+      bookingId: booking.id,
+      patientId: session.patient_id,
+      patientName: input.patientNameById.get(session.patient_id) ?? 'Unknown patient',
+      startAt,
+      endAt,
+      sessionStatus: session.session_status,
+      bookingStatus: booking.booking_status,
+      invoiceStatus: invoice?.invoice_status ?? null,
+      processNoteOutstanding,
+    })
+  }
+
+  return items.sort((left, right) => (left.startAt ?? '').localeCompare(right.startAt ?? ''))
+}
+
+export function appendResourcesToFeedbackBody(body: string, resourceText: string) {
+  const trimmedBody = body.trim()
+  const trimmedResources = resourceText.trim()
+  if (!trimmedResources) return trimmedBody
+  return `${trimmedBody}\n\n${trimmedResources}`
+}

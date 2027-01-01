@@ -15,6 +15,7 @@ import {
 } from '../../lib/patientHistory'
 import { selectOverviewTodos, todoKindLabel, type OverviewTodoItem } from '../../lib/overviewTodos'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { WrapUpTodayQueue } from '../WrapUpTodayQueue'
 import { PersonalTodoList, type PersonalTodoPatient, type PersonalTodoRow } from './PersonalTodoList'
 import { TodoTaskModal } from './TodoTaskModal'
 
@@ -69,6 +70,7 @@ export function OverviewTodoPanel({
   )
   const [completingIds, setCompletingIds] = useState<string[]>([])
   const [savingPersonal, setSavingPersonal] = useState(false)
+  const [wrapUpTodayOpen, setWrapUpTodayOpen] = useState(false)
 
   const loadTodos = useCallback(async (options?: { refresh?: boolean }) => {
     if (previewMode) {
@@ -313,6 +315,9 @@ export function OverviewTodoPanel({
             <span className="overview-todo-tab-count">{personalCount}</span>
           </button>
         </div>
+        {tab === 'practice' && (
+          <Button variant="secondary" onClick={() => setWrapUpTodayOpen(true)}>Wrap up today</Button>
+        )}
       </div>
 
       {loading ? (
@@ -357,6 +362,18 @@ export function OverviewTodoPanel({
           onToggle={togglePersonalTodo}
           onEdit={editPersonalTodo}
           onDelete={deletePersonalTodo}
+        />
+      )}
+
+      {wrapUpTodayOpen && (
+        <WrapUpTodayQueue
+          onClose={() => {
+            setWrapUpTodayOpen(false)
+            if (!previewMode) void loadTodos()
+          }}
+          onQueueChange={() => {
+            if (!previewMode) void loadTodos()
+          }}
         />
       )}
 
