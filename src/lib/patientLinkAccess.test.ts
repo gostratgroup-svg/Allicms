@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { coarseUserAgent, currentPatientLinkUrl, formatPatientLinkUntil, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName } from './patientLinkAccess.ts'
+import { coarseUserAgent, currentPatientLinkUrl, formatPatientLinkUntil, patientLinkIntakeReady, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName, patientLinkSessionExpiryDelayMs, patientLinkShouldRedirectToOnboarding } from './patientLinkAccess.ts'
 
 test('copied Patient Link urls use the current origin when a window exists', () => {
   assert.equal(
@@ -30,4 +30,25 @@ test('Patient Link sections stay gated until intake and onboarding forms are com
   assert.equal(patientLinkOnboardingOutstanding({ ok: true, requires_intake: true, details_submitted: false } as never), true)
   assert.equal(patientLinkOnboardingOutstanding({ ok: true, requires_intake: true, requires_forms: true, forms: [{ form_id: 'form-1' }] }), true)
   assert.equal(patientLinkOnboardingOutstanding({ ok: true, requires_intake: false, requires_forms: false, forms: [] }), false)
+})
+
+test('Patient Link does not treat a missing intake as a reason to leave the current tab', () => {
+  assert.equal(patientLinkIntakeReady(null), false)
+  assert.equal(patientLinkShouldRedirectToOnboarding({ portalActive: true, intake: null }), false)
+  assert.equal(patientLinkShouldRedirectToOnboarding({
+    portalActive: true,
+    intake: { ok: true, requires_intake: false, requires_forms: false, forms: [] },
+  }), false)
+  assert.equal(patientLinkShouldRedirectToOnboarding({
+    portalActive: true,
+    intake: { ok: true, requires_intake: true, requires_forms: false, forms: [] },
+  }), true)
+})
+
+test('Patient Link session expiry ignores a bad expiry time and caps a long wait', () => {
+  assert.equal(patientLinkSessionExpiryDelayMs(undefined), null)
+  assert.equal(patientLinkSessionExpiryDelayMs('not-a-date'), null)
+  assert.equal(patientLinkSessionExpiryDelayMs('2027-01-01T00:00:00.000Z', Date.parse('2027-01-01T00:00:01.000Z')), 0)
+  assert.equal(patientLinkSessionExpiryDelayMs('2027-01-01T00:01:00.000Z', Date.parse('2027-01-01T00:00:00.000Z')), 60_000)
+  assert.equal(patientLinkSessionExpiryDelayMs('2099-01-01T00:00:00.000Z', Date.parse('2027-01-01T00:00:00.000Z')), 2_147_483_647)
 })
