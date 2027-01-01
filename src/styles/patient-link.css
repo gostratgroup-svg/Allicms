@@ -416,11 +416,87 @@
   background: color-mix(in srgb, var(--patient-link-accent) 28%, #ffffff);
 }
 
-.external-patient-link-contact,
 .external-patient-link-empty-copy,
 .external-patient-link-contact-links {
   display: grid;
   gap: var(--space-2);
+}
+
+.external-patient-link-signature {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.external-patient-link-signature-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.external-patient-link-signature-logo {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--patient-link-surface);
+}
+
+.external-patient-link-signature-logo.is-fallback {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--patient-link-accent) 16%, #ffffff);
+  color: var(--patient-link-text);
+  font-weight: 700;
+}
+
+.external-patient-link-signature-name {
+  color: var(--patient-link-text);
+  font-size: var(--font-size-card-title);
+  font-weight: 700;
+  line-height: var(--line-height-body);
+}
+
+.external-patient-link-signature-divider {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--patient-link-border);
+}
+
+.external-patient-link-signature-rows {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.external-patient-link-signature-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0;
+  color: var(--patient-link-text);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.external-patient-link-signature-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--patient-link-text);
+  font-weight: 500;
+}
+
+.external-patient-link-contact-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--patient-link-accent);
+}
+
+.external-patient-link-signature-row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .external-patient-link-contact-links a,
@@ -715,15 +791,14 @@
   background: var(--patient-link-accent);
 }
 
-.external-patient-link-thanks {
-  width: min(680px, 100%);
-  margin: var(--space-5) auto 0;
-}
-
-.external-patient-link-thanks .ui-button {
-  margin-top: var(--space-4);
-  min-width: 220px;
-  white-space: nowrap;
+.external-patient-link-toast {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--patient-link-accent) 18%, #ffffff);
+  color: var(--patient-link-text);
+  border: 1px solid color-mix(in srgb, var(--patient-link-accent) 40%, #ffffff);
+  font-weight: 600;
 }
 
 .external-patient-link-flow {
