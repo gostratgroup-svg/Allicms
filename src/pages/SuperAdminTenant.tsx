@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { onboardingStatusLabel } from '../lib/onboardingClient'
 import {
@@ -62,7 +62,7 @@ export function SuperAdminTenantPage() {
       <ErrorState
         title="Practice unavailable"
         description={error || 'This practice could not be loaded.'}
-        actions={<Link to="/super-admin">Back to practices</Link>}
+        actions={<ButtonLink variant="secondary" to="/super-admin">Back to practices</ButtonLink>}
       />
     )
   }
@@ -141,7 +141,7 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
     : 'Per invoice'
   const setupItems = useMemo(() => ([
     { label: 'Practice email', ready: detail.setup.has_practice_email, help: 'Add the main practice email in Practice Setup.' },
-    { label: 'Services and price list', ready: detail.setup.has_price_list, help: 'Create at least one price list under Billing Configuration.' },
+    { label: 'Services and price list', ready: detail.setup.has_price_list, help: 'Create at least one price list under Practice Setup.' },
     { label: 'Billing settings', ready: detail.setup.has_billing_settings, help: 'Default billing settings should exist after the practice is created.' },
     { label: 'Main location', ready: detail.setup.has_main_location, help: 'A default Johannesburg location is created with the practice.' },
   ]), [detail.setup])

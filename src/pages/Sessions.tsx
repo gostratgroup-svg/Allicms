@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, ModalCloseButton, StatusBadge, SearchBar } from '../components/ui'
+import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, SearchBar } from '../components/ui'
 import { FinanceIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { RichTextComposer } from '../components/RichTextComposer'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -1846,9 +1846,9 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     <div className={`booking-engine-page session-engine-page${embeddedBookingId ? ' embedded-session-panel' : ''}`}>
       <Card className="page-toolbar booking-toolbar">
         <div className="booking-toolbar-group">
-          <Link className="ui-button ui-button-secondary" to="/bookings">Bookings</Link>
-          <Link className="ui-button ui-button-secondary" to="/patients">Patients</Link>
-          <Link className="ui-button ui-button-secondary" to="/finance">Finance</Link>
+          <ButtonLink variant="secondary" to="/bookings">Bookings</ButtonLink>
+          <ButtonLink variant="secondary" to="/patients">Patients</ButtonLink>
+          <ButtonLink variant="secondary" to="/finance">Finance</ButtonLink>
         </div>
       </Card>
 
@@ -1937,7 +1937,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
               </div>
               <div className="session-header-actions">
                 <div className="patients-action-row">
-                  {selectedPatient && <Link className="ui-button ui-button-secondary" to={`/patients?patient=${selectedPatient.id}`}>Patient File</Link>}
+                  {selectedPatient && <ButtonLink variant="secondary" to={`/patients?patient=${selectedPatient.id}`}>Patient File</ButtonLink>}
                   {selectedItem?.kind === 'eligible_booking' && embeddedBookingId && <StatusBadge tone="info">Preparing session</StatusBadge>}
                   {selectedItem?.kind === 'eligible_booking' && !embeddedBookingId && canManageSession && (
                     <Button
@@ -2036,7 +2036,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                   <Button disabled={saving} onClick={issueSessionInvoice}>{saving ? 'Issuing' : 'Issue Invoice'}</Button>
                 )}
                 {canViewFinance && selectedInvoice?.invoice_status === 'review_required' && (
-                  <Link className="ui-button ui-button-secondary" to={`/finance?invoice=${selectedInvoice.id}`}>Review Invoice</Link>
+                  <ButtonLink variant="secondary" to={`/finance?invoice=${selectedInvoice.id}`}>Review Invoice</ButtonLink>
                 )}
               </div>
             </Card>

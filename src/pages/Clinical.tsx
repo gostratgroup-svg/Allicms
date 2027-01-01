@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
@@ -40,7 +40,7 @@ import {
   type SaveAssessmentResponseInput,
   type StartAssessmentInput,
 } from '../components/clinical-assessments/ClinicalAssessmentWorkspace'
-import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, SearchBar, StatusBadge } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { formatFileSize, uploadDocumentFile } from '../lib/storageDocuments'
 import type { Database, Json } from '../lib/database.types'
@@ -1726,7 +1726,7 @@ export function ClinicalPage() {
               <span>Patient context</span>
               <h3>Patients</h3>
             </div>
-            <Link className="ui-button ui-button-secondary" to="/patients">Patient list</Link>
+            <ButtonLink variant="secondary" to="/patients">Patient list</ButtonLink>
           </div>
           <SearchBar label="Search patients" value={patientSearch} placeholder="Name, number or ICD-10" onChange={setPatientSearch} />
           <div className="practice-location-cards">

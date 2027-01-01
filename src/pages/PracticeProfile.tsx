@@ -263,7 +263,7 @@ export function PracticeProfilePage() {
           )}
         </div>
 
-        <div className="settings-form-grid practice-profile-form">
+        <div className={`settings-form-grid practice-profile-form${showEditableFields ? '' : ' is-compact-saved'}`}>
           <EditableField label="Legal name" isEditing={showEditableFields} value={formState.legal_name}>
             <input value={formState.legal_name} disabled={isReadOnly} onChange={(event) => updateField('legal_name', event.target.value)} />
           </EditableField>

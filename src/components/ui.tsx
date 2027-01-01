@@ -1,4 +1,5 @@
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
+import { Link, type LinkProps } from 'react-router-dom'
 import { CloseIcon } from './icons'
 
 type CardProps = {
@@ -7,14 +8,22 @@ type CardProps = {
   style?: CSSProperties
 }
 
+type ButtonVariant = 'primary' | 'secondary' | 'ghost'
+
 type ButtonProps = {
   children: ReactNode
   className?: string
   type?: 'button' | 'submit' | 'reset'
-  variant?: 'primary' | 'secondary' | 'ghost'
+  variant?: ButtonVariant
   disabled?: boolean
   onClick?: () => void
 }
+
+type ButtonLinkProps = {
+  children: ReactNode
+  className?: string
+  variant?: ButtonVariant
+} & Omit<LinkProps, 'className'>
 
 type StatusBadgeProps = {
   children: ReactNode
@@ -42,6 +51,17 @@ export function Button({ children, className = '', type = 'button', variant = 'p
     >
       {children}
     </button>
+  )
+}
+
+export function ButtonLink({ children, className = '', variant = 'primary', ...props }: ButtonLinkProps) {
+  return (
+    <Link
+      className={`ui-button ui-button-${variant} ${className}`.trim()}
+      {...props}
+    >
+      {children}
+    </Link>
   )
 }
 

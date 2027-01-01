@@ -8,7 +8,7 @@ import { ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { createSignedDocumentUrl, formatFileSize, uploadDocumentFile } from '../lib/storageDocuments'
+import { formatFileSize, isHttpLogoUrl, resolvePracticeLogoSrc, uploadDocumentFile } from '../lib/storageDocuments'
 import type { Database, Json } from '../lib/database.types'
 
 type PracticeBrandingRow = Database['public']['Tables']['practice_branding']['Row']
@@ -278,7 +278,7 @@ export function PracticeBrandingPage() {
       return
     }
 
-    if (/^(https?:|data:|blob:)/i.test(logoPath)) {
+    if (isHttpLogoUrl(logoPath)) {
       setLogoPreviewUrl(logoPath)
       return
     }
@@ -286,13 +286,9 @@ export function PracticeBrandingPage() {
     if (!supabase) return
 
     let isMounted = true
-    createSignedDocumentUrl(supabase, 'practice-assets', logoPath, 900)
-      .then((signedUrl) => {
-        if (isMounted) setLogoPreviewUrl(signedUrl)
-      })
-      .catch(() => {
-        if (isMounted) setLogoPreviewUrl('')
-      })
+    void resolvePracticeLogoSrc(supabase, logoPath).then((signedUrl) => {
+      if (isMounted) setLogoPreviewUrl(signedUrl)
+    })
 
     return () => {
       isMounted = false
@@ -465,6 +461,7 @@ export function PracticeBrandingPage() {
             display_name: previewDisplayName,
           },
         })
+        if (!uploadedLogo.object_path) throw new Error('The logo uploaded, but its storage path was missing.')
         payload = {
           ...payload,
           logo_url: uploadedLogo.object_path,
@@ -488,6 +485,9 @@ export function PracticeBrandingPage() {
       if (result.error) throw result.error
 
       const savedBranding = result.data as PracticeBrandingRow
+      if (logoFile && savedBranding.logo_url !== payload.logo_url) {
+        throw new Error('The logo uploaded, but it was not linked to the practice.')
+      }
       setBranding(savedBranding)
       setFormState(formFromBranding(savedBranding))
       setLogoFile(null)
@@ -548,11 +548,44 @@ export function PracticeBrandingPage() {
             )}
           </div>
 
+          {!showEditableFields ? (
+            <div className="practice-branding-saved">
+              <div className="practice-branding-saved-identity">
+                {logoPreviewUrl ? <img className="practice-logo-thumb" src={logoPreviewUrl} alt="Practice logo" /> : <span className="practice-logo-empty">No logo yet</span>}
+                <strong>{previewDisplayName}</strong>
+              </div>
+              <div className="practice-branding-swatches">
+                {[
+                  ['Primary', formState.primary_colour],
+                  ['Secondary', formState.secondary_colour],
+                  ['Accent', formState.accent_colour],
+                ].map(([label, colour]) => (
+                  <span className="practice-branding-swatch" key={label}>
+                    <i style={{ background: colour }} aria-hidden="true" />
+                    {label} {colour}
+                  </span>
+                ))}
+              </div>
+              <div className="practice-branding-flags">
+                {[
+                  ['Documents', formState.document_branding_enabled],
+                  ['Patient Link', formState.patient_link_branding_enabled],
+                  ['Communication', formState.communication_branding_enabled],
+                ].map(([label, enabled]) => (
+                  <span className={`practice-branding-flag${enabled ? ' is-on' : ' is-off'}`} key={String(label)}>
+                    <b aria-hidden="true">{enabled ? '✓' : '×'}</b>
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : (
           <div className="settings-form-grid practice-branding-form">
             <EditableField label="Practice display name" isEditing={false} value={previewDisplayName}>{null}</EditableField>
-            <EditableField label="Logo URL / path" isEditing={showEditableFields} value={formState.logo_url}>
-              <input value={formState.logo_url} disabled={isReadOnly} onChange={(event) => updateField('logo_url', event.target.value)} />
-            </EditableField>
+            <div className="ui-readonly-field practice-logo-field">
+              <span>Logo</span>
+              {logoPreviewUrl ? <img className="practice-logo-thumb" src={logoPreviewUrl} alt="Practice logo" /> : <strong>No logo yet</strong>}
+            </div>
             {showEditableFields && (
               <label>
                 <span>Upload logo</span>
@@ -587,17 +620,8 @@ export function PracticeBrandingPage() {
             <EditableField label="Accent colour" isEditing={showEditableFields} value={formState.accent_colour}>
               <input type="color" value={formState.accent_colour} disabled={isReadOnly} onChange={(event) => updateField('accent_colour', event.target.value)} />
             </EditableField>
-            <EditableField className="wide-field" label="Metadata notes" isEditing={showEditableFields} value={formState.metadata_notes}>
-              <textarea value={formState.metadata_notes} disabled={isReadOnly} onChange={(event) => updateField('metadata_notes', event.target.value)} />
-            </EditableField>
-            {!showEditableFields && (
-              <>
-                <EditableField label="Document branding" isEditing={false} value={formState.document_branding_enabled ? 'Enabled' : 'Disabled'}>{null}</EditableField>
-                <EditableField label="Patient Link branding" isEditing={false} value={formState.patient_link_branding_enabled ? 'Enabled' : 'Disabled'}>{null}</EditableField>
-                <EditableField label="Communication branding" isEditing={false} value={formState.communication_branding_enabled ? 'Enabled' : 'Disabled'}>{null}</EditableField>
-              </>
-            )}
           </div>
+          )}
 
           {showEditableFields && <div className="practice-billing-toggle-grid">
             <label className="practice-number-toggle">

@@ -38,6 +38,7 @@ function normalizeWebsite(value: unknown) {
 function normalizePracticeDetails(details: Record<string, unknown> | undefined) {
   const next = { ...(details ?? {}) }
   if ('website' in next) next.website = normalizeWebsite(next.website)
+  delete next.vat_number
   return next
 }
 

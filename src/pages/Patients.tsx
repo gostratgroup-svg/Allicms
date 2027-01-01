@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { PencilIcon, SaveIcon } from '../components/icons'
-import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, SearchBar, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -1874,7 +1874,7 @@ export function PatientsPage() {
                               <strong>{note.note_title || 'Process Note'}</strong>
                               <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
                             </div>
-                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</Link>}
+                            {note.session_id && <ButtonLink variant="ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</ButtonLink>}
                           </article>
                         ))}
                         {selectedPatientProcessNoteSkips.map((event) => (
@@ -1898,7 +1898,7 @@ export function PatientsPage() {
                               <strong>{note.note_title || 'Session Feedback'}</strong>
                               <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
                             </div>
-                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</Link>}
+                            {note.session_id && <ButtonLink variant="ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</ButtonLink>}
                           </article>
                         ))}
                         {!selectedPatientSessionFeedback.length && (
@@ -1914,7 +1914,7 @@ export function PatientsPage() {
                               <strong>{note.note_title || 'Clinical report'}</strong>
                               <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
                             </div>
-                            {note.session_id && <Link className="ui-button ui-button-ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Source Session</Link>}
+                            {note.session_id && <ButtonLink variant="ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Source Session</ButtonLink>}
                           </article>
                         ))}
                         {!selectedPatientReports.length && <EmptyState title="No reports" description="Finalised patient reports will appear here when available." />}

@@ -3,11 +3,10 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
 import type { Database } from '../lib/database.types'
 import {
   formatDateInTimeZone,
-  formatDisplayDate,
   formatLabel,
   formatMoney,
   formatPatientPreferredName,
@@ -174,6 +173,12 @@ export function OverviewPage() {
     void loadOverview()
   }, [identityLoading, loadOverview])
 
+  useEffect(() => {
+    const refresh = () => void loadOverview()
+    window.addEventListener('allidesk-refresh-overview', refresh)
+    return () => window.removeEventListener('allidesk-refresh-overview', refresh)
+  }, [loadOverview])
+
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
   const therapistById = useMemo(() => new Map(therapists.map((therapist) => [therapist.id, therapist])), [therapists])
   const locationById = useMemo(() => new Map(locations.map((location) => [location.id, location])), [locations])
@@ -258,21 +263,6 @@ export function OverviewPage() {
 
   return (
     <div className="overview-dashboard">
-      <Card className="overview-welcome-card">
-        <div>
-          <span>Daily command centre</span>
-          <h3>{activeTenant.trading_name || activeTenant.practice_name}</h3>
-          <p>
-            {formatDisplayDate(todayKey, timeZone)}
-            {isTherapist ? ' · showing the work that needs your attention today' : ' · today’s bookings, billing and accounts in one place'}
-          </p>
-        </div>
-        <div className="overview-welcome-actions">
-          <StatusBadge tone="info">{authorization.role ?? 'workspace'}</StatusBadge>
-          <Button variant="secondary" onClick={() => void loadOverview()}>Refresh</Button>
-        </div>
-      </Card>
-
       <section className={`overview-kpi-grid ${canReadFinanceRecords ? '' : 'is-compact'}`.trim()} aria-label="Today’s practice totals">
         <Card className="overview-kpi-card">
           <span>Today’s bookings</span>
@@ -314,7 +304,7 @@ export function OverviewPage() {
                   <button type="button" className={therapistScope === 'practice' ? 'active' : ''} onClick={() => setTherapistScope('practice')}>Practice</button>
                 </div>
               )}
-              {canViewBookings && <Link className="ui-button ui-button-ghost" to="/bookings">Open calendar</Link>}
+              {canViewBookings && <ButtonLink variant="ghost" to="/bookings">Open calendar</ButtonLink>}
             </div>
           </div>
 
@@ -357,7 +347,7 @@ export function OverviewPage() {
                   ? 'When the first appointment is booked, it will appear here with the time, patient, therapist and status.'
                   : 'Switch to Practice to see the rest of today’s calendar, or open Bookings to add an appointment.'
               }
-              actions={canManageBookings ? <Link className="ui-button ui-button-primary" to="/bookings?new=1">New booking</Link> : undefined}
+              actions={canManageBookings ? <ButtonLink to="/bookings?new=1">New booking</ButtonLink> : undefined}
             />
           )}
         </Card>
@@ -370,10 +360,10 @@ export function OverviewPage() {
             </div>
           </div>
           <div className="overview-action-grid">
-            {canManageBookings && <Link className="ui-button ui-button-primary" to="/bookings?new=1">New Booking</Link>}
-            {canManagePatients && canManageBookings && <Link className="ui-button ui-button-secondary" to="/bookings?new=1">New Patient</Link>}
-            {canViewFinance && <Link className="ui-button ui-button-secondary" to="/finance">Finance / Invoices</Link>}
-            {canViewBookings && <Link className="ui-button ui-button-ghost" to="/bookings">Open Calendar</Link>}
+            {canManageBookings && <ButtonLink to="/bookings?new=1">New Booking</ButtonLink>}
+            {canManagePatients && canManageBookings && <ButtonLink variant="secondary" to="/bookings?new=1">New Patient</ButtonLink>}
+            {canViewFinance && <ButtonLink variant="secondary" to="/finance">Finance / Invoices</ButtonLink>}
+            {canViewBookings && <ButtonLink variant="ghost" to="/bookings">Open Calendar</ButtonLink>}
           </div>
           {!canManageBookings && !canManagePatients && !canViewFinance && (
             <p className="overview-muted-copy">Your role can review today’s work from this page. Creating bookings or invoices stays with the roles that manage those areas.</p>
@@ -391,7 +381,7 @@ export function OverviewPage() {
                   <span>Needs billing</span>
                   <h3>Invoices to issue</h3>
                 </div>
-                <Link className="ui-button ui-button-ghost" to="/finance">Open Finance</Link>
+                <ButtonLink variant="ghost" to="/finance">Open Finance</ButtonLink>
               </div>
 
               {billingTaskCount ? (
@@ -440,7 +430,7 @@ export function OverviewPage() {
                 <EmptyState
                   title="Nothing waiting to be billed"
                   description="Completed sessions and draft invoices will appear here when they need to be confirmed or issued."
-                  actions={<Link className="ui-button ui-button-secondary" to="/finance">Open Finance</Link>}
+                  actions={<ButtonLink variant="secondary" to="/finance">Open Finance</ButtonLink>}
                 />
               )}
             </Card>
@@ -451,7 +441,7 @@ export function OverviewPage() {
                   <span>Accounts</span>
                   <h3>Unpaid and overdue</h3>
                 </div>
-                <Link className="ui-button ui-button-ghost" to="/finance">Open invoices</Link>
+                <ButtonLink variant="ghost" to="/finance">Open invoices</ButtonLink>
               </div>
 
               <div className="overview-account-summary">

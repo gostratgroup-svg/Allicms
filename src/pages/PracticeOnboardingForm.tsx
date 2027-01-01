@@ -23,7 +23,6 @@ const emptyDetails = {
   trading_name: '',
   business_registration_number: '',
   tax_number: '',
-  vat_number: '',
   main_email: '',
   main_phone: '',
   website: '',
@@ -180,7 +179,6 @@ export function PracticeOnboardingForm() {
               <label><span>Trading name *</span><input required className={invalidClass('trading_name')} aria-invalid={Boolean(fieldErrors.trading_name)} value={details.trading_name} onChange={(event) => update('trading_name', event.target.value)} /></label>
               <label><span>Business registration number</span><input value={details.business_registration_number} onChange={(event) => update('business_registration_number', event.target.value)} /></label>
               <label><span>Tax number</span><input value={details.tax_number} onChange={(event) => update('tax_number', event.target.value)} /></label>
-              <label><span>VAT number</span><input value={details.vat_number} onChange={(event) => update('vat_number', event.target.value)} /></label>
               <label><span>Main email *</span><input required type="email" className={invalidClass('main_email')} aria-invalid={Boolean(fieldErrors.main_email)} value={details.main_email} onChange={(event) => update('main_email', event.target.value)} /></label>
               <label><span>Main phone *</span><input required className={invalidClass('main_phone')} aria-invalid={Boolean(fieldErrors.main_phone)} value={details.main_phone} onChange={(event) => update('main_phone', event.target.value)} /></label>
               <label><span>Website</span><input className={invalidClass('website')} aria-invalid={Boolean(fieldErrors.website)} value={details.website} onChange={(event) => update('website', event.target.value)} onBlur={() => update('website', normalizeWebsite(details.website))} placeholder="https://" /></label>
