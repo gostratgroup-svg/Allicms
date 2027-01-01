@@ -5,7 +5,9 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, SearchBar, Tabs } from '../components/ui'
-import { FinanceIcon, PencilIcon, TrashIcon } from '../components/icons'
+import { FinanceIcon, MailIcon, PencilIcon, TrashIcon } from '../components/icons'
+import { FeedbackCommunicationComposer, FeedbackCommunicationList } from '../components/patients/FeedbackCommunicationComposer'
+import { type FeedbackCommunicationRow } from '../lib/feedbackCommunication'
 import { RichTextComposer } from '../components/RichTextComposer'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
@@ -331,6 +333,8 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
   const canReadInternalNotes = authorization.hasRole('admin', 'receptionist', 'therapist')
   const canReadPricing = authorization.hasPermission('tenant.finance.view', 'tenant.practice.configure')
   const canViewClinical = authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin
+  const canViewFeedback = authorization.hasRole('admin', 'therapist', 'receptionist', 'finance') && !authorization.isSuperAdmin
+  const canCreateFeedback = authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin
   const canViewFinance = authorization.hasPermission('tenant.finance.view')
   const canConfirmSessionInvoice = authorization.hasRole('admin', 'finance')
   const [patients, setPatients] = useState<PatientRow[]>([])
@@ -344,6 +348,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
   const [, setSessionHistory] = useState<SessionStatusHistoryRow[]>([])
   const [, setSessionEvents] = useState<SessionWorkflowEventRow[]>([])
   const [sessionNotes, setSessionNotes] = useState<SessionNoteRow[]>([])
+  const [feedbackCommunications, setFeedbackCommunications] = useState<FeedbackCommunicationRow[]>([])
   const [initialPatientNotes, setInitialPatientNotes] = useState<PatientHistoryEventRow[]>([])
   const [priceListItems, setPriceListItems] = useState<PriceListItemRow[]>([])
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
@@ -509,6 +514,14 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
   const selectedSessionNotes = useMemo(
     () => selectedSession ? sessionNotes.filter((note) => note.session_id === selectedSession.id) : [],
     [selectedSession, sessionNotes],
+  )
+  const selectedSessionFeedback = useMemo(
+    () => selectedSession ? feedbackCommunications.filter((item) => item.session_id === selectedSession.id) : [],
+    [feedbackCommunications, selectedSession],
+  )
+  const selectedPatientContacts = useMemo(
+    () => selectedPatient ? responsibleParties.filter((party) => party.patient_id === selectedPatient.id) : [],
+    [responsibleParties, selectedPatient],
   )
   const processNoteSkipped = useMemo(
     () => selectedSessionNotes.some((note) => (
@@ -789,6 +802,17 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
       setPriceListItems((priceItemsResult.data ?? []) as PriceListItemRow[])
       setInvoices((invoicesResult.data ?? []) as InvoiceRow[])
       setBillingFlagMetadata((billingSettingsResult.data as { metadata: Json } | null)?.metadata ?? null)
+      if (canViewFeedback && supabase) {
+        const feedbackResult = await supabase
+          .from('patient_feedback_communications')
+          .select('*')
+          .eq('tenant_id', tenantId)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+        setFeedbackCommunications(feedbackResult.error ? [] : ((feedbackResult.data ?? []) as FeedbackCommunicationRow[]))
+      } else {
+        setFeedbackCommunications([])
+      }
       setLoading(false)
     }
 
@@ -797,7 +821,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     return () => {
       isMounted = false
     }
-  }, [activeTenant?.id, canReadInternalNotes, canReadPricing, canViewFinance, canViewSessions])
+  }, [activeTenant?.id, canReadInternalNotes, canReadPricing, canViewFeedback, canViewFinance, canViewSessions])
 
   useEffect(() => {
     const requestedSessionId = searchParams.get('session')
@@ -2019,28 +2043,26 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                     </div>
                   )}
                 </section>
+                {canViewFeedback && selectedPatient && (
                 <section>
-                  <button className="session-note-add" type="button" disabled={!canViewClinical || saving} onClick={() => openNoteComposer('session_feedback')}>+ Add Session Feedback</button>
-                  <span>Case management · Draft remains private</span>
-                  {activeNoteComposer === 'session_feedback' && (
-                    <div className="session-note-composer">
-                      {loadingClinicalNote ? <LoadingState title="Loading feedback" /> : (
-                        <RichTextComposer
-                          value={clinicalNoteBody}
-                          onChange={setClinicalNoteBody}
-                          onSave={() => saveClinicalComposer(false)}
-                          onEdit={clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status) ? undefined : () => setIsEditingNoteComposer(true)}
-                          onComplete={clinicalNote && ['draft', 'in_progress'].includes(clinicalNote.note_status) && !isEditingNoteComposer ? () => saveClinicalComposer(true) : undefined}
-                          readOnly={!isEditingNoteComposer}
-                          disabled={saving || Boolean(clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status))}
-                          saving={saving}
-                          saveLabel="Save Feedback"
-                          ariaLabel="Session feedback"
-                        />
-                      )}
-                    </div>
-                  )}
+                  <div className="session-note-action-line">
+                    <MailIcon size={14} />
+                    <span>Feedback & Communication</span>
+                  </div>
+                  <span>Sent to the patient · Preview before sending</span>
+                  <FeedbackCommunicationComposer
+                    tenantId={activeTenant?.id ?? null}
+                    patient={selectedPatient}
+                    contacts={selectedPatientContacts}
+                    practiceName={activeTenant?.trading_name || activeTenant?.practice_name || 'Practice'}
+                    sessionId={selectedSession.id}
+                    bookingId={selectedBooking?.id ?? selectedSession.booking_id}
+                    canCreate={canCreateFeedback}
+                    onSent={(item) => setFeedbackCommunications((current) => [item, ...current.filter((currentItem) => currentItem.id !== item.id)])}
+                  />
+                  <FeedbackCommunicationList items={selectedSessionFeedback} legacyItems={[]} />
                 </section>
+                )}
                 <section>
                   <div className="session-note-action-line">
                     <button className="session-note-add" type="button" disabled={!canViewClinical || saving} onClick={() => openNoteComposer('process_note')}>+ Add Process Note</button>

@@ -9498,6 +9498,112 @@ export type Database = {
           },
         ]
       }
+      patient_feedback_communications: {
+        Row: {
+          author_display_name: string
+          author_profile_id: string | null
+          body: string
+          booking_id: string | null
+          communication_request_id: string | null
+          created_at: string
+          deleted_at: string | null
+          email_status: string
+          id: string
+          metadata: Json
+          patient_id: string
+          recipient_email: string | null
+          recipient_type: string | null
+          sent_at: string | null
+          session_id: string | null
+          subject: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          author_display_name: string
+          author_profile_id?: string | null
+          body: string
+          booking_id?: string | null
+          communication_request_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          email_status?: string
+          id?: string
+          metadata?: Json
+          patient_id: string
+          recipient_email?: string | null
+          recipient_type?: string | null
+          sent_at?: string | null
+          session_id?: string | null
+          subject: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_display_name?: string
+          author_profile_id?: string | null
+          body?: string
+          booking_id?: string | null
+          communication_request_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          email_status?: string
+          id?: string
+          metadata?: Json
+          patient_id?: string
+          recipient_email?: string | null
+          recipient_type?: string | null
+          sent_at?: string | null
+          session_id?: string | null
+          subject?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_feedback_communications_author_profile_id_fkey"
+            columns: ["author_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_feedback_communications_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_feedback_communications_communication_request_id_fkey"
+            columns: ["communication_request_id"]
+            isOneToOne: false
+            referencedRelation: "communication_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_feedback_communications_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_feedback_communications_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_feedback_communications_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_history_events: {
         Row: {
           created_at: string
@@ -15094,6 +15200,17 @@ export type Database = {
           target_clinical_assessment_id: string
         }
         Returns: string
+      }
+      send_patient_feedback_communication: {
+        Args: {
+          body_input: string
+          booking_id_input?: string
+          session_id_input?: string
+          subject_input: string
+          target_patient_id: string
+          target_tenant_id: string
+        }
+        Returns: Database['public']['Tables']['patient_feedback_communications']['Row']
       }
       save_clinical_note_free_text_draft: {
         Args: {

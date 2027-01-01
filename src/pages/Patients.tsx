@@ -4,12 +4,21 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { PencilIcon, SaveIcon } from '../components/icons'
-import { Button, ButtonLink, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
+import { Button, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { PATIENT_EMAIL_HELPER_TEXT } from '../lib/notifications/bookingContact'
 import type { Database, Json } from '../lib/database.types'
+import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
+import { type FeedbackCommunicationRow } from '../lib/feedbackCommunication'
+import {
+  defaultCaseSection,
+  resolvePatientFileLocation,
+  resolveVisiblePatientFileLocation,
+  type PatientCaseSection,
+  type PatientWorkspaceSection,
+} from '../lib/patientCaseManagement'
 import { FinancePage } from './Finance'
 
 type PatientRow = Database['public']['Tables']['patients']['Row']
@@ -125,9 +134,7 @@ type ConsentFormState = {
   source: string
 }
 
-type PatientWorkspaceSection = 'overview' | 'details' | 'accounts' | 'notes' | 'history'
 type PatientDetailsSection = 'patient' | 'contact' | 'responsible' | 'medical' | 'alerts' | 'consents'
-type PatientNotesSection = 'process_notes' | 'session_feedback' | 'reports'
 type PatientDetailEditor = 'patient' | 'responsible' | 'address' | 'emergency' | 'medical' | 'alert' | 'consent'
 
 const emptyPatientForm: PatientFormState = {
@@ -228,8 +235,7 @@ const patientWorkspaceSections: Array<{ id: PatientWorkspaceSection; label: stri
   { id: 'overview', label: 'Overview' },
   { id: 'details', label: 'Personal Details' },
   { id: 'accounts', label: 'Accounts' },
-  { id: 'notes', label: 'Notes' },
-  { id: 'history', label: 'History' },
+  { id: 'case_management', label: 'Case Management' },
 ]
 const patientDetailsSections: Array<{ id: PatientDetailsSection; label: string }> = [
   { id: 'patient', label: 'Patient' },
@@ -239,12 +245,6 @@ const patientDetailsSections: Array<{ id: PatientDetailsSection; label: string }
   { id: 'alerts', label: 'Alerts' },
   { id: 'consents', label: 'Consents' },
 ]
-const patientNotesSections: Array<{ id: PatientNotesSection; label: string }> = [
-  { id: 'process_notes', label: 'Process Notes' },
-  { id: 'session_feedback', label: 'Session Feedback' },
-  { id: 'reports', label: 'Reports' },
-]
-
 function emptyToNull(value: string) {
   const trimmedValue = value.trim()
   return trimmedValue.length > 0 ? trimmedValue : null
@@ -431,6 +431,9 @@ export function PatientsPage() {
   const canEditFinanceContact = authorization.hasPermission('tenant.patients.manage', 'tenant.finance.manage')
   const canEditMedical = authorization.hasPermission('tenant.clinical.manage')
   const canViewClinical = authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin
+  const canManageClinical = authorization.hasPermission('tenant.clinical.manage') && !authorization.isSuperAdmin
+  const canViewFeedback = authorization.hasRole('admin', 'therapist', 'receptionist', 'finance') && !authorization.isSuperAdmin
+  const canCreateFeedback = authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin
   const canViewFinance = authorization.hasPermission('tenant.finance.view') && !authorization.isSuperAdmin
   const canViewBookings = authorization.hasPermission('tenant.bookings.view') && !authorization.isSuperAdmin
   const canReadCareDetails = authorization.hasRole('admin', 'receptionist', 'therapist')
@@ -444,6 +447,7 @@ export function PatientsPage() {
   const [consents, setConsents] = useState<PatientConsentRow[]>([])
   const [historyEvents, setHistoryEvents] = useState<PatientHistoryEventRow[]>([])
   const [clinicalNotes, setClinicalNotes] = useState<ClinicalNoteRow[]>([])
+  const [feedbackCommunications, setFeedbackCommunications] = useState<FeedbackCommunicationRow[]>([])
   const [bookingSummaries, setBookingSummaries] = useState<BookingSummaryRow[]>([])
   const [sessionSummaries, setSessionSummaries] = useState<SessionSummaryRow[]>([])
   const [invoiceFlagRows, setInvoiceFlagRows] = useState<InvoiceFlagRow[]>([])
@@ -451,7 +455,7 @@ export function PatientsPage() {
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
   const [selectedSection, setSelectedSection] = useState<PatientWorkspaceSection>('overview')
   const [selectedDetailsSection, setSelectedDetailsSection] = useState<PatientDetailsSection>('patient')
-  const [selectedNotesSection, setSelectedNotesSection] = useState<PatientNotesSection>('process_notes')
+  const [selectedCaseSection, setSelectedCaseSection] = useState<PatientCaseSection>('process_notes')
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null)
   const [selectedConsentId, setSelectedConsentId] = useState<string | null>(null)
   const [patientForm, setPatientForm] = useState<PatientFormState>(emptyPatientForm)
@@ -540,11 +544,15 @@ export function PatientsPage() {
       .sort((a, b) => b.created_at.localeCompare(a.created_at)),
     [clinicalNotes, selectedPatientId],
   )
-  const selectedPatientReports = useMemo(
-    () => clinicalNotes
-      .filter((note) => note.patient_id === selectedPatientId && note.note_type === 'report_note')
+  const selectedPatientFeedback = useMemo(
+    () => feedbackCommunications
+      .filter((item) => item.patient_id === selectedPatientId)
       .sort((a, b) => b.created_at.localeCompare(a.created_at)),
-    [clinicalNotes, selectedPatientId],
+    [feedbackCommunications, selectedPatientId],
+  )
+  const selectedPatientContacts = useMemo(
+    () => responsibleParties.filter((party) => party.patient_id === selectedPatientId),
+    [responsibleParties, selectedPatientId],
   )
   const selectedAlert = useMemo(
     () => selectedPatientAlerts.find((alert) => alert.id === selectedAlertId) ?? null,
@@ -676,7 +684,7 @@ export function PatientsPage() {
               .from('clinical_notes')
               .select('*')
               .eq('tenant_id', tenantId)
-              .in('note_type', ['process_note', 'session_feedback', 'report_note'])
+              .in('note_type', ['process_note', 'session_feedback'])
               .is('deleted_at', null)
               .order('created_at', { ascending: false })
           : restrictedEmptyResult,
@@ -730,6 +738,21 @@ export function PatientsPage() {
       setConsents((consentsResult.data ?? []) as PatientConsentRow[])
       setHistoryEvents((historyResult.data ?? []) as PatientHistoryEventRow[])
       setClinicalNotes((clinicalNotesResult.data ?? []) as ClinicalNoteRow[])
+      if (canViewFeedback && supabaseClient) {
+        const feedbackResult = await supabaseClient
+          .from('patient_feedback_communications')
+          .select('*')
+          .eq('tenant_id', tenantId)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+        if (!feedbackResult.error) {
+          setFeedbackCommunications((feedbackResult.data ?? []) as FeedbackCommunicationRow[])
+        } else {
+          setFeedbackCommunications([])
+        }
+      } else {
+        setFeedbackCommunications([])
+      }
       setBookingSummaries((bookingsResult.data ?? []) as BookingSummaryRow[])
       setSessionSummaries((sessionsResult.data ?? []) as SessionSummaryRow[])
       setInvoiceFlagRows((invoicesResult.data ?? []) as InvoiceFlagRow[])
@@ -745,7 +768,7 @@ export function PatientsPage() {
     return () => {
       isMounted = false
     }
-  }, [activeTenant?.id, canReadCareDetails, canViewBookings, canViewClinical, canViewFinance])
+  }, [activeTenant?.id, canReadCareDetails, canViewBookings, canViewClinical, canViewFeedback, canViewFinance])
 
   useEffect(() => {
     const requestedPatientId = searchParams.get('patient')
@@ -753,6 +776,21 @@ export function PatientsPage() {
       setSelectedPatientId(requestedPatientId)
     }
   }, [patients, searchParams])
+
+  useEffect(() => {
+    const resolved = resolveVisiblePatientFileLocation(
+      resolvePatientFileLocation({
+        tab: searchParams.get('tab'),
+        section: searchParams.get('section'),
+        notes: searchParams.get('notes'),
+        hash: window.location.hash,
+      }),
+      { canViewClinical, canViewFinance, canViewFeedback },
+    )
+    if (!resolved.section) return
+    setSelectedSection(resolved.section)
+    if (resolved.caseSection) setSelectedCaseSection(resolved.caseSection)
+  }, [canViewClinical, canViewFeedback, canViewFinance, searchParams])
 
   useEffect(() => {
     setPatientForm(formFromPatient(selectedPatient))
@@ -779,7 +817,7 @@ export function PatientsPage() {
     setSelectedPatientId(patient.id)
     setSelectedSection('overview')
     setSelectedDetailsSection('patient')
-    setSelectedNotesSection('process_notes')
+    setSelectedCaseSection(defaultCaseSection(canViewClinical, canViewFeedback))
     setSelectedAlertId(null)
     setSelectedConsentId(null)
     setEditingDetail(null)
@@ -1480,8 +1518,7 @@ export function PatientsPage() {
                 value={selectedSection}
                 onChange={(section) => { setSelectedSection(section); setEditingDetail(null) }}
                 items={patientWorkspaceSections
-                  .filter((section) => section.id !== 'accounts' || canViewFinance)
-                  .filter((section) => section.id !== 'notes' || canViewClinical)}
+                  .filter((section) => section.id !== 'accounts' || canViewFinance)}
               />
             </div>
             {selectedSection === 'details' && (
@@ -1831,100 +1868,31 @@ export function PatientsPage() {
                 <FinancePage embeddedPatientAccountId={selectedPatientId} />
               )}
 
-              {selectedSection === 'notes' && canViewClinical && (
-                <section className="patients-file-section">
-                  <div className="patients-file-section-heading"><div><span>Session documentation</span><h3>Notes</h3></div></div>
-                  <Tabs
-                    className="patients-notes-tabs"
-                    label="Patient note types"
-                    value={selectedNotesSection}
-                    onChange={setSelectedNotesSection}
-                    items={patientNotesSections}
-                  />
-                  <div className="patients-file-record-list">
-                    {selectedNotesSection === 'process_notes' && (
-                      <>
-                        {selectedPatientProcessNotes.map((note) => (
-                          <article key={note.id}>
-                            <div>
-                              <strong>{note.note_title || 'Process Note'}</strong>
-                              <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
-                            </div>
-                            {note.session_id && <ButtonLink variant="ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</ButtonLink>}
-                          </article>
-                        ))}
-                        {selectedPatientProcessNoteSkips.map((event) => (
-                          <article key={event.id}>
-                            <div>
-                              <strong>Process Note skipped</strong>
-                              <span>{formatDateTime(event.occurred_at)}</span>
-                            </div>
-                          </article>
-                        ))}
-                        {!selectedPatientProcessNotes.length && !selectedPatientProcessNoteSkips.length && (
-                          <EmptyState title="No Process Notes" description="Process Notes saved or skipped from Sessions will appear here." />
-                        )}
-                      </>
-                    )}
-                    {selectedNotesSection === 'session_feedback' && (
-                      <>
-                        {selectedPatientSessionFeedback.map((note) => (
-                          <article key={note.id}>
-                            <div>
-                              <strong>{note.note_title || 'Session Feedback'}</strong>
-                              <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
-                            </div>
-                            {note.session_id && <ButtonLink variant="ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Session</ButtonLink>}
-                          </article>
-                        ))}
-                        {!selectedPatientSessionFeedback.length && (
-                          <EmptyState title="No Session Feedback" description="Session Feedback saved from completed Sessions will appear here." />
-                        )}
-                      </>
-                    )}
-                    {selectedNotesSection === 'reports' && (
-                      <>
-                        {selectedPatientReports.map((note) => (
-                          <article key={note.id}>
-                            <div>
-                              <strong>{note.note_title || 'Clinical report'}</strong>
-                              <span>{formatDateTime(note.finalised_at ?? note.created_at)} · {formatLabel(note.note_status)}</span>
-                            </div>
-                            {note.session_id && <ButtonLink variant="ghost" to={`/bookings/sessions?session=${note.session_id}`}>Open Source Session</ButtonLink>}
-                          </article>
-                        ))}
-                        {!selectedPatientReports.length && <EmptyState title="No reports" description="Finalised patient reports will appear here when available." />}
-                      </>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {selectedSection === 'history' && (
-                <Card className="patients-foundation-card">
-                  <span>Patient history</span>
-                  {selectedPatientHistory.length === 0 ? (
-                    <EmptyState title="No history yet" description="Meaningful patient, consent, alert and administrative events will appear here." />
-                  ) : (
-                    <div className="patients-history-list">
-                      {selectedPatientHistory.map((event) => {
-                        const isPaidEvent = event.event_type === 'payment_recorded' || event.event_type === 'invoice_paid'
-                        return (
-                          <article className={isPaidEvent ? 'is-paid' : undefined} key={event.id}>
-                            <div>
-                              <div className="patients-history-title">
-                                <strong>{event.event_title}</strong>
-                                {isPaidEvent && <span>Paid</span>}
-                              </div>
-                              <span>{new Date(event.occurred_at).toLocaleString()}</span>
-                            </div>
-                            {event.event_body && <p>{event.event_body}</p>}
-                          </article>
-                        )
-                      })}
-                    </div>
-                  )}
-                </Card>
+              {selectedSection === 'case_management' && selectedPatient && (
+                <PatientCaseManagement
+                  patient={selectedPatient}
+                  tenantId={activeTenant?.id ?? null}
+                  profileId={profile?.id ?? null}
+                  canViewClinical={canViewClinical}
+                  canManageClinical={canManageClinical}
+                  canViewFeedback={canViewFeedback}
+                  canCreateFeedback={canCreateFeedback}
+                  selectedCaseSection={selectedCaseSection}
+                  onCaseSectionChange={setSelectedCaseSection}
+                  processNotes={selectedPatientProcessNotes}
+                  processNoteSkips={selectedPatientProcessNoteSkips}
+                  sessionFeedback={selectedPatientSessionFeedback}
+                  feedbackItems={selectedPatientFeedback}
+                  contacts={selectedPatientContacts}
+                  practiceName={activeTenant?.trading_name || activeTenant?.practice_name || 'Practice'}
+                  historyEvents={selectedPatientHistory}
+                  onProcessNoteSaved={(note) => {
+                    setClinicalNotes((currentNotes) => [note, ...currentNotes.filter((currentNote) => currentNote.id !== note.id)])
+                  }}
+                  onFeedbackSent={(item) => {
+                    setFeedbackCommunications((current) => [item, ...current.filter((currentItem) => currentItem.id !== item.id)])
+                  }}
+                />
               )}
             </>
           ) : (

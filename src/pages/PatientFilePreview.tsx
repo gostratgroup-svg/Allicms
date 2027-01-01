@@ -1,0 +1,244 @@
+import { useMemo, useState } from 'react'
+import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
+import { Tabs } from '../components/ui'
+import type { Database } from '../lib/database.types'
+import type { FeedbackCommunicationRow } from '../lib/feedbackCommunication'
+import type { PatientCaseSection, PatientWorkspaceSection } from '../lib/patientCaseManagement'
+
+type PatientRow = Database['public']['Tables']['patients']['Row']
+type ClinicalNoteRow = Database['public']['Tables']['clinical_notes']['Row']
+type PatientHistoryEventRow = Database['public']['Tables']['patient_history_events']['Row']
+type ResponsiblePartyRow = Database['public']['Tables']['responsible_parties']['Row']
+
+const previewPatient = {
+  id: 'pat-ami',
+  tenant_id: 'tenant-harbour',
+  patient_number: 'PT-1042',
+  patient_status: 'active',
+  patient_type: 'child',
+  title: null,
+  first_name: 'Amina',
+  last_name: 'Cole',
+  preferred_name: 'Ami',
+  date_of_birth: '2016-04-12',
+  id_number: null,
+  gender: null,
+  language: 'English',
+  email: null,
+  phone: '021 000 0101',
+  referral_source: null,
+  active_icd10_code: null,
+  assigned_therapist_profile_id: null,
+  intake_sent_at: null,
+  intake_started_at: null,
+  intake_completed_at: null,
+  reviewed_at: null,
+  archived_at: null,
+  archive_reason: null,
+  merged_into_patient_id: null,
+  metadata: {},
+  created_by_profile_id: null,
+  updated_by_profile_id: null,
+  deleted_at: null,
+  created_at: '2026-12-01T08:00:00.000Z',
+  updated_at: '2026-12-01T08:00:00.000Z',
+} as PatientRow
+
+const previewContact = {
+  id: 'party-jordan',
+  tenant_id: 'tenant-harbour',
+  patient_id: 'pat-ami',
+  party_type: 'person',
+  relationship_to_patient: 'parent',
+  full_name: 'Jordan Cole',
+  organisation_name: null,
+  id_number: null,
+  email: 'jordan.cole@example.test',
+  phone: '021 000 0102',
+  is_primary: true,
+  is_billing_contact: true,
+  account_responsibility_status: 'active',
+  medical_aid_member_number: null,
+  medical_aid_dependant_code: null,
+  metadata: {},
+  created_by_profile_id: null,
+  updated_by_profile_id: null,
+  deleted_at: null,
+  created_at: '2026-12-01T08:00:00.000Z',
+  updated_at: '2026-12-01T08:00:00.000Z',
+} as ResponsiblePartyRow
+
+const previewProcessNote = {
+  id: 'note-process-1',
+  tenant_id: 'tenant-harbour',
+  patient_id: 'pat-ami',
+  clinical_encounter_id: null,
+  booking_id: 'book-ami',
+  session_id: 'ses-ami',
+  responsible_therapist_profile_id: null,
+  author_profile_id: 'user-lebo',
+  note_type: 'process_note',
+  note_title: 'Process Note',
+  note_status: 'finalised',
+  clinical_visibility: 'internal',
+  patient_visible_allowed: false,
+  is_restricted: false,
+  latest_version_id: 'ver-1',
+  finalised_at: '2026-12-18T10:12:00.000Z',
+  finalised_by_profile_id: 'user-lebo',
+  signed_at: null,
+  signed_by_profile_id: null,
+  amended_at: null,
+  amended_by_profile_id: null,
+  locked_at: null,
+  locked_by_profile_id: null,
+  amendment_count: 0,
+  metadata: {},
+  lock_version: 1,
+  created_by_profile_id: 'user-lebo',
+  updated_by_profile_id: 'user-lebo',
+  deleted_at: null,
+  created_at: '2026-12-18T10:05:00.000Z',
+  updated_at: '2026-12-18T10:12:00.000Z',
+} as ClinicalNoteRow
+
+const previewFeedback: FeedbackCommunicationRow[] = [
+  {
+    id: 'fb-1',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    booking_id: 'book-ami',
+    session_id: 'ses-ami',
+    author_profile_id: 'user-lebo',
+    author_display_name: 'Lebo Mokoena',
+    subject: 'Home practice for this week',
+    body: 'Please try the breathing exercise twice a day.',
+    recipient_email: 'jordan.cole@example.test',
+    recipient_type: 'responsible_party',
+    email_status: 'accepted',
+    communication_request_id: null,
+    sent_at: '2026-12-18T10:20:00.000Z',
+    metadata: {},
+    created_at: '2026-12-18T10:20:00.000Z',
+    updated_at: '2026-12-18T10:20:00.000Z',
+    deleted_at: null,
+  },
+  {
+    id: 'fb-2',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    booking_id: null,
+    session_id: null,
+    author_profile_id: 'user-sam',
+    author_display_name: 'Sam Naidoo',
+    subject: 'Clinic closed on Friday',
+    body: 'The practice will be closed this Friday. Please reply if you need another time.',
+    recipient_email: null,
+    recipient_type: 'patient',
+    email_status: 'not_emailed_no_email',
+    communication_request_id: null,
+    sent_at: null,
+    metadata: {},
+    created_at: '2026-12-20T09:00:00.000Z',
+    updated_at: '2026-12-20T09:00:00.000Z',
+    deleted_at: null,
+  },
+]
+
+const previewHistory = [
+  {
+    id: 'hist-1',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    event_type: 'feedback_communication_sent',
+    event_title: 'Feedback & Communication sent: Home practice for this week',
+    event_body: 'Sent by Lebo Mokoena.',
+    source_table: 'patient_feedback_communications',
+    source_id: 'fb-1',
+    is_patient_visible: false,
+    patient_visible_title: null,
+    patient_visible_body: null,
+    occurred_at: '2026-12-18T10:20:00.000Z',
+    created_by_profile_id: 'user-lebo',
+    metadata: {},
+    deleted_at: null,
+    created_at: '2026-12-18T10:20:00.000Z',
+    updated_at: '2026-12-18T10:20:00.000Z',
+  },
+  {
+    id: 'hist-2',
+    tenant_id: 'tenant-harbour',
+    patient_id: 'pat-ami',
+    event_type: 'clinical_note_finalised',
+    event_title: 'Process note completed by Lebo Mokoena',
+    event_body: 'Completed by Lebo Mokoena',
+    source_table: 'clinical_notes',
+    source_id: 'note-process-1',
+    is_patient_visible: false,
+    patient_visible_title: null,
+    patient_visible_body: null,
+    occurred_at: '2026-12-18T10:12:00.000Z',
+    created_by_profile_id: 'user-lebo',
+    metadata: {},
+    deleted_at: null,
+    created_at: '2026-12-18T10:12:00.000Z',
+    updated_at: '2026-12-18T10:12:00.000Z',
+  },
+] as PatientHistoryEventRow[]
+
+export function PatientFilePreviewPage() {
+  const params = new URLSearchParams(window.location.search)
+  const requested = (params.get('section') ?? 'process_notes') as PatientCaseSection
+  const [section, setSection] = useState<PatientWorkspaceSection>('case_management')
+  const [caseSection, setCaseSection] = useState<PatientCaseSection>(requested)
+  const [feedbackItems, setFeedbackItems] = useState(previewFeedback)
+  const workspaceTabs = useMemo(() => ([
+    { id: 'overview' as const, label: 'Overview' },
+    { id: 'details' as const, label: 'Personal Details' },
+    { id: 'accounts' as const, label: 'Accounts' },
+    { id: 'case_management' as const, label: 'Case Management' },
+  ]), [])
+
+  return (
+    <div className="patients-engine-page" style={{ padding: 16, maxWidth: 980, margin: '0 auto' }}>
+      <div className="patients-file-header">
+        <div>
+          <span>Patient File</span>
+          <h2>Ami Cole</h2>
+          <small>PT-1042 · Fictional preview</small>
+        </div>
+        <Tabs
+          className="patients-workspace-tabs"
+          label="Patient file sections"
+          value={section}
+          onChange={setSection}
+          items={workspaceTabs}
+        />
+      </div>
+      {section === 'case_management' ? (
+        <PatientCaseManagement
+          patient={previewPatient}
+          tenantId="tenant-harbour"
+          profileId="user-lebo"
+          canViewClinical
+          canManageClinical
+          canViewFeedback
+          canCreateFeedback
+          selectedCaseSection={caseSection}
+          onCaseSectionChange={setCaseSection}
+          processNotes={[previewProcessNote]}
+          processNoteSkips={[]}
+          sessionFeedback={[]}
+          feedbackItems={feedbackItems}
+          contacts={[previewContact]}
+          practiceName="Harbour Allied Health"
+          historyEvents={previewHistory}
+          previewNoteBodies={{ 'note-process-1': 'Reviewed goals and planned home practice.' }}
+          onFeedbackSent={(item) => setFeedbackItems((current) => [item, ...current])}
+        />
+      ) : (
+        <p>Preview focuses on Case Management.</p>
+      )}
+    </div>
+  )
+}
