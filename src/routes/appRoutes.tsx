@@ -205,10 +205,19 @@ export const appRoutes: AppRoute[] = [
   },
   {
     path: '/help',
-    label: 'How AlliDesk Works',
-    title: 'How AlliDesk Works',
+    label: 'How it works',
+    title: 'How it works',
     accessArea: 'overview',
     description: 'Short guides for bookings, sessions, patients, notifications, finance and practice setup.',
+    placeholderPattern: 'help',
+    showInNav: false,
+  },
+  {
+    path: '/help/whats-new',
+    label: "What's new",
+    title: "What's new",
+    accessArea: 'overview',
+    description: 'Recent AlliDesk updates for the practice, newest first.',
     placeholderPattern: 'help',
     showInNav: false,
   },
@@ -228,6 +237,12 @@ const legacyRouteRedirects: Record<string, string> = {
 
 export function getRouteForPath(pathname: string) {
   const redirectedPath = legacyRouteRedirects[pathname] ?? pathname
+  if (redirectedPath === '/help/whats-new' || redirectedPath.startsWith('/help/whats-new/')) {
+    return appRoutes.find((route) => route.path === '/help/whats-new') ?? appRoutes[0]
+  }
+  if (redirectedPath === '/help' || redirectedPath.startsWith('/help/')) {
+    return appRoutes.find((route) => route.path === '/help') ?? appRoutes[0]
+  }
   return appRoutes.find((route) => route.path === redirectedPath) ?? appRoutes[0]
 }
 
@@ -371,6 +386,14 @@ function getRouteBreadcrumbs(route: AppRoute): BreadcrumbItem[] {
     return [
       { label: 'Workspace', to: '/overview' },
       { label: 'Patients', to: '/patients' },
+      { label: route.label },
+    ]
+  }
+
+  if (route.path.startsWith('/help/') && route.path !== '/help') {
+    return [
+      { label: 'Workspace', to: '/overview' },
+      { label: 'How it works', to: '/help' },
       { label: route.label },
     ]
   }

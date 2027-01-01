@@ -303,6 +303,34 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
       created_at: nowIso(),
       updated_at: nowIso(),
     })
+    const bookingProcedures = (store.booking_procedures ?? []).filter((row) => row.booking_id === booking.id && row.deleted_at == null)
+    bookingProcedures.forEach((procedure) => {
+      store.session_procedures.push({
+        id: makeId('sp'),
+        tenant_id: booking.tenant_id,
+        session_id: sessionId,
+        booking_procedure_id: procedure.id,
+        price_list_id: procedure.price_list_id,
+        price_list_item_id: procedure.price_list_item_id,
+        procedure_name: procedure.procedure_name,
+        procedure_code: procedure.procedure_code,
+        description: procedure.description,
+        unit_price: procedure.unit_price,
+        quantity: procedure.quantity,
+        discount_amount: procedure.discount_amount ?? 0,
+        adjustment_amount: procedure.adjustment_amount ?? 0,
+        line_total: procedure.line_total,
+        duration_minutes: procedure.duration_minutes,
+        currency_code: procedure.currency_code ?? 'ZAR',
+        is_billable: procedure.is_billable !== false,
+        differs_from_booking: false,
+        change_reason: null,
+        metadata: {},
+        deleted_at: null,
+        created_at: nowIso(),
+        updated_at: nowIso(),
+      })
+    })
     return { data: [{ session_id: sessionId, created_session: true }], error: null }
   }
   if (fn === 'complete_session') {
@@ -316,6 +344,12 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
     session.actual_end_at = args.actual_end_at_input ?? session.scheduled_end_at
     session.operational_summary = args.operational_summary_input ?? 'Session completed as planned.'
     session.updated_at = nowIso()
+    const booking = (store.bookings ?? []).find((row) => row.id === session.booking_id)
+    if (booking) {
+      booking.booking_status = 'completed'
+      booking.completed_at = nowIso()
+      booking.updated_at = nowIso()
+    }
     store.session_workflow_events.push({
       id: makeId('swe'),
       tenant_id: session.tenant_id,
@@ -329,13 +363,21 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
       created_at: nowIso(),
       updated_at: nowIso(),
     })
-    return { data: [{ completed_session: true, session_id: session.id }], error: null }
+    return { data: [{ completed_session: true, session_id: session.id, session_status: 'completed' }], error: null }
   }
   if (fn === 'cancel_session' || fn === 'record_session_no_show') {
     const session = (store.sessions ?? []).find((row) => row.id === args.target_session_id)
     if (session) {
       session.session_status = fn === 'cancel_session' ? 'cancelled' : 'no_show'
       session.updated_at = nowIso()
+      const booking = (store.bookings ?? []).find((row) => row.id === session.booking_id)
+      if (booking) {
+        booking.booking_status = fn === 'cancel_session' ? 'cancelled' : 'no_show'
+        booking.cancellation_reason = fn === 'cancel_session' ? (args.cancellation_reason_input ?? booking.cancellation_reason) : booking.cancellation_reason
+        booking.cancelled_at = fn === 'cancel_session' ? nowIso() : booking.cancelled_at
+        booking.no_show_at = fn === 'record_session_no_show' ? nowIso() : booking.no_show_at
+        booking.updated_at = nowIso()
+      }
     }
     return { data: [{ session_id: args.target_session_id }], error: null }
   }
@@ -344,6 +386,39 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
     const existing = (store.invoices ?? []).find((row) => row.session_id === args.target_session_id)
     if (existing) return { data: [{ invoice_id: existing.id, created_invoice: false }], error: null }
     const invoiceId = makeId('inv')
+    const patient = (store.patients ?? []).find((row) => row.id === session?.patient_id)
+    const patientName = [patient?.first_name, patient?.last_name].filter(Boolean).join(' ') || 'Amina Cole'
+    const procedures = (store.session_procedures ?? []).filter((row) => row.session_id === args.target_session_id && row.deleted_at == null)
+    const lines = (procedures.length ? procedures : [{
+      procedure_name: 'Occupational therapy session',
+      procedure_code: 'OT001',
+      description: 'Occupational therapy session',
+      quantity: 1,
+      unit_price: 850,
+      line_total: 850,
+    }]).map((procedure, index) => ({
+      id: makeId('line'),
+      tenant_id: helpRecordingIds.tenantId,
+      invoice_id: invoiceId,
+      source_session_procedure_id: procedure.id ?? null,
+      procedure_name: procedure.procedure_name,
+      procedure_code: procedure.procedure_code,
+      description: procedure.description ?? procedure.procedure_name,
+      quantity: procedure.quantity ?? 1,
+      unit_price: procedure.unit_price ?? 850,
+      discount_amount: 0,
+      adjustment_amount: 0,
+      tax_rate: 0,
+      line_total: procedure.line_total ?? 850,
+      line_order: index + 1,
+      service_date: helpRecordingIds.today,
+      change_reason: 'Session procedures',
+      icd10_code: '',
+      deleted_at: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    }))
+    const total = lines.reduce((sum, line) => sum + Number(line.line_total ?? 0), 0)
     store.invoices.push({
       id: invoiceId,
       tenant_id: helpRecordingIds.tenantId,
@@ -351,13 +426,47 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
       session_id: args.target_session_id,
       invoice_status: 'ready_to_confirm',
       payment_status: 'unpaid',
-      balance_due: 850,
+      amount_paid: 0,
+      balance_due: total,
+      total_amount: total,
+      subtotal_amount: total,
       invoice_date: helpRecordingIds.today,
       due_date: helpRecordingIds.today,
+      payment_terms_days: 14,
       invoice_number: null,
       draft_reference: 'DR-1099',
       currency_code: 'ZAR',
       reconciliation_required: false,
+      therapist_profile_id: session?.therapist_profile_id ?? null,
+      deleted_at: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    })
+    store.invoice_lines.push(...lines)
+    store.invoice_party_snapshots.push({
+      id: makeId('party'),
+      tenant_id: helpRecordingIds.tenantId,
+      invoice_id: invoiceId,
+      patient_display_name: patientName,
+      patient_full_name: patientName,
+      billing_contact_name: patientName,
+      responsible_party_name: patientName,
+      billing_email: patient?.email ?? null,
+      deleted_at: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    })
+    store.invoice_issuer_snapshots.push({
+      id: makeId('issuer'),
+      tenant_id: helpRecordingIds.tenantId,
+      invoice_id: invoiceId,
+      practice_trading_name: 'Harbour Kids Therapy',
+      practice_legal_name: 'Harbour Kids Therapy',
+      practice_name: 'Harbour Kids Therapy',
+      practice_email: 'hello@harbourkids.example',
+      practice_phone: '0210003003',
+      bank_name: 'Example Bank',
+      bank_account_number: '123456789',
       deleted_at: null,
       created_at: nowIso(),
       updated_at: nowIso(),
@@ -376,11 +485,11 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
   if (fn === 'issue_invoice') {
     const invoice = (store.invoices ?? []).find((row) => row.id === args.target_invoice_id)
     if (!invoice) return { data: null, error: { message: 'Invoice not found.' } }
-    invoice.invoice_status = 'issued'
+    invoice.invoice_status = 'awaiting_payment'
     invoice.issued_at = nowIso()
     invoice.patient_link_visible = true
     invoice.updated_at = nowIso()
-    return { data: [{ invoice_id: invoice.id }], error: null }
+    return { data: [{ invoice_id: invoice.id, issued_invoice: true }], error: null }
   }
   if (fn === 'create_clinical_note_draft') {
     const noteId = makeId('note')
@@ -398,20 +507,108 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
     })
     store.clinical_note_versions.push({
       id: versionId,
+      tenant_id: args.target_tenant_id,
       clinical_note_id: noteId,
       free_text_content: args.free_text_content_input,
+      note_status: 'draft',
       deleted_at: null,
     })
+    const createdNote = store.clinical_notes.find((row) => row.id === noteId)
+    const encounter = (store.clinical_encounters ?? []).find((row) => row.id === args.clinical_encounter_id_input)
+    if (createdNote) {
+      createdNote.session_id = args.session_id_input ?? encounter?.session_id ?? createdNote.session_id ?? null
+      createdNote.clinical_encounter_id = args.clinical_encounter_id_input ?? createdNote.clinical_encounter_id ?? null
+      createdNote.note_status = 'draft'
+      createdNote.latest_version_id = versionId
+    }
+    const createdVersion = store.clinical_note_versions.find((row) => row.id === versionId)
+    if (createdVersion) createdVersion.version_number = 1
     return { data: [{ clinical_note_id: noteId, clinical_note_version_id: versionId }], error: null }
   }
-  if (fn === 'save_clinical_note_free_text_draft' || fn === 'finalise_clinical_note_version') {
+  if (fn === 'save_clinical_note_free_text_draft') {
+    const version = (store.clinical_note_versions ?? []).find((row) => row.id === args.target_note_version_id)
+    if (version) version.free_text_content = args.free_text_content_input ?? version.free_text_content
+    return { data: [{ ok: true }], error: null }
+  }
+  if (fn === 'finalise_clinical_note_version') {
+    const version = (store.clinical_note_versions ?? []).find((row) => row.id === args.target_note_version_id)
+    if (version) version.note_status = 'finalised'
+    const note = (store.clinical_notes ?? []).find((row) => row.id === version?.clinical_note_id || row.latest_version_id === args.target_note_version_id)
+    if (note) {
+      note.note_status = 'finalised'
+      note.finalised_at = nowIso()
+    }
     return { data: [{ ok: true }], error: null }
   }
   if (fn === 'record_payment') {
-    return { data: [{ payment_id: makeId('pay') }], error: null }
+    const paymentId = makeId('pay')
+    const amount = Number(args.amount_input ?? 0)
+    const invoice = (store.invoices ?? []).find((row) => row.id === args.primary_invoice_id_input)
+    store.payments.push({
+      id: paymentId,
+      tenant_id: args.target_tenant_id,
+      patient_id: args.patient_id_input ?? invoice?.patient_id ?? null,
+      financial_account_id: args.financial_account_id_input ?? null,
+      amount,
+      payment_status: 'allocated',
+      payment_date: args.payment_date_input ?? helpRecordingIds.today,
+      payment_method: args.payment_method_input ?? 'eft',
+      payer_name: args.payer_name_input ?? 'Harbour family',
+      payment_reference: args.payment_reference_input ?? null,
+      currency_code: args.currency_code_input ?? 'ZAR',
+      deleted_at: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    })
+    if (invoice) {
+      const nextBalance = Math.max(0, Number(invoice.balance_due ?? 0) - amount)
+      invoice.amount_paid = Number(invoice.amount_paid ?? 0) + amount
+      invoice.balance_due = nextBalance
+      invoice.payment_status = nextBalance === 0 ? 'paid' : 'partially_paid'
+      invoice.invoice_status = nextBalance === 0 ? 'paid' : 'partially_paid'
+      invoice.updated_at = nowIso()
+    }
+    return { data: [{ payment_id: paymentId, payment_status: 'allocated' }], error: null }
+  }
+  if (fn === 'create_document_upload_intent') {
+    const documentId = makeId('doc')
+    const objectPath = `help-recording/${documentId}.pdf`
+    store.document_files.push({
+      id: documentId,
+      tenant_id: args.target_tenant_id,
+      patient_id: args.target_patient_id ?? null,
+      document_category: args.target_document_category,
+      bucket_id: args.target_bucket_id,
+      object_path: objectPath,
+      original_filename: args.original_filename_input ?? 'statement.pdf',
+      content_type: args.content_type_input ?? 'application/pdf',
+      file_size_bytes: args.file_size_bytes_input ?? 0,
+      sharing_scope: args.sharing_scope_input ?? 'internal',
+      deleted_at: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    })
+    return { data: [{ document_file_id: documentId, bucket_id: args.target_bucket_id, object_path: objectPath }], error: null }
+  }
+  if (fn === 'finalise_document_upload') {
+    const document = (store.document_files ?? []).find((row) => row.id === args.target_document_file_id)
+    return { data: document ? [document] : [], error: document ? null : { message: 'Document upload could not be finalised.' } }
+  }
+  if (fn === 'archive_document_file') {
+    return { data: [{ ok: true }], error: null }
   }
   if (fn === 'save_practice_vat_setting') {
     return { data: { ok: true }, error: null }
+  }
+  if (fn === 'soft_delete_booking_procedures') {
+    const ids = Array.isArray(args.p_booking_procedure_ids) ? args.p_booking_procedure_ids : []
+    for (const procedure of store.booking_procedures ?? []) {
+      if (ids.includes(procedure.id)) procedure.deleted_at = nowIso()
+    }
+    return { data: [{ ok: true }], error: null }
+  }
+  if (fn === 'soft_delete_booking_note') {
+    return { data: [{ ok: true }], error: null }
   }
   return { data: [], error: null }
 }

@@ -2538,6 +2538,24 @@ a.ui-button:focus-visible {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
+.modal-card {
+  position: relative;
+  width: min(720px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid rgba(222, 223, 240, 0.95);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 22px 70px rgba(21, 18, 51, 0.26);
+}
+
+.modal-card > .modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
 .modal-header {
   position: sticky;
   top: 0;
