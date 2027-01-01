@@ -1,0 +1,70 @@
+# Practice Resources
+
+Practices can keep a library of files, links, videos and in-app lists, then share those items with patients.
+
+This change adds a migration file and an Edge Function. Neither has been applied or deployed.
+
+## What staff can do
+
+- Open **Resources** in the sidebar, after Finance and before Practice.
+- Search the library and filter by type or active/archived status.
+- Add, edit, archive and restore resources. Admin, therapist and receptionist can manage. Every tenant member, including finance, can view.
+- Copy a share link for a patient email.
+
+Resource types:
+
+| Type | What is stored | What a patient opens |
+| --- | --- | --- |
+| File | Private object in `practice-resources` | `/r/{token}` on the AlliDesk app |
+| Link | HTTPS URL | The URL itself |
+| Video | HTTPS URL, YouTube thumbnail when easy | The URL itself |
+| List | Plain text or checklist written in AlliDesk | `/r/{token}` on the AlliDesk app |
+
+## Sharing files without exposing the bucket
+
+The `practice-resources` bucket is private. Patients never receive a storage path or a long-lived public object URL.
+
+1. Each resource gets a 32-byte random share token.
+2. The database stores the token for staff copy-and-share, and a SHA-256 hash for lookup.
+3. File and list emails use `https://{app}/r/{token}`.
+4. That public page calls the `resource-share` Edge Function with the token.
+5. The function hashes the token, loads the matching active resource, and:
+   - for a file, returns a signed URL that expires after 120 seconds
+   - for a list, returns the title and body
+   - for a link or video, returns the original HTTPS URL
+6. Archived or unknown tokens return not found.
+
+Anonymous users cannot select `practice_resources` or read the bucket. Tenant RLS still applies to staff reads and writes. Storage paths must stay under `tenant/{tenant_id}/resources/{resource_id}/`.
+
+Deploy `resource-share` with JWT verification turned off, because patients are not signed in. The function still requires the project anon key, which the public page already has.
+
+## Plug into Feedback & Communication
+
+The composer is not on `main` yet, so this library does not send email. When that composer lands:
+
+```tsx
+import { ResourcePicker } from '../components/resources/ResourcePicker'
+import { renderResourcesEmailHtml, renderResourcesEmailText, type ShareableResource } from '../lib/resources'
+
+const [attachedResources, setAttachedResources] = useState<ShareableResource[]>([])
+
+<ResourcePicker
+  selectedIds={attachedResources.map((resource) => resource.id)}
+  onChange={setAttachedResources}
+/>
+```
+
+When sending, append the helpers to the branded email body:
+
+```ts
+const html = `${composerHtml}${renderResourcesEmailHtml(attachedResources)}`
+const text = `${composerText}\n\n${renderResourcesEmailText(attachedResources)}`
+```
+
+`ResourcePicker` returns each chosen resource with a `shareUrl`. Files and lists use the public `/r/{token}` route. Links and videos use their own HTTPS URL.
+
+## Apply later
+
+1. Apply `supabase/migrations/20270101151000_practice_resources.sql`.
+2. Deploy `supabase/functions/resource-share`.
+3. Confirm the public app origin is the same host patients will open, for example `https://app.allidesk.co.za`.

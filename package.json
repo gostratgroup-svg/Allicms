@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
-    "test": "node --experimental-strip-types --test src/lib/notifications/notifications.test.ts src/lib/invoicePdf.test.ts src/lib/priceListImport.test.ts src/lib/functionErrors.test.ts src/lib/website.test.ts src/lib/overviewTodos.test.ts src/lib/personalTodos.test.ts src/lib/patientHistory.test.ts src/lib/practiceReport.test.ts src/lib/sessionStatus.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/notifications/notifications.test.ts src/lib/invoicePdf.test.ts src/lib/priceListImport.test.ts src/lib/functionErrors.test.ts src/lib/website.test.ts src/lib/overviewTodos.test.ts src/lib/personalTodos.test.ts src/lib/patientHistory.test.ts src/lib/practiceReport.test.ts src/lib/sessionStatus.test.ts src/lib/resources.test.ts",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
