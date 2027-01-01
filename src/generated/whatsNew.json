@@ -1,7 +1,14 @@
 {
-  "generatedAt": "2027-01-01T19:05:35.466Z",
+  "generatedAt": "2027-01-01T19:16:11.265Z",
   "source": "git",
   "entries": [
+    {
+      "pr": 37,
+      "mergedAt": "2027-01-01T19:06:44.000Z",
+      "title": "Wrap-up issues the invoice",
+      "description": "Confirming the invoice in session wrap-up now issues it. The invoice is emailed or added to the statement from the practice billing settings, and Finance is no longer a required review step.",
+      "area": "Finance"
+    },
     {
       "pr": 38,
       "mergedAt": "2027-01-01T19:04:23.000Z",

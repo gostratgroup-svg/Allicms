@@ -102,6 +102,11 @@
     "description": "Staff can see when Patient Link onboarding is still outstanding, copy or send the link, and ask patients to complete practice forms during onboarding or a booking.",
     "area": "Patient Link"
   },
+  "37": {
+    "title": "Wrap-up issues the invoice",
+    "description": "Confirming the invoice in session wrap-up now issues it. The invoice is emailed or added to the statement from the practice billing settings, and Finance is no longer a required review step.",
+    "area": "Finance"
+  },
   "36": {
     "title": "Dialogs use the same close button",
     "description": "Pop-up windows now share one close button, and pressing Escape closes the ones that support it.",

@@ -273,7 +273,7 @@ export function createHelpRecordingClient(): SupabaseClient<Database> {
   return client as unknown as SupabaseClient<Database>
 }
 
-function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string, unknown>) {
+function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string, unknown>): { data: unknown; error: { message: string } | null } {
   if (fn === 'get_practice_setup_checklist') {
     return { data: { required: false, musts_done: true }, error: null }
   }
@@ -380,6 +380,58 @@ function handleRpc(store: Record<string, Row[]>, fn: string, args: Record<string
       }
     }
     return { data: [{ session_id: args.target_session_id }], error: null }
+  }
+  if (fn === 'prepare_wrap_up_invoice') {
+    const created = handleRpc(store, 'create_draft_invoice_from_session', { target_session_id: args.target_session_id })
+    if (created.error) return created
+    const createdRows = Array.isArray(created.data) ? created.data as Array<{ invoice_id?: string }> : []
+    const invoiceId = createdRows[0]?.invoice_id
+    const invoice = (store.invoices ?? []).find((row) => row.id === invoiceId)
+    const patient = (store.patients ?? []).find((row) => row.id === invoice?.patient_id)
+    const patientName = [patient?.first_name, patient?.last_name].filter(Boolean).join(' ') || 'Amina Cole'
+    const billingComplete = Boolean(patientName && (patient?.email || patient?.phone))
+    return {
+      data: [{
+        invoice_id: invoiceId,
+        invoice_status: invoice?.invoice_status ?? 'ready_to_confirm',
+        patient_name: patientName,
+        billing_complete: billingComplete,
+        billing_notice: billingComplete ? null : 'Billing details are incomplete.',
+      }],
+      error: null,
+    }
+  }
+  if (fn === 'confirm_and_issue_wrap_up_invoice') {
+    const invoice = (store.invoices ?? []).find((row) => row.id === args.target_invoice_id)
+    if (!invoice) return { data: null, error: { message: 'Invoice not found.' } }
+    const patient = (store.patients ?? []).find((row) => row.id === invoice.patient_id)
+    invoice.invoice_status = 'awaiting_payment'
+    invoice.invoice_number = invoice.invoice_number ?? 'INV-1102'
+    invoice.confirmed_at = nowIso()
+    invoice.issued_at = nowIso()
+    invoice.patient_link_visible = true
+    invoice.updated_at = nowIso()
+    const delivery = {
+      emailed: false,
+      recipient_email: patient?.email ?? null,
+      added_to_statement: true,
+      statement_month: 'January',
+    }
+    invoice.metadata = {
+      ...(invoice.metadata && typeof invoice.metadata === 'object' && !Array.isArray(invoice.metadata) ? invoice.metadata : {}),
+      delivery,
+    }
+    return {
+      data: [{
+        invoice_id: invoice.id,
+        invoice_number: invoice.invoice_number,
+        invoice_status: invoice.invoice_status,
+        confirmed_at: invoice.confirmed_at,
+        issued_at: invoice.issued_at,
+        delivery,
+      }],
+      error: null,
+    }
   }
   if (fn === 'create_draft_invoice_from_session') {
     const session = (store.sessions ?? []).find((row) => row.id === args.target_session_id)
