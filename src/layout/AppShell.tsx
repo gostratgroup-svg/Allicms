@@ -4,6 +4,7 @@ type AppShellProps = {
   sidebar: ReactNode
   topbar: ReactNode
   children: ReactNode
+  overlay?: ReactNode
   modals?: ReactNode
 }
 
@@ -12,9 +13,8 @@ type SidebarProps = {
 }
 
 type TopbarProps = {
-  eyebrow: string
-  eyebrowCase?: 'uppercase' | 'normal'
   title: string
+  titleAddon?: ReactNode
   actions?: ReactNode
 }
 
@@ -22,7 +22,7 @@ type MainContentProps = {
   children: ReactNode
 }
 
-export function AppShell({ sidebar, topbar, children, modals }: AppShellProps) {
+export function AppShell({ sidebar, topbar, children, overlay, modals }: AppShellProps) {
   return (
     <div className="app-shell">
       <aside className="sidebar">{sidebar}</aside>
@@ -30,6 +30,7 @@ export function AppShell({ sidebar, topbar, children, modals }: AppShellProps) {
         {topbar}
         {children}
       </main>
+      {overlay}
       {modals}
     </div>
   )
@@ -39,12 +40,12 @@ export function Sidebar({ children }: SidebarProps) {
   return <>{children}</>
 }
 
-export function Topbar({ eyebrow, eyebrowCase = 'uppercase', title, actions }: TopbarProps) {
+export function Topbar({ title, titleAddon, actions }: TopbarProps) {
   return (
     <header className="topbar">
-      <div>
-        <p className={eyebrowCase === 'normal' ? 'normal-case' : undefined}>{eyebrow}</p>
+      <div className="topbar-heading">
         <h1>{title}</h1>
+        {titleAddon}
       </div>
       {actions}
     </header>

@@ -3,12 +3,16 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, type ActiveRole, type Profile } from './auth/AuthContext'
 import { useAuthorization } from './auth/permissions'
 import { AppShell, MainContent, Sidebar, Topbar } from './layout/AppShell'
-import { TopbarNotice } from './components/TopbarNotice'
-import { FinanceIcon, RefreshIcon } from './components/icons'
+import { PracticeSidebar, practiceNavigationItems } from './layout/PracticeSidebar'
+import { AppNoticeStack } from './components/AppNoticeStack'
+import { NavIcon } from './components/NavIcon'
+import { SidebarPracticeClock } from './components/SidebarPracticeClock'
+import { RefreshIcon } from './components/icons'
 import { IconButton, ModalCloseButton, Tabs } from './components/ui'
 import { UserAccountMenu } from './components/UserAccountMenu'
-import { appNoticeEventName, type AppNotice } from './lib/appNotice'
-import { formatDateInTimeZone, formatDisplayDate, getPracticeTimeZone } from './lib/overview'
+import { appNoticeEventName, createAppNoticeId, type AppNotice } from './lib/appNotice'
+import { getStaffFirstName } from './lib/greeting'
+import { getPracticeTimeZone } from './lib/overview'
 import { OVERVIEW_REFRESH_STATE_EVENT, requestOverviewRefresh } from './lib/overviewRefresh'
 import { normalizeWebsite } from './lib/website'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
@@ -131,137 +135,6 @@ const navItems: Array<{ id: View; label: string; icon: string }> = [
   { id: 'finances', label: 'Finances', icon: 'coins' },
   { id: 'settings', label: 'Settings', icon: 'gear' },
 ]
-
-function NavIcon({ icon }: { icon: string }) {
-  const commonProps = {
-    width: 22,
-    height: 22,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.9,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  }
-
-  if (icon === 'home') {
-    return (
-      <svg {...commonProps}>
-        <path d="M4.5 10.7 12 4.4l7.5 6.3" />
-        <path d="M6.8 9.4v9.4h10.4V9.4" />
-        <path d="M10 18.8v-5h4v5" />
-      </svg>
-    )
-  }
-
-  if (icon === 'blocks') {
-    return (
-      <svg {...commonProps}>
-        <rect x="4.4" y="4.4" width="6.1" height="6.1" rx="1.4" />
-        <rect x="13.5" y="4.4" width="6.1" height="6.1" rx="1.4" />
-        <rect x="4.4" y="13.5" width="6.1" height="6.1" rx="1.4" />
-        <rect x="13.5" y="13.5" width="6.1" height="6.1" rx="1.4" />
-      </svg>
-    )
-  }
-
-  if (icon === 'person') {
-    return (
-      <svg {...commonProps}>
-        <circle cx="12" cy="8" r="3.1" />
-        <path d="M5.6 19.4c.6-3.4 3-5.3 6.4-5.3s5.8 1.9 6.4 5.3" />
-      </svg>
-    )
-  }
-
-  if (icon === 'coins') {
-    return <FinanceIcon />
-  }
-
-  if (icon === 'resources') {
-    return (
-      <svg {...commonProps}>
-        <path d="M5 7.2h9.2a2 2 0 0 1 2 2V19H7a2 2 0 0 1-2-2V7.2Z" />
-        <path d="M8.2 7.2V5.8A1.8 1.8 0 0 1 10 4h8.2A1.8 1.8 0 0 1 20 5.8V16" />
-        <path d="M8.4 11h5.2" />
-        <path d="M8.4 14.2h5.2" />
-      </svg>
-    )
-  }
-
-  if (icon === 'platform-dashboard') {
-    return (
-      <svg {...commonProps}>
-        <rect x="4" y="5" width="16" height="14" rx="2.2" />
-        <path d="M8 15v-4" />
-        <path d="M12 15V9" />
-        <path d="M16 15v-2" />
-      </svg>
-    )
-  }
-
-  if (icon === 'platform-tenants') {
-    return (
-      <svg {...commonProps}>
-        <path d="M5 19V8.4L12 4l7 4.4V19" />
-        <path d="M8.2 19v-7.4h7.6V19" />
-        <path d="M9.5 8.8h5" />
-      </svg>
-    )
-  }
-
-  if (icon === 'platform-subscriptions') {
-    return (
-      <svg {...commonProps}>
-        <rect x="4" y="6" width="16" height="12" rx="2.2" />
-        <path d="M4 10h16" />
-        <path d="M7.5 15h4.8" />
-        <path d="M15.7 15h.8" />
-      </svg>
-    )
-  }
-
-  if (icon === 'platform-support') {
-    return (
-      <svg {...commonProps}>
-        <path d="M6.2 14.5a6.2 6.2 0 1 1 11.6 0" />
-        <path d="M5.2 14.2v-2.4h2.5v4.8H5.9a.7.7 0 0 1-.7-.7v-1.7Z" />
-        <path d="M18.8 14.2v-2.4h-2.5v4.8h1.8a.7.7 0 0 0 .7-.7v-1.7Z" />
-        <path d="M16.4 16.6c-.7 1.4-2 2.1-4.4 2.1" />
-      </svg>
-    )
-  }
-
-  if (icon === 'platform-health') {
-    return (
-      <svg {...commonProps}>
-        <path d="M4 12h3.2l1.6-4.5 3 9 2.4-6.1 1.4 1.6H20" />
-        <path d="M5 19h14" />
-      </svg>
-    )
-  }
-
-  if (icon === 'platform-config') {
-    return (
-      <svg {...commonProps}>
-        <path d="M5 7h14" />
-        <path d="M5 12h14" />
-        <path d="M5 17h14" />
-        <circle cx="9" cy="7" r="1.7" />
-        <circle cx="15" cy="12" r="1.7" />
-        <circle cx="11" cy="17" r="1.7" />
-      </svg>
-    )
-  }
-
-  return (
-    <svg {...commonProps}>
-      <path d="M9.7 4.3 10.4 2h3.2l.7 2.3 2.1.9 2.1-1.1 2.3 2.3-1.1 2.1.9 2.1 2.3.7v3.2l-2.3.7-.9 2.1 1.1 2.1-2.3 2.3-2.1-1.1-2.1.9-.7 2.3h-3.2l-.7-2.3-2.1-.9-2.1 1.1-2.3-2.3 1.1-2.1-.9-2.1-2.3-.7v-3.2l2.3-.7.9-2.1-1.1-2.1 2.3-2.3 2.1 1.1 2.1-.9Z" />
-      <circle cx="12" cy="12" r="3.2" />
-    </svg>
-  )
-}
 
 const roles: Array<{
   role: Role
@@ -1521,29 +1394,12 @@ function getResolvedRoleLabel(activeRole: ActiveRole) {
   return 'Authenticated'
 }
 
-function getRouteIcon(path: string) {
-  if (path === '/overview') return 'home'
-  if (path === '/bookings') return 'blocks'
-  if (path === '/patients') return 'person'
-  if (path === '/finance') return 'coins'
-  if (path === '/resources') return 'resources'
-  if (path === '/settings') return 'gear'
-  if (path === '/practice') return 'blocks'
-  return 'blocks'
-}
-
-const practiceNavigationItems = [
-  { path: '/practice/profile', label: 'Practice Setup' },
-  { path: '/practice/report', label: 'Practice Report' },
-]
-
 function App() {
   const { user, profile, tenantMemberships, activeTenant, activeRole, selectActiveTenant, signOut } = useAuth()
   const authorization = useAuthorization()
   const location = useLocation()
   const navigate = useNavigate()
   const [view, setView] = useState<View>('overview')
-  const [practiceNavigationOpen, setPracticeNavigationOpen] = useState(() => location.pathname.startsWith('/practice') || location.pathname === '/finance/price-lists' || location.pathname === '/settings')
   const [query, setQuery] = useState('')
   const [patientRecords, setPatientRecords] = useState<Patient[]>(() => loadLocalState(localStateKeys.patients, patients, legacyLocalStateKeys.patients))
   const [calendarSessionRecords, setCalendarSessionRecords] = useState<CalendarSession[]>(() => loadLocalState(localStateKeys.bookings, weekSessions, legacyLocalStateKeys.bookings))
@@ -1554,7 +1410,8 @@ function App() {
   const [practiceLocationRecords, setPracticeLocationRecords] = useState(practiceLocations)
   const [procedurePriceLists, setProcedurePriceLists] = useState(billingPriceListDefaults)
   const [procedurePriceRecords, setProcedurePriceRecords] = useState(billingCodeDefaults)
-  const [topNotice, setTopNotice] = useState<AppNotice | null>(null)
+  const [topNotices, setTopNotices] = useState<AppNotice[]>([])
+  const noticeTimers = useRef(new Map<string, number>())
   const [overviewRefreshing, setOverviewRefreshing] = useState(false)
   const patientLinkMatch = getPatientLinkRoute()
   const currentDayIso = useLocalTodayIso()
@@ -1574,8 +1431,6 @@ function App() {
     item.showInNav !== false
     && (item.path === '/practice' ? visiblePracticeNavigationItems.length > 0 : authorization.canAccess(item.accessArea))
   ))
-  const practiceNavigationActive = practiceNavigationItems.some((item) => item.path === location.pathname)
-
   const openNewSession = (slot?: SessionSlot) => {
     const params = new URLSearchParams({ new: '1' })
     if (slot?.date) params.set('date', slot.date)
@@ -1585,14 +1440,12 @@ function App() {
   }
 
   useEffect(() => {
-    if (!topNotice) return
-    const timer = window.setTimeout(() => setTopNotice(null), 6500)
-    return () => window.clearTimeout(timer)
-  }, [topNotice])
-
-  useEffect(() => {
-    if (practiceNavigationActive) setPracticeNavigationOpen(true)
-  }, [practiceNavigationActive])
+    const timers = noticeTimers.current
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer))
+      timers.clear()
+    }
+  }, [])
 
   useEffect(() => {
     if (!isResolvedSuperAdmin) return
@@ -1605,7 +1458,17 @@ function App() {
     const handleNotice = (event: Event) => {
       const notice = (event as CustomEvent<AppNotice>).detail
       if (!notice?.message) return
-      setTopNotice(notice)
+      const id = notice.id ?? createAppNoticeId()
+      setTopNotices((current) => [...current, { ...notice, id }].slice(-4))
+      if (notice.tone === 'success') {
+        const existing = noticeTimers.current.get(id)
+        if (existing) window.clearTimeout(existing)
+        const timer = window.setTimeout(() => {
+          setTopNotices((current) => current.filter((item) => item.id !== id))
+          noticeTimers.current.delete(id)
+        }, 5200)
+        noticeTimers.current.set(id, timer)
+      }
     }
     window.addEventListener(appNoticeEventName, handleNotice)
     return () => window.removeEventListener(appNoticeEventName, handleNotice)
@@ -1883,129 +1746,105 @@ function App() {
     }
   }
 
-  const sidebar = (
+  const sidebar = isResolvedSuperAdmin ? (
     <Sidebar>
       <div className="brand">
         <img src="/assets/AlliDesk_Main_App_logo.png" alt="AlliDesk" className="brand-logo" />
       </div>
 
-      <nav className={`main-nav ${isResolvedSuperAdmin ? 'platform-nav' : ''}`} aria-label={isResolvedSuperAdmin ? 'Platform navigation' : 'Main navigation'}>
-        {isResolvedSuperAdmin ? (
-          <>
-            <NavLink
-              className={() => (location.pathname === '/super-admin' || location.pathname.startsWith('/super-admin/tenants/') ? 'active' : '')}
-              to="/super-admin"
-            >
-              <span className="nav-icon" aria-hidden="true">
-                <NavIcon icon="platform-tenants" />
-              </span>
-              <span className="nav-copy">
-                <strong>Practices</strong>
-              </span>
-            </NavLink>
-            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/users">
-              <span className="nav-icon" aria-hidden="true">
-                <NavIcon icon="person" />
-              </span>
-              <span className="nav-copy">
-                <strong>Users</strong>
-              </span>
-            </NavLink>
-            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/tickets">
-              <span className="nav-icon" aria-hidden="true">
-                <NavIcon icon="platform-support" />
-              </span>
-              <span className="nav-copy">
-                <strong>Tickets</strong>
-              </span>
-            </NavLink>
-            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/plans">
-              <span className="nav-icon" aria-hidden="true">
-                <NavIcon icon="platform-subscriptions" />
-              </span>
-              <span className="nav-copy">
-                <strong>Plans</strong>
-              </span>
-            </NavLink>
-            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/health">
-              <span className="nav-icon" aria-hidden="true">
-                <NavIcon icon="platform-health" />
-              </span>
-              <span className="nav-copy">
-                <strong>Health</strong>
-              </span>
-            </NavLink>
-          </>
-        ) : (
-          visibleAppRoutes.map((item) => item.path === '/practice' ? (
-            <div className={`practice-nav-section${practiceNavigationActive ? ' active' : ''}`} key={item.path}>
-              <button
-                className={`practice-nav-toggle${practiceNavigationActive ? ' active' : ''}`}
-                type="button"
-                aria-expanded={practiceNavigationOpen}
-                aria-controls="practice-navigation-submenu"
-                onClick={() => setPracticeNavigationOpen((current) => !current)}
-              >
-                <span className="nav-icon" aria-hidden="true"><NavIcon icon={getRouteIcon(item.path)} /></span>
-                <span>Practice</span>
-                <span className="practice-nav-chevron" aria-hidden="true" />
-              </button>
-              {practiceNavigationOpen && (
-                <div className="practice-subnav" id="practice-navigation-submenu">
-                  {visiblePracticeNavigationItems.map((child) => (
-                    <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to={child.path} key={child.path}>
-                      {child.label}
-                    </NavLink>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to={item.path} key={item.path}>
-              <span className="nav-icon" aria-hidden="true">
-                <NavIcon icon={getRouteIcon(item.path)} />
-              </span>
-              {item.label}
-            </NavLink>
-          ))
-        )}
+      <nav className="main-nav platform-nav" aria-label="Platform navigation">
+        <NavLink
+          className={() => (location.pathname === '/super-admin' || location.pathname.startsWith('/super-admin/tenants/') ? 'active' : '')}
+          to="/super-admin"
+        >
+          <span className="nav-icon" aria-hidden="true">
+            <NavIcon icon="platform-tenants" />
+          </span>
+          <span className="nav-copy">
+            <strong>Practices</strong>
+          </span>
+        </NavLink>
+        <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/users">
+          <span className="nav-icon" aria-hidden="true">
+            <NavIcon icon="person" />
+          </span>
+          <span className="nav-copy">
+            <strong>Users</strong>
+          </span>
+        </NavLink>
+        <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/tickets">
+          <span className="nav-icon" aria-hidden="true">
+            <NavIcon icon="platform-support" />
+          </span>
+          <span className="nav-copy">
+            <strong>Tickets</strong>
+          </span>
+        </NavLink>
+        <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/plans">
+          <span className="nav-icon" aria-hidden="true">
+            <NavIcon icon="platform-subscriptions" />
+          </span>
+          <span className="nav-copy">
+            <strong>Plans</strong>
+          </span>
+        </NavLink>
+        <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/health">
+          <span className="nav-icon" aria-hidden="true">
+            <NavIcon icon="platform-health" />
+          </span>
+          <span className="nav-copy">
+            <strong>Health</strong>
+          </span>
+        </NavLink>
       </nav>
 
-      <UserAccountMenu
-        displayName={identityDisplayName}
-        email={user?.email}
-        roleLabel={resolvedRoleLabel}
-        workspaceName={identityContextLabel}
-        onLogout={() => void signOut()}
-      />
+      <div className="sidebar-footer">
+        <SidebarPracticeClock
+          practiceName={identityContextLabel}
+          timeZone={getPracticeTimeZone(activeTenant?.time_zone)}
+        />
+        <UserAccountMenu
+          displayName={identityDisplayName}
+          email={user?.email}
+          roleLabel={resolvedRoleLabel}
+          workspaceName={identityContextLabel}
+          onLogout={() => void signOut()}
+        />
+      </div>
     </Sidebar>
+  ) : (
+    <PracticeSidebar
+      pathname={location.pathname}
+      routes={visibleAppRoutes}
+      practiceItems={visiblePracticeNavigationItems}
+      practiceName={identityContextLabel}
+      timeZone={getPracticeTimeZone(activeTenant?.time_zone)}
+      displayName={identityDisplayName}
+      email={user?.email}
+      roleLabel={resolvedRoleLabel}
+      workspaceName={identityContextLabel}
+      onLogout={() => void signOut()}
+    />
   )
 
+  const showOverviewRefresh = !isResolvedSuperAdmin && location.pathname === '/overview'
   const topbar = (
     <Topbar
-      eyebrow={isResolvedSuperAdmin ? `${resolvedRoleLabel} · ${identityContextLabel}` : `${resolvedRoleLabel} - ${identityContextLabel}`}
-      eyebrowCase={isResolvedSuperAdmin ? 'uppercase' : 'normal'}
       title={isResolvedSuperAdmin ? (location.pathname.startsWith('/super-admin/tenants/') ? 'Practice support' : 'Super Admin') : activeRoute.title}
+      titleAddon={showOverviewRefresh ? (
+        <IconButton
+          className="topbar-refresh"
+          label="Refresh overview"
+          title="Refresh"
+          spinning={overviewRefreshing}
+          disabled={overviewRefreshing}
+          onClick={() => requestOverviewRefresh()}
+        >
+          <RefreshIcon size={16} />
+        </IconButton>
+      ) : undefined}
       actions={(
         <div className="topbar-actions">
-          <TopbarNotice
-            notice={topNotice}
-            onDismiss={() => setTopNotice(null)}
-          />
-          {!isResolvedSuperAdmin && location.pathname === '/overview' && (
-            <div className="topbar-overview-date">
-              <span>{formatDisplayDate(formatDateInTimeZone(new Date(), getPracticeTimeZone(activeTenant?.time_zone)), getPracticeTimeZone(activeTenant?.time_zone))}</span>
-              <IconButton
-                label="Refresh overview"
-                title="Refresh"
-                spinning={overviewRefreshing}
-                disabled={overviewRefreshing}
-                onClick={() => requestOverviewRefresh()}
-              >
-                <RefreshIcon size={16} />
-              </IconButton>
-            </div>
-          )}
           {canSwitchTenant && (
             <label className="tenant-switcher" aria-label="Switch active tenant">
               <span>Workspace</span>
@@ -2018,6 +1857,18 @@ function App() {
               </select>
             </label>
           )}
+          <AppNoticeStack
+            notices={topNotices}
+            firstName={getStaffFirstName(profile?.first_name, identityDisplayName)}
+            timeZone={getPracticeTimeZone(activeTenant?.time_zone)}
+            showGreeting={!isResolvedSuperAdmin}
+            onDismissNotice={(id) => {
+              const timer = noticeTimers.current.get(id)
+              if (timer) window.clearTimeout(timer)
+              noticeTimers.current.delete(id)
+              setTopNotices((current) => current.filter((notice) => notice.id !== id))
+            }}
+          />
         </div>
       )}
     />
@@ -5906,6 +5757,7 @@ function Settings({
     setGuides((items) => items.map((item) => (item.id === id ? { ...item, [field]: value, updatedAt: appTodayIso } : item)))
   }
   const [whatsNewItems, setWhatsNewItems] = useState([
+    { id: 'update-shell', title: 'Practice workspace layout', version: '0.9.4', summary: 'The practice name and clock sit at the bottom of the sidebar, page titles stay clear, and notices plus a short greeting appear in the top right.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-resources', title: 'Practice resources', version: '0.9.3', summary: 'Practices can keep files, links, videos and lists in Resources, then copy a share link for patients.', releaseDate: '2027-01-01', visibleToRoles: 'Admin, Therapist, Receptionist, Finance' },
     { id: 'update-onboarding', title: 'Practice onboarding', version: '0.9.2', summary: 'New practices receive an invite to finish their details, then complete branding, banking, VAT, and price lists on first login.', releaseDate: '2026-12-29', visibleToRoles: 'Admin' },
     { id: 'update-email-2', title: 'Patient Link codes and invoice emails', version: '0.9.1', summary: 'Patient Link can email a verification code, and issued invoices can be emailed with the PDF attached.', releaseDate: '2026-12-29', visibleToRoles: 'Admin, Finance, Receptionist' },
