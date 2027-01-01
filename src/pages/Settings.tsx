@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { PasswordInput } from '../components/PasswordInput'
 import { Button, Card, StatusBadge } from '../components/ui'
@@ -7,6 +7,7 @@ import {
   getPasswordConfirmationError,
   getPasswordPolicyError,
 } from '../lib/passwordPolicy'
+import { showSuccessNotice } from '../lib/appNotice'
 
 export function SettingsPage() {
   return (
@@ -24,6 +25,10 @@ export function PasswordSecuritySection() {
   const [errorMessage, setErrorMessage] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (successMessage) showSuccessNotice(successMessage)
+  }, [successMessage])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -129,12 +134,6 @@ export function PasswordSecuritySection() {
         {errorMessage && (
           <div className="login-error" role="alert">
             {errorMessage}
-          </div>
-        )}
-
-        {successMessage && (
-          <div className="login-success" role="status">
-            {successMessage}
           </div>
         )}
 

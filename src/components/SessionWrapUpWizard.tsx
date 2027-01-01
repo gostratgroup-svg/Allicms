@@ -1,0 +1,930 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useAuth } from '../auth/AuthContext'
+import { useAuthorization } from '../auth/permissions'
+import { ResourcePicker } from './resources/ResourcePicker'
+import { Button, ModalCloseButton } from './ui'
+import type { Database, Json } from '../lib/database.types'
+import {
+  confirmableInvoiceStatuses,
+  editableInvoiceStatuses,
+  getFriendlyInvoiceError,
+  getInvoiceDraftForm,
+  getInvoiceLineDraft,
+  validateInvoiceReadyToConfirm,
+  type InvoiceConfirmDetail,
+} from '../lib/invoiceConfirm'
+import {
+  previewFeedbackEmail,
+  resolveFeedbackRecipient,
+  sendFeedbackCommunication,
+} from '../lib/feedbackCommunication'
+import { formatMoney } from '../lib/overview'
+import { buildPersonalTodoInsert, personalTodoSaveErrorMessage } from '../lib/personalTodos'
+import {
+  isEditableProcessNoteStatus,
+  loadClinicalNoteForSession,
+  saveClinicalNoteComposer,
+  skipProcessNoteForSession,
+} from '../lib/processNotes'
+import { renderResourcesEmailText, type ShareableResource } from '../lib/resources'
+import {
+  WRAP_UP_STEP_LABELS,
+  appendResourcesToFeedbackBody,
+  fromDateTimeLocal,
+  invoiceDestinationLabel,
+  isInvoiceConfirmed,
+  toDateTimeLocal,
+  wrapUpStepNumber,
+  type WrapUpStep,
+} from '../lib/sessionWrapUp'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
+
+type SessionRow = Database['public']['Tables']['sessions']['Row']
+type BookingRow = Database['public']['Tables']['bookings']['Row']
+type PatientRow = Database['public']['Tables']['patients']['Row']
+type ResponsiblePartyRow = Database['public']['Tables']['responsible_parties']['Row']
+type InvoiceRow = Database['public']['Tables']['invoices']['Row']
+type InvoiceLineRow = Database['public']['Tables']['invoice_lines']['Row']
+type ClinicalNoteRow = Database['public']['Tables']['clinical_notes']['Row']
+type ClinicalNoteVersionRow = Database['public']['Tables']['clinical_note_versions']['Row']
+
+const attendanceOutcomes = ['attended', 'partial_attendance']
+const sessionOutcomes = ['completed_as_planned', 'completed_with_changes', 'follow_up_required', 'report_required', 'feedback_required', 'referred_on']
+
+export type WrapUpTodoDraft = {
+  id: string
+  title: string
+  dueDate: string
+}
+
+export type SessionWrapUpPreview = {
+  patientName: string
+  practiceName: string
+  recipientEmail: string | null
+  destination: string
+  invoiceLines: Array<{
+    id: string
+    procedure_name: string
+    procedure_code: string | null
+    quantity: number
+    unit_price: number
+    line_total: number
+  }>
+  invoiceTotal: number
+  processNote?: string
+  startStep?: WrapUpStep
+}
+
+type SessionWrapUpWizardProps = {
+  sessionId?: string
+  bookingId?: string | null
+  preview?: SessionWrapUpPreview
+  queueLabel?: string
+  hasNextSession?: boolean
+  onClose: () => void
+  onNextSession?: () => void
+  onSessionCompleted?: (session: Pick<SessionRow, 'id' | 'booking_id' | 'session_status'>) => void
+  onInvoiceChange?: (invoice: Pick<InvoiceRow, 'id' | 'session_id' | 'patient_id' | 'invoice_status' | 'payment_status' | 'balance_due' | 'invoice_date' | 'confirmed_at' | 'issued_at'>) => void
+  onClinicalNoteChange?: (note: Pick<ClinicalNoteRow, 'booking_id' | 'session_id' | 'note_type' | 'note_status'>) => void
+  onProcessNoteSkipChange?: (sessionId: string) => void
+}
+
+type LineEdit = {
+  id: string
+  quantity: string
+  unitPrice: string
+}
+
+function formatLabel(value: string) {
+  return value.replaceAll('_', ' ')
+}
+
+function friendlySessionError(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message : fallback
+  if (message.includes('Not allowed')) return 'Your current role is not allowed to perform this session action.'
+  if (message.includes('At least one active billable')) return 'At least one billable delivered procedure is required before completion.'
+  if (message.includes('Actual start and end')) return 'Actual start and end times are required, and the end time must be after the start time.'
+  return getFriendlyInvoiceError(error, message || fallback)
+}
+
+export function SessionWrapUpWizard({
+  sessionId,
+  bookingId,
+  preview,
+  queueLabel,
+  hasNextSession = false,
+  onClose,
+  onNextSession,
+  onSessionCompleted,
+  onInvoiceChange,
+  onClinicalNoteChange,
+  onProcessNoteSkipChange,
+}: SessionWrapUpWizardProps) {
+  const { activeTenant, profile, user } = useAuth()
+  const authorization = useAuthorization()
+  const previewMode = Boolean(preview)
+  const canCompleteSession = previewMode || authorization.hasRole('admin', 'therapist')
+  const canConfirmInvoice = previewMode || authorization.hasRole('admin', 'finance')
+  const canManageFinance = previewMode || authorization.hasPermission('tenant.finance.manage')
+  const canWriteProcessNote = previewMode || (authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin)
+  const canCreateFeedback = previewMode || (authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin)
+  const practiceName = preview?.practiceName || activeTenant?.trading_name || activeTenant?.practice_name || 'Practice'
+
+  const [step, setStep] = useState<WrapUpStep>(preview?.startStep ?? 'invoice')
+  const [loading, setLoading] = useState(!previewMode)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false)
+  const [session, setSession] = useState<SessionRow | null>(null)
+  const [booking, setBooking] = useState<BookingRow | null>(null)
+  const [patient, setPatient] = useState<PatientRow | null>(null)
+  const [contacts, setContacts] = useState<ResponsiblePartyRow[]>([])
+  const [invoiceDetail, setInvoiceDetail] = useState<InvoiceConfirmDetail | null>(null)
+  const [billingMetadata, setBillingMetadata] = useState<Json | null>(null)
+  const [clinicalNote, setClinicalNote] = useState<ClinicalNoteRow | null>(null)
+  const [clinicalNoteVersion, setClinicalNoteVersion] = useState<ClinicalNoteVersionRow | null>(null)
+  const [actualStartAt, setActualStartAt] = useState('2027-01-01T14:00')
+  const [actualEndAt, setActualEndAt] = useState('2027-01-01T15:00')
+  const [attendanceOutcome, setAttendanceOutcome] = useState('attended')
+  const [sessionOutcome, setSessionOutcome] = useState('completed_as_planned')
+  const [lineEdits, setLineEdits] = useState<LineEdit[]>([])
+  const [processNote, setProcessNote] = useState(preview?.processNote ?? '')
+  const [processNoteLocked, setProcessNoteLocked] = useState(false)
+  const [feedbackSubject, setFeedbackSubject] = useState('')
+  const [feedbackBody, setFeedbackBody] = useState('')
+  const [attachedResources, setAttachedResources] = useState<ShareableResource[]>([])
+  const [resourcesOpen, setResourcesOpen] = useState(false)
+  const [todoTitle, setTodoTitle] = useState('')
+  const [todoDueDate, setTodoDueDate] = useState('')
+  const [todos, setTodos] = useState<WrapUpTodoDraft[]>([])
+  const [sessionCompleted, setSessionCompleted] = useState(Boolean(previewMode))
+  const [invoiceConfirmed, setInvoiceConfirmed] = useState(false)
+  const [invoiceWaitingFinance, setInvoiceWaitingFinance] = useState(false)
+  const [noteResult, setNoteResult] = useState<'saved' | 'skipped' | ''>('')
+  const [emailResult, setEmailResult] = useState<'sent' | 'skipped' | 'saved' | ''>('')
+  const [savedTodoCount, setSavedTodoCount] = useState(0)
+  const startedRef = useRef(false)
+  const dialogRef = useRef<HTMLElement>(null)
+
+  const patientName = preview?.patientName
+    || (patient ? `${patient.preferred_name?.trim() || patient.first_name} ${patient.last_name}`.trim() : 'Patient')
+  const recipient = preview
+    ? { email: preview.recipientEmail, recipientType: 'patient' as const }
+    : patient
+      ? resolveFeedbackRecipient(patient, contacts)
+      : { email: null, recipientType: 'patient' as const }
+  const destination = preview?.destination ?? invoiceDestinationLabel({
+    billingMetadata,
+    recipientEmail: invoiceDetail?.partySnapshot?.billing_email || recipient.email,
+  })
+  const invoiceLines = preview?.invoiceLines ?? (invoiceDetail?.lines ?? []).map((line) => ({
+    id: line.id,
+    procedure_name: line.procedure_name,
+    procedure_code: line.procedure_code,
+    quantity: Number(line.quantity),
+    unit_price: Number(line.unit_price),
+    line_total: Number(line.line_total),
+  }))
+  const invoiceTotal = preview?.invoiceTotal ?? Number(invoiceDetail?.invoice.total_amount ?? 0)
+  const invoiceEditable = Boolean(
+    canManageFinance
+    && invoiceDetail
+    && editableInvoiceStatuses.includes(invoiceDetail.invoice.invoice_status),
+  )
+  const previewEmail = useMemo(() => previewFeedbackEmail({
+    practiceName,
+    subject: feedbackSubject.trim() || 'Message from your practice',
+    body: appendResourcesToFeedbackBody(feedbackBody.trim() || ' ', renderResourcesEmailText(attachedResources)) || ' ',
+  }), [attachedResources, feedbackBody, feedbackSubject, practiceName])
+
+  const unsavedInput = Boolean(
+    (step === 'note' && processNote.trim() && noteResult !== 'saved')
+    || (step === 'feedback' && (feedbackSubject.trim() || feedbackBody.trim() || attachedResources.length) && !emailResult)
+    || (step === 'todos' && (todoTitle.trim() || todos.length) && savedTodoCount === 0)
+    || (step === 'invoice' && detailsOpen),
+  )
+
+  const loadInvoiceDetail = async (invoiceId: string, tenantId: string) => {
+    if (!supabase) throw new Error('Finance records are unavailable.')
+    const [invoiceResult, lineResult, partyResult, issuerResult] = await Promise.all([
+      supabase.from('invoices').select('*').eq('id', invoiceId).eq('tenant_id', tenantId).is('deleted_at', null).single(),
+      supabase.from('invoice_lines').select('*').eq('invoice_id', invoiceId).eq('tenant_id', tenantId).is('deleted_at', null).order('line_order'),
+      supabase.from('invoice_party_snapshots').select('*').eq('invoice_id', invoiceId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle(),
+      supabase.from('invoice_issuer_snapshots').select('*').eq('invoice_id', invoiceId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle(),
+    ])
+    if (invoiceResult.error) throw invoiceResult.error
+    if (lineResult.error) throw lineResult.error
+    if (partyResult.error) throw partyResult.error
+    if (issuerResult.error) throw issuerResult.error
+    const detail: InvoiceConfirmDetail = {
+      invoice: invoiceResult.data as InvoiceRow,
+      lines: (lineResult.data ?? []) as InvoiceLineRow[],
+      partySnapshot: partyResult.data ?? null,
+      issuerSnapshot: issuerResult.data ?? null,
+    }
+    setInvoiceDetail(detail)
+    setLineEdits(detail.lines.map((line) => ({
+      id: line.id,
+      quantity: String(line.quantity),
+      unitPrice: String(line.unit_price),
+    })))
+    if (isInvoiceConfirmed(detail.invoice.invoice_status)) setInvoiceConfirmed(true)
+    onInvoiceChange?.(detail.invoice)
+    return detail
+  }
+
+  const ensureDraftInvoice = async (targetSessionId: string, tenantId: string) => {
+    if (!supabase) throw new Error('Finance records are unavailable.')
+    const existing = await supabase
+      .from('invoices')
+      .select('id, invoice_status')
+      .eq('tenant_id', tenantId)
+      .eq('session_id', targetSessionId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (existing.error) throw existing.error
+    if (existing.data?.id && !['cancelled', 'voided'].includes(existing.data.invoice_status)) {
+      return loadInvoiceDetail(existing.data.id, tenantId)
+    }
+    const draftResult = await supabase.rpc('create_draft_invoice_from_session', { target_session_id: targetSessionId })
+    if (draftResult.error) throw draftResult.error
+    const draftRow = draftResult.data?.[0]
+    if (!draftRow?.invoice_id) throw new Error('The invoice could not be created from the delivered services.')
+    return loadInvoiceDetail(draftRow.invoice_id, tenantId)
+  }
+
+  const completeSessionIfNeeded = async (
+    currentSession: SessionRow,
+    currentBooking: BookingRow | null,
+    times?: { startAt: string; endAt: string; attendance: string; outcome: string },
+  ) => {
+    if (!supabase) throw new Error('The session could not be completed.')
+    if (currentSession.session_status === 'completed') {
+      setSessionCompleted(true)
+      return currentSession
+    }
+    if (!canCompleteSession) throw new Error('Your current role cannot complete this session.')
+    const startValue = times?.startAt || actualStartAt || toDateTimeLocal(currentBooking?.start_at ?? currentSession.scheduled_start_at)
+    const endValue = times?.endAt || actualEndAt || toDateTimeLocal(currentBooking?.end_at ?? currentSession.scheduled_end_at)
+    const attendanceValue = times?.attendance || attendanceOutcome
+    const outcomeValue = times?.outcome || sessionOutcome
+    const start = startValue ? new Date(startValue) : null
+    const end = endValue ? new Date(endValue) : null
+    if (!start || Number.isNaN(start.getTime())) throw new Error('Actual start time is required.')
+    if (!end || Number.isNaN(end.getTime())) throw new Error('Actual end time is required.')
+    if (end <= start) throw new Error('Actual end must be after actual start.')
+
+    const result = await supabase.rpc('complete_session', {
+      target_session_id: currentSession.id,
+      actual_start_at_input: fromDateTimeLocal(startValue),
+      actual_end_at_input: fromDateTimeLocal(endValue),
+      attendance_outcome_input: attendanceValue,
+      session_outcome_input: outcomeValue,
+    })
+    if (result.error) throw new Error(result.error.message)
+    const rpcRow = result.data?.[0]
+    if (rpcRow?.session_status !== 'completed' && currentSession.session_status !== 'completed') {
+      throw new Error('The session could not be completed.')
+    }
+    const refreshed = await supabase.from('sessions').select('*').eq('id', currentSession.id).single()
+    if (refreshed.error) throw new Error(refreshed.error.message)
+    const nextSession = refreshed.data as SessionRow
+    setSession(nextSession)
+    setSessionCompleted(true)
+    onSessionCompleted?.({ id: nextSession.id, booking_id: nextSession.booking_id, session_status: 'completed' })
+    return nextSession
+  }
+
+  useEffect(() => {
+    if (previewMode) {
+      setLoading(false)
+      setSessionCompleted(true)
+      setInvoiceConfirmed(preview?.startStep !== 'invoice' && preview?.startStep !== undefined)
+      return
+    }
+    if (startedRef.current) return
+    startedRef.current = true
+    let cancelled = false
+
+    const start = async () => {
+      if (!supabase || !isSupabaseConfigured || !activeTenant?.id || (!sessionId && !bookingId)) {
+        setError('This session wrap-up could not be opened.')
+        setLoading(false)
+        return
+      }
+      setLoading(true)
+      setError('')
+      try {
+        const tenantId = activeTenant.id
+        let nextSession: SessionRow | null = null
+        if (sessionId) {
+          const sessionResult = await supabase.from('sessions').select('*').eq('id', sessionId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle()
+          if (sessionResult.error) throw new Error(sessionResult.error.message)
+          nextSession = sessionResult.data as SessionRow | null
+        } else if (bookingId) {
+          const sessionResult = await supabase.from('sessions').select('*').eq('booking_id', bookingId).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle()
+          if (sessionResult.error) throw new Error(sessionResult.error.message)
+          nextSession = sessionResult.data as SessionRow | null
+        }
+        if (!nextSession) throw new Error('This session could not be found.')
+
+        const [bookingResult, patientResult, billingResult] = await Promise.all([
+          supabase.from('bookings').select('*').eq('id', nextSession.booking_id).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle(),
+          supabase.from('patients').select('*').eq('id', nextSession.patient_id).eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle(),
+          supabase.from('billing_settings').select('metadata').eq('tenant_id', tenantId).is('deleted_at', null).maybeSingle(),
+        ])
+        if (bookingResult.error) throw new Error(bookingResult.error.message)
+        if (patientResult.error) throw new Error(patientResult.error.message)
+        if (billingResult.error) throw new Error(billingResult.error.message)
+        const nextBooking = bookingResult.data as BookingRow | null
+        const nextPatient = patientResult.data as PatientRow | null
+        if (!nextPatient) throw new Error('This patient could not be found.')
+
+        const contactsResult = await supabase
+          .from('responsible_parties')
+          .select('*')
+          .eq('tenant_id', tenantId)
+          .eq('patient_id', nextPatient.id)
+          .is('deleted_at', null)
+        if (contactsResult.error) throw new Error(contactsResult.error.message)
+
+        if (cancelled) return
+        setSession(nextSession)
+        setBooking(nextBooking)
+        setPatient(nextPatient)
+        setContacts((contactsResult.data ?? []) as ResponsiblePartyRow[])
+        setBillingMetadata((billingResult.data as { metadata: Json } | null)?.metadata ?? null)
+        const startAt = toDateTimeLocal(nextSession.actual_start_at) || toDateTimeLocal(nextBooking?.start_at ?? nextSession.scheduled_start_at)
+        const endAt = toDateTimeLocal(nextSession.actual_end_at) || toDateTimeLocal(nextBooking?.end_at ?? nextSession.scheduled_end_at)
+        const attendance = nextSession.attendance_outcome === 'not_recorded' || !nextSession.attendance_outcome ? 'attended' : nextSession.attendance_outcome
+        const outcome = nextSession.session_outcome || 'completed_as_planned'
+        setActualStartAt(startAt)
+        setActualEndAt(endAt)
+        setAttendanceOutcome(attendance)
+        setSessionOutcome(outcome)
+
+        const completedSession = await completeSessionIfNeeded(nextSession, nextBooking, {
+          startAt,
+          endAt,
+          attendance,
+          outcome,
+        })
+        if (canConfirmInvoice || canManageFinance || authorization.hasPermission('tenant.finance.view')) {
+          try {
+            await ensureDraftInvoice(completedSession.id, tenantId)
+          } catch (invoiceError) {
+            setError(friendlySessionError(invoiceError, 'The draft invoice could not be prepared.'))
+          }
+        } else {
+          setInvoiceWaitingFinance(true)
+        }
+
+        if (canWriteProcessNote) {
+          const loaded = await loadClinicalNoteForSession(supabase, tenantId, completedSession.id, 'process_note')
+          if (cancelled) return
+          setClinicalNote(loaded.note)
+          setClinicalNoteVersion(loaded.version)
+          setProcessNote(loaded.body)
+          setProcessNoteLocked(Boolean(loaded.note && !isEditableProcessNoteStatus(loaded.note.note_status)))
+        }
+      } catch (startError) {
+        if (!cancelled) setError(friendlySessionError(startError, 'Session wrap-up could not start.'))
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    void start()
+    return () => {
+      cancelled = true
+    }
+  }, [activeTenant?.id, bookingId, previewMode, sessionId])
+
+  const requestClose = () => {
+    if (saving) return
+    if (unsavedInput) {
+      setCloseConfirmOpen(true)
+      return
+    }
+    onClose()
+  }
+
+  const saveLineEdits = async () => {
+    if (previewMode || !invoiceEditable || !invoiceDetail || !supabase || !activeTenant?.id) return
+    for (const edit of lineEdits) {
+      const existing = invoiceDetail.lines.find((line) => line.id === edit.id)
+      if (!existing) continue
+      const quantity = Number(edit.quantity)
+      const unitPrice = Number(edit.unitPrice)
+      if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Quantity must be greater than zero.')
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error('Unit price cannot be negative.')
+      if (Number(existing.quantity) === quantity && Number(existing.unit_price) === unitPrice) continue
+      const result = await supabase.from('invoice_lines').update({
+        quantity,
+        unit_price: unitPrice,
+        differs_from_source: true,
+        change_reason: existing.change_reason?.trim() || 'Wrap-up invoice review',
+        updated_by_profile_id: profile?.id ?? null,
+      }).eq('id', edit.id).eq('tenant_id', activeTenant.id)
+      if (result.error) throw new Error(result.error.message)
+    }
+    await loadInvoiceDetail(invoiceDetail.invoice.id, activeTenant.id)
+  }
+
+  const confirmInvoice = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      if (previewMode) {
+        setInvoiceConfirmed(true)
+        setStep('note')
+        return
+      }
+      if (!session) throw new Error('This session is not ready yet.')
+      if (!sessionCompleted) {
+        await completeSessionIfNeeded(session, booking)
+      } else if (supabase && actualStartAt && actualEndAt) {
+        const updateResult = await supabase.from('sessions').update({
+          actual_start_at: fromDateTimeLocal(actualStartAt),
+          actual_end_at: fromDateTimeLocal(actualEndAt),
+          attendance_outcome: attendanceOutcome,
+          session_outcome: sessionOutcome,
+        }).eq('id', session.id)
+        if (updateResult.error) throw new Error(updateResult.error.message)
+      }
+      if (!canConfirmInvoice) {
+        setInvoiceWaitingFinance(true)
+        setStep('note')
+        return
+      }
+      if (!activeTenant?.id) throw new Error('Finance records are unavailable.')
+      await saveLineEdits()
+      const detail = invoiceDetail ?? await ensureDraftInvoice(session.id, activeTenant.id)
+      if (isInvoiceConfirmed(detail.invoice.invoice_status)) {
+        setInvoiceConfirmed(true)
+        setStep('note')
+        return
+      }
+      if (detail.invoice.invoice_status === 'review_required') {
+        throw new Error('This invoice requires review in Finance before it can be confirmed.')
+      }
+      const form = getInvoiceDraftForm(detail)
+      const drafts = detail.lines.map((line, index) => {
+        const draft = getInvoiceLineDraft(line, index + 1)
+        return { ...draft, change_reason: draft.change_reason.trim() || 'Saved invoice line' }
+      })
+      const blocker = validateInvoiceReadyToConfirm(detail, form, drafts)
+      if (blocker) throw new Error(blocker)
+      if (!confirmableInvoiceStatuses.includes(detail.invoice.invoice_status)) {
+        throw new Error('Only draft or ready-to-confirm invoices can be confirmed.')
+      }
+      if (!supabase) throw new Error('Finance records are unavailable.')
+      const confirmResult = await supabase.rpc('confirm_invoice', { target_invoice_id: detail.invoice.id })
+      if (confirmResult.error) throw new Error(confirmResult.error.message)
+      const confirmed = await loadInvoiceDetail(detail.invoice.id, activeTenant.id)
+      if (!isInvoiceConfirmed(confirmed.invoice.invoice_status)) {
+        throw new Error('The invoice was not confirmed. Open Finance to review its current status.')
+      }
+      setInvoiceConfirmed(true)
+      setStep('note')
+    } catch (confirmError) {
+      setError(friendlySessionError(confirmError, 'The invoice could not be confirmed.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveProcessNote = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      if (previewMode) {
+        setNoteResult(processNote.trim() ? 'saved' : 'skipped')
+        setStep('feedback')
+        return
+      }
+      if (!processNote.trim()) {
+        await skipProcessNote()
+        return
+      }
+      if (!supabase || !activeTenant?.id || !session || !booking || !patient) {
+        throw new Error('The Process Note could not be saved for this session.')
+      }
+      if (!processNoteLocked) {
+        const saved = await saveClinicalNoteComposer({
+          supabase,
+          tenantId: activeTenant.id,
+          session,
+          booking,
+          patient,
+          noteType: 'process_note',
+          body: processNote,
+          existingNote: clinicalNote,
+          existingVersion: clinicalNoteVersion,
+          profileId: profile?.id ?? null,
+          finalise: false,
+        })
+        setClinicalNote(saved.note)
+        setClinicalNoteVersion(saved.version)
+        onClinicalNoteChange?.(saved.note)
+      }
+      setNoteResult('saved')
+      setStep('feedback')
+    } catch (noteError) {
+      setError(noteError instanceof Error ? noteError.message : 'The Process Note could not be saved.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const skipProcessNote = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      if (!previewMode && supabase && activeTenant?.id && session && !processNoteLocked && !processNote.trim()) {
+        await skipProcessNoteForSession({
+          supabase,
+          tenantId: activeTenant.id,
+          session,
+          profileId: profile?.id ?? null,
+        })
+        onProcessNoteSkipChange?.(session.id)
+      }
+      setNoteResult(processNoteLocked ? 'saved' : 'skipped')
+      setStep('feedback')
+    } catch (skipError) {
+      setError(skipError instanceof Error ? skipError.message : 'The Process Note could not be skipped.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const sendFeedback = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      if (!feedbackSubject.trim() || !feedbackBody.trim()) {
+        throw new Error('Enter a subject and message, or skip this step.')
+      }
+      const body = appendResourcesToFeedbackBody(feedbackBody, renderResourcesEmailText(attachedResources))
+      if (previewMode) {
+        setEmailResult(recipient.email ? 'sent' : 'saved')
+        setStep('todos')
+        return
+      }
+      if (!supabase || !activeTenant?.id || !patient) throw new Error('Feedback & Communication could not be sent.')
+      const saved = await sendFeedbackCommunication(supabase, {
+        tenantId: activeTenant.id,
+        patientId: patient.id,
+        subject: feedbackSubject.trim(),
+        body,
+        sessionId: session?.id,
+        bookingId: booking?.id ?? session?.booking_id,
+      })
+      setEmailResult(saved.email_status === 'not_emailed_no_email' ? 'saved' : 'sent')
+      setStep('todos')
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : 'Feedback & Communication could not be sent.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const addTodo = () => {
+    const title = todoTitle.trim()
+    if (!title) return
+    setTodos((current) => [...current, { id: `draft-${Date.now()}-${current.length}`, title, dueDate: todoDueDate }])
+    setTodoTitle('')
+    setTodoDueDate('')
+  }
+
+  const finishTodos = async (skip: boolean) => {
+    setSaving(true)
+    setError('')
+    try {
+      const drafts = skip ? [] : [...todos, ...(todoTitle.trim() ? [{ id: 'draft-current', title: todoTitle.trim(), dueDate: todoDueDate }] : [])]
+      if (!previewMode && drafts.length) {
+        if (!supabase || !activeTenant?.id || !user?.id || !patient) throw new Error('Sign in again to save this to-do.')
+        for (const todo of drafts) {
+          const payload = buildPersonalTodoInsert({
+            tenantId: activeTenant.id,
+            userId: user.id,
+            title: todo.title,
+            dueDate: todo.dueDate,
+            patientId: patient.id,
+          })
+          const result = await supabase.from('user_todos').insert(payload)
+          if (result.error) throw new Error(personalTodoSaveErrorMessage(result.error))
+        }
+      }
+      setSavedTodoCount(drafts.length)
+      setTodos([])
+      setTodoTitle('')
+      setTodoDueDate('')
+      setStep('summary')
+    } catch (todoError) {
+      setError(todoError instanceof Error ? todoError.message : 'The to-do could not be saved.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const goPrimary = () => {
+    if (saving || loading) return
+    if (step === 'invoice') {
+      if (invoiceConfirmed) {
+        setStep('note')
+        return
+      }
+      void confirmInvoice()
+      return
+    }
+    if (step === 'note') {
+      void saveProcessNote()
+      return
+    }
+    if (step === 'feedback') {
+      void sendFeedback()
+      return
+    }
+    if (step === 'todos') {
+      void finishTodos(false)
+      return
+    }
+    onClose()
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (closeConfirmOpen) {
+          setCloseConfirmOpen(false)
+          return
+        }
+        requestClose()
+        return
+      }
+      if (event.key !== 'Enter' || event.shiftKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON' || target.closest('button'))) return
+      event.preventDefault()
+      goPrimary()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    const originalOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialogRef.current?.focus()
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = originalOverflow
+    }
+  })
+
+  if (typeof document === 'undefined') return null
+
+  const stepNumber = wrapUpStepNumber(step)
+  const primaryLabel = saving
+    ? 'Saving'
+    : step === 'invoice'
+      ? (invoiceConfirmed ? 'Next' : canConfirmInvoice ? 'Confirm invoice' : 'Continue')
+      : step === 'note'
+        ? 'Next'
+        : step === 'feedback'
+          ? 'Send & next'
+          : step === 'todos'
+            ? 'Done'
+            : 'Close'
+
+  return createPortal(
+    <div
+      className="session-wrapup-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.currentTarget === event.target) requestClose()
+      }}
+    >
+      <section
+        ref={dialogRef}
+        className="session-wrapup-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="session-wrapup-title"
+        tabIndex={-1}
+      >
+        <header className="session-wrapup-header">
+          <div>
+            <p>{queueLabel || 'Session wrap-up'}</p>
+            <h2 id="session-wrapup-title">{patientName}</h2>
+          </div>
+          <div className="session-wrapup-progress">
+            {step !== 'summary' && <span>Step {stepNumber} of 4</span>}
+            <div className="session-wrapup-dots" aria-hidden="true">
+              {(['invoice', 'note', 'feedback', 'todos'] as WrapUpStep[]).map((item, index) => (
+                <span key={item} className={step === item ? 'is-active' : index < stepNumber - (step === 'summary' ? 0 : 1) || step === 'summary' ? 'is-done' : ''} />
+              ))}
+            </div>
+            <ModalCloseButton label="Close session wrap-up" disabled={saving} onClick={requestClose} />
+          </div>
+        </header>
+
+        <div className="session-wrapup-body">
+          {closeConfirmOpen ? (
+            <div className="session-wrapup-confirm">
+              <h3>Close wrap-up?</h3>
+              <p>Unsaved notes, emails or to-dos on this step will be lost. A completed session and confirmed invoice stay saved.</p>
+              <div className="session-wrapup-footer" style={{ padding: 0, border: 0 }}>
+                <Button variant="secondary" onClick={() => setCloseConfirmOpen(false)}>Keep going</Button>
+                <Button onClick={onClose}>Close</Button>
+              </div>
+            </div>
+          ) : loading ? (
+            <div className="session-wrapup-step">
+              <h3>Preparing wrap-up</h3>
+              <p>Completing the session and loading the draft invoice.</p>
+            </div>
+          ) : (
+            <div className="session-wrapup-step" key={step}>
+              {step === 'invoice' && (
+                <>
+                  <p className="session-wrapup-kicker">{WRAP_UP_STEP_LABELS.invoice}</p>
+                  <h3>Confirm this invoice</h3>
+                  <p>Invoice confirmation is required to finish wrap-up. Attendance is recorded as attended and completed as planned unless you edit it.</p>
+                  {sessionCompleted && <p className="session-wrapup-required">Session marked completed.</p>}
+                  <button className="session-wrapup-details-toggle" type="button" disabled={saving} onClick={() => setDetailsOpen((current) => !current)}>
+                    {detailsOpen ? 'Hide times and outcome' : 'Edit times/outcome'}
+                  </button>
+                  {detailsOpen && (
+                    <div className="session-wrapup-details">
+                      <label><span>Actual start</span><input type="datetime-local" value={actualStartAt} disabled={saving || invoiceConfirmed} onChange={(event) => setActualStartAt(event.target.value)} /></label>
+                      <label><span>Actual end</span><input type="datetime-local" value={actualEndAt} disabled={saving || invoiceConfirmed} onChange={(event) => setActualEndAt(event.target.value)} /></label>
+                      <label><span>Attendance</span><select value={attendanceOutcome} disabled={saving || invoiceConfirmed} onChange={(event) => setAttendanceOutcome(event.target.value)}>{attendanceOutcomes.map((outcome) => <option value={outcome} key={outcome}>{formatLabel(outcome)}</option>)}</select></label>
+                      <label><span>Outcome</span><select value={sessionOutcome} disabled={saving || invoiceConfirmed} onChange={(event) => setSessionOutcome(event.target.value)}>{sessionOutcomes.map((outcome) => <option value={outcome} key={outcome}>{formatLabel(outcome)}</option>)}</select></label>
+                    </div>
+                  )}
+                  <table className="session-wrapup-lines">
+                    <thead>
+                      <tr>
+                        <th>Service</th>
+                        <th>Code</th>
+                        <th>Qty</th>
+                        <th>Price</th>
+                        <th>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoiceLines.map((line) => {
+                        const edit = lineEdits.find((item) => item.id === line.id)
+                        return (
+                          <tr key={line.id}>
+                            <td>{line.procedure_name}</td>
+                            <td>{line.procedure_code || '—'}</td>
+                            <td>
+                              {invoiceEditable && edit ? (
+                                <input className="session-wrapup-line" value={edit.quantity} disabled={saving} onChange={(event) => setLineEdits((current) => current.map((item) => item.id === line.id ? { ...item, quantity: event.target.value } : item))} />
+                              ) : line.quantity}
+                            </td>
+                            <td>
+                              {invoiceEditable && edit ? (
+                                <input className="session-wrapup-line" value={edit.unitPrice} disabled={saving} onChange={(event) => setLineEdits((current) => current.map((item) => item.id === line.id ? { ...item, unitPrice: event.target.value } : item))} />
+                              ) : formatMoney(line.unit_price)}
+                            </td>
+                            <td>{formatMoney(line.line_total)}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                  {!invoiceLines.length && <p>No invoice lines yet. Confirming will create the draft from the delivered services.</p>}
+                  <div className="session-wrapup-total"><span>Total</span><span>{formatMoney(invoiceTotal)}</span></div>
+                  <p className="session-wrapup-destination">{destination}</p>
+                  {!canConfirmInvoice && <p>Finance will confirm this invoice. You can continue wrap-up.</p>}
+                  {invoiceConfirmed && <p className="session-wrapup-required">Invoice confirmed.</p>}
+                </>
+              )}
+
+              {step === 'note' && (
+                <>
+                  <p className="session-wrapup-kicker">{WRAP_UP_STEP_LABELS.note}</p>
+                  <h3>Add a process note?</h3>
+                  <p>Internal, never shared with the patient. You can skip this step.</p>
+                  <label className="session-wrapup-note">
+                    <span>Process note</span>
+                    <textarea
+                      rows={6}
+                      value={processNote}
+                      disabled={saving || processNoteLocked || !canWriteProcessNote}
+                      placeholder="What happened in the session, and what should the next session pick up?"
+                      onChange={(event) => setProcessNote(event.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+
+              {step === 'feedback' && (
+                <>
+                  <p className="session-wrapup-kicker">{WRAP_UP_STEP_LABELS.feedback}</p>
+                  <h3>Send feedback?</h3>
+                  <p>Optional. {recipient.email ? `This will email ${recipient.email}.` : 'No email on file. The message can still be saved, or you can skip.'}</p>
+                  <div className="session-wrapup-fields">
+                    <label><span>Subject</span><input value={feedbackSubject} disabled={saving || !canCreateFeedback} onChange={(event) => setFeedbackSubject(event.target.value)} /></label>
+                    <label><span>Message</span><textarea rows={4} value={feedbackBody} disabled={saving || !canCreateFeedback} onChange={(event) => setFeedbackBody(event.target.value)} /></label>
+                  </div>
+                  <button className="session-wrapup-details-toggle" type="button" onClick={() => setResourcesOpen((current) => !current)}>
+                    {resourcesOpen ? 'Hide resources' : 'Attach resources'}
+                  </button>
+                  {resourcesOpen && (
+                    <ResourcePicker
+                      fixtureMode={previewMode}
+                      selectedIds={attachedResources.map((resource) => resource.id)}
+                      onChange={setAttachedResources}
+                    />
+                  )}
+                  {(feedbackSubject.trim() || feedbackBody.trim()) && (
+                    <div className="session-wrapup-preview">
+                      <span>Email preview</span>
+                      <strong>{previewEmail.subject}</strong>
+                      <iframe title="Feedback email preview" srcDoc={previewEmail.html} />
+                    </div>
+                  )}
+                </>
+              )}
+
+              {step === 'todos' && (
+                <>
+                  <p className="session-wrapup-kicker">{WRAP_UP_STEP_LABELS.todos}</p>
+                  <h3>Add a to-do?</h3>
+                  <p>Optional. These go on My To Do’s and stay linked to this patient.</p>
+                  <div className="session-wrapup-todo-row">
+                    <input
+                      value={todoTitle}
+                      disabled={saving}
+                      placeholder="Follow up with this patient"
+                      aria-label="New personal to-do"
+                      onChange={(event) => setTodoTitle(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          addTodo()
+                        }
+                      }}
+                    />
+                    <input type="date" value={todoDueDate} disabled={saving} aria-label="Optional to-do due date" onChange={(event) => setTodoDueDate(event.target.value)} />
+                    <Button variant="secondary" disabled={saving || !todoTitle.trim()} onClick={addTodo}>Add</Button>
+                  </div>
+                  {todos.length > 0 && (
+                    <ul className="session-wrapup-todo-list">
+                      {todos.map((todo) => (
+                        <li key={todo.id}>
+                          <span>{todo.title}{todo.dueDate ? ` · ${todo.dueDate}` : ''}</span>
+                          <button type="button" disabled={saving} onClick={() => setTodos((current) => current.filter((item) => item.id !== todo.id))}>Remove</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+
+              {step === 'summary' && (
+                <>
+                  <p className="session-wrapup-kicker">Done</p>
+                  <h3>Session wrapped up</h3>
+                  <ul className="session-wrapup-summary">
+                    <li><span>Session</span><strong>{sessionCompleted ? 'Completed' : 'Not completed'}</strong></li>
+                    <li><span>Invoice</span><strong>{invoiceConfirmed ? 'Confirmed' : invoiceWaitingFinance || !canConfirmInvoice ? 'Waiting for finance' : 'Not confirmed'}</strong></li>
+                    <li><span>Process note</span><strong>{noteResult === 'saved' ? 'Saved' : 'Skipped'}</strong></li>
+                    <li><span>Email</span><strong>{emailResult === 'sent' ? 'Sent' : emailResult === 'saved' ? 'Saved, not emailed' : 'Skipped'}</strong></li>
+                    <li><span>To-dos</span><strong>{savedTodoCount}</strong></li>
+                  </ul>
+                </>
+              )}
+
+              {error && <p className="session-wrapup-error" role="alert">{error}</p>}
+            </div>
+          )}
+        </div>
+
+        {!closeConfirmOpen && (
+          <footer className="session-wrapup-footer">
+            <div>
+              {step === 'note' && <Button variant="secondary" disabled={saving || loading} onClick={() => void skipProcessNote()}>Skip</Button>}
+              {step === 'feedback' && <Button variant="secondary" disabled={saving || loading} onClick={() => { setEmailResult('skipped'); setStep('todos') }}>Skip</Button>}
+              {step === 'todos' && <Button variant="secondary" disabled={saving || loading} onClick={() => void finishTodos(true)}>Skip</Button>}
+              {step === 'summary' && hasNextSession && onNextSession && (
+                <Button variant="secondary" disabled={saving} onClick={onNextSession}>Next session</Button>
+              )}
+            </div>
+            <Button disabled={saving || loading} onClick={goPrimary}>
+              {primaryLabel}
+            </Button>
+          </footer>
+        )}
+      </section>
+    </div>,
+    document.body,
+  )
+}

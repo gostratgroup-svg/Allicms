@@ -59,7 +59,14 @@ export async function loadClinicalNoteForSession(
 
   const note = noteResult.data as ClinicalNoteRow | null
   if (!note) return { note: null, version: null, body: '' }
+  return loadClinicalNoteVersion(supabase, tenantId, note)
+}
 
+async function loadClinicalNoteVersion(
+  supabase: SupabaseClient<Database>,
+  tenantId: string,
+  note: ClinicalNoteRow,
+): Promise<LoadedClinicalNote> {
   const versionQuery = supabase
     .from('clinical_note_versions')
     .select('*')
@@ -75,6 +82,25 @@ export async function loadClinicalNoteForSession(
 
   const version = versionResult.data as ClinicalNoteVersionRow | null
   return { note, version, body: version?.free_text_content ?? '' }
+}
+
+export async function loadClinicalNoteById(
+  supabase: SupabaseClient<Database>,
+  tenantId: string,
+  noteId: string,
+): Promise<LoadedClinicalNote> {
+  const noteResult = await supabase
+    .from('clinical_notes')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .eq('id', noteId)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (noteResult.error) throw new Error(noteResult.error.message)
+
+  const note = noteResult.data as ClinicalNoteRow | null
+  if (!note) return { note: null, version: null, body: '' }
+  return loadClinicalNoteVersion(supabase, tenantId, note)
 }
 
 export async function saveClinicalNoteComposer(options: {
@@ -275,4 +301,113 @@ export async function skipProcessNoteForSession(options: {
   }
 
   return 'skipped'
+}
+
+export async function saveStandaloneProcessNote(options: {
+  supabase: SupabaseClient<Database>
+  tenantId: string
+  patient: PatientRow
+  body: string
+  existingNote: ClinicalNoteRow | null
+  existingVersion: ClinicalNoteVersionRow | null
+  profileId: string | null
+  finalise: boolean
+}): Promise<{ note: ClinicalNoteRow; version: ClinicalNoteVersionRow }> {
+  const {
+    supabase,
+    tenantId,
+    patient,
+    body,
+    existingNote,
+    existingVersion,
+    profileId,
+    finalise,
+  } = options
+
+  if (!body.trim()) throw new Error('Enter note content before saving.')
+  if (existingNote && existingNote.patient_id !== patient.id) {
+    throw new Error('This process note belongs to another patient.')
+  }
+  if (existingNote && existingNote.note_type !== 'process_note') {
+    throw new Error('Only process notes can be saved here.')
+  }
+  if (existingNote && !isEditableProcessNoteStatus(existingNote.note_status)) {
+    throw new Error('This clinical note is immutable. Open the Patient File to review or amend it.')
+  }
+
+  let noteId = existingNote?.id ?? null
+  let versionId = existingVersion?.id ?? null
+
+  if (!noteId || !versionId) {
+    const createResult = await supabase.rpc('create_clinical_note_draft', {
+      target_tenant_id: tenantId,
+      target_patient_id: patient.id,
+      note_type_input: 'process_note',
+      note_title_input: 'Process Note',
+      free_text_content_input: body.trim(),
+      structured_content_input: {},
+      clinical_visibility_input: 'internal',
+      patient_visible_allowed_input: false,
+      is_restricted_input: false,
+      idempotency_key_input: `standalone-process-note-${patient.id}-${crypto.randomUUID()}`,
+    })
+    if (createResult.error) throw new Error(createResult.error.message)
+    noteId = createResult.data?.[0]?.clinical_note_id ?? null
+    versionId = createResult.data?.[0]?.clinical_note_version_id ?? null
+  } else {
+    const saveResult = await supabase.rpc('save_clinical_note_free_text_draft', {
+      target_note_version_id: versionId,
+      free_text_content_input: body.trim(),
+      idempotency_key_input: `standalone-process-note-save-${versionId}-${Date.now()}`,
+    })
+    if (saveResult.error) throw new Error(saveResult.error.message)
+  }
+
+  if (!noteId || !versionId) throw new Error('The clinical note could not be verified after saving.')
+  if (finalise) {
+    const finaliseResult = await supabase.rpc('finalise_clinical_note_version', { target_note_version_id: versionId })
+    if (finaliseResult.error) throw new Error(finaliseResult.error.message)
+    try {
+      const actorResult = profileId
+        ? await supabase.from('profiles').select('first_name, last_name, email').eq('id', profileId).maybeSingle()
+        : { data: null, error: null }
+      const actorName = formatHistoryActorName(actorResult.data)
+      await recordPatientHistoryEvent(supabase, {
+        tenant_id: tenantId,
+        patient_id: patient.id,
+        event_type: 'clinical_note_finalised',
+        event_title: buildProcessNoteHistoryTitle(actorName),
+        event_body: `Completed by ${actorName}`,
+        source_table: 'clinical_notes',
+        source_id: noteId,
+        is_patient_visible: false,
+        occurred_at: new Date().toISOString(),
+        created_by_profile_id: profileId,
+        metadata: { note_type: 'process_note', standalone: true },
+      })
+    } catch {
+      // Finalising the note is the source of truth; history can be backfilled by the trigger.
+    }
+  }
+
+  const refreshedResult = await supabase
+    .from('clinical_notes')
+    .select('*')
+    .eq('id', noteId)
+    .eq('tenant_id', tenantId)
+    .single()
+  if (refreshedResult.error) throw new Error(refreshedResult.error.message)
+
+  const refreshedVersionResult = await supabase
+    .from('clinical_note_versions')
+    .select('*')
+    .eq('id', versionId)
+    .eq('tenant_id', tenantId)
+    .single()
+  if (refreshedVersionResult.error) throw new Error(refreshedVersionResult.error.message)
+
+  return {
+    note: refreshedResult.data as ClinicalNoteRow,
+    version: refreshedVersionResult.data as ClinicalNoteVersionRow,
+  }
 }

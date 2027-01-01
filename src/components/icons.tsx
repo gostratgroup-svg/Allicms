@@ -127,6 +127,26 @@ export function CloseIcon({ className, size = 16 }: FinanceIconProps) {
   )
 }
 
+export function MailIcon({ className, size = 16 }: FinanceIconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="m4.2 7.2 7.8 6.1 7.8-6.1" />
+    </svg>
+  )
+}
+
 export function PlusIcon({ className, size = 16 }: FinanceIconProps) {
   return (
     <svg

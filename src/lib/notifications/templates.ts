@@ -13,6 +13,7 @@ export const EMAIL_KINDS = [
   'practice_onboarding_invite',
   'practice_onboarding_reminder',
   'practice_staff_invite',
+  'feedback_communication',
 ] as const
 
 export type EmailKind = (typeof EMAIL_KINDS)[number]
@@ -48,6 +49,8 @@ export const VISIBLE_MERGE_KEYS = [
   'contact_name',
   'onboarding_url',
   'staff_role',
+  'custom_subject',
+  'custom_body',
 ] as const
 
 export type VisibleMergeKey = (typeof VISIBLE_MERGE_KEYS)[number]
@@ -204,6 +207,12 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '{{onboarding_url}}',
     ].join('\n'),
   },
+  feedback_communication: {
+    templateKey: 'feedback_communication',
+    subject: '{{custom_subject}}',
+    automationTriggerKey: 'feedback_communication',
+    body: '{{custom_body}}',
+  },
   patient_link_verification: {
     templateKey: 'patient_link_verification',
     subject: 'Your Patient Link verification code',
@@ -230,10 +239,12 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_invite') return 'practice_onboarding_invite'
   if (kind === 'practice_onboarding_reminder') return 'practice_onboarding_reminder'
   if (kind === 'practice_staff_invite') return 'practice_staff_invite'
+  if (kind === 'feedback_communication') return 'feedback_communication'
   return 'payment_due'
 }
 
 export function subjectForKind(kind: EmailKind, templateSubject: string | null | undefined) {
+  if (kind === 'feedback_communication') return templateSubject?.trim() || 'Message from your practice'
   if (kind === 'booking_rescheduled') return 'Your appointment has been rescheduled'
   if (kind === 'booking_cancelled') return 'Your appointment has been cancelled'
   if (kind === 'appointment_reminder') return templateSubject?.trim() || EMAIL_TEMPLATE_DEFAULTS.appointment_reminder.subject
@@ -256,6 +267,7 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_invite') return 'Finish practice details'
   if (kind === 'practice_onboarding_reminder') return 'Practice details reminder'
   if (kind === 'practice_staff_invite') return 'Practice invitation'
+  if (kind === 'feedback_communication') return 'Message from your practice'
   return 'Appointment booked'
 }
 

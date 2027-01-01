@@ -25,6 +25,8 @@ export type Permission =
   | 'tenant.practice_report.view'
   | 'tenant.documents.view'
   | 'tenant.documents.manage'
+  | 'tenant.resources.view'
+  | 'tenant.resources.manage'
   | 'tenant.communication.manage'
 
 export type AccessArea =
@@ -46,6 +48,7 @@ export type AccessArea =
   | 'practice_report'
   | 'reports'
   | 'documents'
+  | 'resources'
   | 'settings'
   | 'communication'
 
@@ -93,6 +96,8 @@ const rolePermissions: Record<NonNullable<ActiveRole>, Permission[]> = {
     'tenant.practice_report.view',
     'tenant.documents.view',
     'tenant.documents.manage',
+    'tenant.resources.view',
+    'tenant.resources.manage',
     'tenant.communication.manage',
   ],
   therapist: [
@@ -106,6 +111,8 @@ const rolePermissions: Record<NonNullable<ActiveRole>, Permission[]> = {
     'tenant.reports.view',
     'tenant.reports.manage',
     'tenant.documents.view',
+    'tenant.resources.view',
+    'tenant.resources.manage',
     'tenant.communication.manage',
   ],
   receptionist: [
@@ -118,6 +125,8 @@ const rolePermissions: Record<NonNullable<ActiveRole>, Permission[]> = {
     'tenant.finance.view',
     'tenant.documents.view',
     'tenant.documents.manage',
+    'tenant.resources.view',
+    'tenant.resources.manage',
     'tenant.communication.manage',
   ],
   finance: [
@@ -130,6 +139,7 @@ const rolePermissions: Record<NonNullable<ActiveRole>, Permission[]> = {
     'tenant.practice_report.view',
     'tenant.documents.view',
     'tenant.documents.manage',
+    'tenant.resources.view',
     'tenant.communication.manage',
   ],
 }
@@ -153,6 +163,7 @@ const areaPermissions: Record<AccessArea, Permission[]> = {
   practice_report: ['tenant.practice_report.view'],
   reports: ['tenant.reports.view'],
   documents: ['tenant.documents.view'],
+  resources: ['tenant.resources.view'],
   settings: ['tenant.practice.configure', 'tenant.users.manage'],
   communication: ['tenant.communication.manage'],
 }

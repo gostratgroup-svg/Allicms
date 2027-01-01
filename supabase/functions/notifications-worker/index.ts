@@ -36,6 +36,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'statement_available',
   'practice_onboarding_invited',
   'practice_staff_invited',
+  'feedback_communication',
 ] as const
 
 const NOTIFICATION_JOB_TYPES = [
@@ -54,6 +55,7 @@ type OutboxEvent = {
   booking_id: string | null
   invoice_id: string | null
   patient_id: string | null
+  source_record_id: string | null
   attempt_count: number
   payload?: Record<string, unknown> | null
 }
@@ -236,6 +238,7 @@ async function prepareEvent(supabase: SupabaseClient, event: OutboxEvent): Promi
   }
   if (event.event_type === 'invoice_issued') return prepareInvoice(supabase, event.tenant_id, event.invoice_id, 'invoice_available', event.idempotency_key)
   if (event.event_type === 'statement_available') return prepareStatement(supabase, event)
+  if (event.event_type === 'feedback_communication') return prepareFeedbackCommunication(supabase, event)
   if (!event.booking_id) return 'skipped'
   return prepareBooking(supabase, {
     tenantId: event.tenant_id,
@@ -361,6 +364,88 @@ async function prepareOnboardingReminder(supabase: SupabaseClient, job: Schedule
   await supabase.from('practice_onboarding').update({ [stamp]: new Date().toISOString() }).eq('id', job.target_entity_id)
   await finishJob(supabase, job.id, '', 'completed', null)
   return outcome
+}
+
+async function prepareFeedbackCommunication(
+  supabase: SupabaseClient,
+  event: OutboxEvent,
+): Promise<'queued' | 'blocked' | 'skipped'> {
+  const feedbackId = typeof event.payload?.feedback_id === 'string' ? event.payload.feedback_id : event.patient_id
+  const sourceId = event.source_record_id || feedbackId
+  if (!sourceId) return 'skipped'
+
+  const feedback = await one<{
+    id: string
+    tenant_id: string
+    patient_id: string
+    booking_id: string | null
+    session_id: string | null
+    subject: string
+    body: string
+    deleted_at: string | null
+  }>(supabase, 'patient_feedback_communications', sourceId, event.tenant_id, 'id, tenant_id, patient_id, booking_id, session_id, subject, body, deleted_at')
+
+  if (!feedback || feedback.deleted_at) return 'skipped'
+
+  const context = await loadPracticeContext(supabase, event.tenant_id, feedback.patient_id, null, null)
+  const recipient = resolveNotificationRecipient(context.patient, context.contacts)
+  if (!recipient.email) {
+    await supabase.from('patient_feedback_communications').update({
+      email_status: 'not_emailed_no_email',
+      recipient_email: null,
+    }).eq('id', feedback.id).eq('tenant_id', event.tenant_id)
+    return 'skipped'
+  }
+
+  const rendered = renderBrandedEmail({
+    kind: 'feedback_communication',
+    practiceName: context.practiceName,
+    templateSubject: feedback.subject,
+    templateBody: '{{custom_body}}',
+    merge: {
+      practice_name: context.practiceName,
+      custom_subject: feedback.subject,
+      custom_body: feedback.body,
+    },
+  })
+
+  const insertResult = await supabase.from('communication_requests').insert({
+    tenant_id: event.tenant_id,
+    recipient_type: recipient.recipientType,
+    recipient_patient_id: recipient.recipientType === 'patient' ? feedback.patient_id : null,
+    recipient_responsible_party_id: recipient.responsiblePartyId,
+    recipient_email: recipient.email,
+    channel: 'email',
+    template_key: 'feedback_communication',
+    template_version: 'email-v1',
+    approved_merge_fields: {
+      ...rendered.merge,
+      email_kind: 'feedback_communication',
+      custom_subject: feedback.subject,
+      custom_body: feedback.body,
+      feedback_id: feedback.id,
+      reply_to: context.replyTo ?? '',
+    },
+    related_patient_id: feedback.patient_id,
+    related_booking_id: feedback.booking_id,
+    related_session_id: feedback.session_id,
+    subject: feedback.subject,
+    status: 'ready',
+    delivery_status: 'pending',
+    idempotency_key: requestKey('feedback_communication', event.idempotency_key),
+  }).select('id').maybeSingle()
+
+  if (insertResult.error && insertResult.error.code !== '23505') throw new Error(insertResult.error.message)
+
+  const requestId = (insertResult.data as { id?: string } | null)?.id ?? null
+  await supabase.from('patient_feedback_communications').update({
+    email_status: 'pending',
+    recipient_email: recipient.email,
+    recipient_type: recipient.recipientType,
+    communication_request_id: requestId,
+  }).eq('id', feedback.id).eq('tenant_id', event.tenant_id)
+
+  return 'queued'
 }
 
 async function prepareBooking(
@@ -767,7 +852,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
   const rendered = renderBrandedEmail({
     kind,
     practiceName,
-    templateBody: templateRow?.message_body,
+    templateBody: kind === 'feedback_communication' ? '{{custom_body}}' : templateRow?.message_body,
     templateSubject: request.subject || templateRow?.metadata?.subject,
     merge,
     branding,
@@ -830,6 +915,13 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
   }).eq('id', request.id).eq('status', 'processing')
 
   if (error) throw new Error(error.message)
+  if (merge.feedback_id) {
+    await supabase.from('patient_feedback_communications').update({
+      email_status: dryRun ? 'dry_run' : 'accepted',
+      sent_at: new Date().toISOString(),
+      communication_request_id: request.id,
+    }).eq('id', merge.feedback_id).eq('tenant_id', request.tenant_id)
+  }
   return dryRun ? 'dry_run' as const : 'sent' as const
 }
 
@@ -982,6 +1074,13 @@ async function failRequest(supabase: SupabaseClient, request: CommunicationReque
     locked_at: null,
     locked_by: null,
   }).eq('id', request.id).eq('status', 'processing')
+  const merge = recordOfStrings(request.approved_merge_fields)
+  if (merge.feedback_id) {
+    await supabase.from('patient_feedback_communications').update({
+      email_status: 'failed',
+      communication_request_id: request.id,
+    }).eq('id', merge.feedback_id).eq('tenant_id', request.tenant_id)
+  }
 }
 
 async function completeOutbox(supabase: SupabaseClient, id: string, workerId: string) {

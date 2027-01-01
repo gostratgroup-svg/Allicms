@@ -4,12 +4,19 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, SearchBar, Tabs } from '../components/ui'
-import { FinanceIcon, PencilIcon, TrashIcon } from '../components/icons'
+import { SessionWrapUpWizard } from '../components/SessionWrapUpWizard'
+import { Button, ButtonLink, Card, StatusBadge, SearchBar, Tabs } from '../components/ui'
+import { FinanceIcon, MailIcon, PencilIcon, TrashIcon } from '../components/icons'
+import { FeedbackCommunicationComposer, FeedbackCommunicationList } from '../components/patients/FeedbackCommunicationComposer'
+import { type FeedbackCommunicationRow } from '../lib/feedbackCommunication'
 import { RichTextComposer } from '../components/RichTextComposer'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
+import { getPracticeTimeZone } from '../lib/overview'
+import { buildPersonalTodoInsert, personalTodoSaveErrorMessage } from '../lib/personalTodos'
 import { loadClinicalNoteForSession, saveClinicalNoteComposer, skipProcessNoteForSession } from '../lib/processNotes'
+import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus'
+import { useNow } from '../lib/useNow'
 import type { Database, Json } from '../lib/database.types'
 import { supabase } from '../lib/supabase'
 
@@ -64,6 +71,12 @@ type CompletionForm = {
   attendance_outcome: string
   session_outcome: string
   operational_summary: string
+}
+
+type CompletionTodoDraft = {
+  id: string
+  title: string
+  dueDate: string
 }
 
 type SessionDetailsForm = {
@@ -140,14 +153,6 @@ function metadataWithIcd10Code(metadata: Json, value: string): Json {
   }
 
   return nextMetadata
-}
-
-function getSessionTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {
-  if (status === 'completed') return 'success'
-  if (status === 'cancelled' || status === 'no_show') return 'danger'
-  if (status === 'in_progress' || status === 'paused' || status === 'reopened') return 'warning'
-  if (status === 'ready') return 'info'
-  return 'neutral'
 }
 
 function getWorkflowKey(sessionId: string, eventType: string, detail = '') {
@@ -323,7 +328,9 @@ type SessionsPageProps = {
 
 export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBookingChange, onClinicalNoteChange, onProcessNoteSkipChange, onInvoiceChange }: SessionsPageProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { activeTenant, profile } = useAuth()
+  const { activeTenant, profile, user } = useAuth()
+  const now = useNow()
+  const practiceTimeZone = getPracticeTimeZone(activeTenant?.time_zone)
   const authorization = useAuthorization()
   const canViewSessions = authorization.hasPermission('tenant.bookings.view', 'tenant.clinical.view', 'tenant.finance.view')
   const canManageSession = authorization.hasPermission('tenant.bookings.manage', 'tenant.clinical.manage')
@@ -331,6 +338,8 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
   const canReadInternalNotes = authorization.hasRole('admin', 'receptionist', 'therapist')
   const canReadPricing = authorization.hasPermission('tenant.finance.view', 'tenant.practice.configure')
   const canViewClinical = authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin
+  const canViewFeedback = authorization.hasRole('admin', 'therapist', 'receptionist', 'finance') && !authorization.isSuperAdmin
+  const canCreateFeedback = authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin
   const canViewFinance = authorization.hasPermission('tenant.finance.view')
   const canConfirmSessionInvoice = authorization.hasRole('admin', 'finance')
   const [patients, setPatients] = useState<PatientRow[]>([])
@@ -344,6 +353,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
   const [, setSessionHistory] = useState<SessionStatusHistoryRow[]>([])
   const [, setSessionEvents] = useState<SessionWorkflowEventRow[]>([])
   const [sessionNotes, setSessionNotes] = useState<SessionNoteRow[]>([])
+  const [feedbackCommunications, setFeedbackCommunications] = useState<FeedbackCommunicationRow[]>([])
   const [initialPatientNotes, setInitialPatientNotes] = useState<PatientHistoryEventRow[]>([])
   const [priceListItems, setPriceListItems] = useState<PriceListItemRow[]>([])
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
@@ -364,7 +374,17 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     session_outcome: 'completed_as_planned',
     operational_summary: '',
   })
+  const [wrapUpOpen, setWrapUpOpen] = useState(false)
   const [completionIntent, setCompletionIntent] = useState<'complete' | 'confirm_invoice' | null>(null)
+  const [completionDetailsOpen, setCompletionDetailsOpen] = useState(false)
+  const [completionProcessNote, setCompletionProcessNote] = useState('')
+  const [completionProcessNoteLocked, setCompletionProcessNoteLocked] = useState(false)
+  const [completionTodos, setCompletionTodos] = useState<CompletionTodoDraft[]>([])
+  const [completionTodoTitle, setCompletionTodoTitle] = useState('')
+  const [completionTodoDueDate, setCompletionTodoDueDate] = useState('')
+  const [completionError, setCompletionError] = useState('')
+  const completionNoteSavedRef = useRef(false)
+  const completionCreatedTodoIdsRef = useRef(new Set<string>())
   const [noteBody, setNoteBody] = useState('')
   const [noteId, setNoteId] = useState<string | null>(null)
   const [reopenReason, setReopenReason] = useState('')
@@ -442,7 +462,16 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
           return item.kind === 'eligible_booking' || !isTerminalSession(item.session.session_status)
         }
         if (statusFilter !== 'all') {
-          return item.kind === 'session' && item.session.session_status === statusFilter
+          if (item.kind !== 'session') return false
+          const displayed = getDisplayedSessionStatus({
+            sessionStatus: item.session.session_status,
+            bookingStatus: item.booking?.booking_status,
+            startAt: item.booking?.start_at ?? item.session.scheduled_start_at,
+            endAt: item.booking?.end_at ?? item.session.scheduled_end_at,
+            now,
+            timeZone: practiceTimeZone,
+          })
+          return displayed.key === statusFilter || item.session.session_status === statusFilter
         }
         return true
       })
@@ -458,7 +487,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
         const rightBooking = right.kind === 'session' ? right.booking : right.booking
         return (leftBooking?.start_at ?? '').localeCompare(rightBooking?.start_at ?? '')
       })
-  }, [bookingById, bookings, eligibleBookings, embeddedBookingId, patientById, search, sessionBookingIds, sessions, statusFilter, therapistById])
+  }, [bookingById, bookings, eligibleBookings, embeddedBookingId, now, patientById, practiceTimeZone, search, sessionBookingIds, sessions, statusFilter, therapistById])
 
   const selectedItem = useMemo(() => listItems.find((item) => item.id === selectedItemId) ?? listItems[0] ?? null, [listItems, selectedItemId])
   const selectedSession = selectedItem?.kind === 'session' ? selectedItem.session : null
@@ -510,6 +539,14 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     () => selectedSession ? sessionNotes.filter((note) => note.session_id === selectedSession.id) : [],
     [selectedSession, sessionNotes],
   )
+  const selectedSessionFeedback = useMemo(
+    () => selectedSession ? feedbackCommunications.filter((item) => item.session_id === selectedSession.id) : [],
+    [feedbackCommunications, selectedSession],
+  )
+  const selectedPatientContacts = useMemo(
+    () => selectedPatient ? responsibleParties.filter((party) => party.patient_id === selectedPatient.id) : [],
+    [responsibleParties, selectedPatient],
+  )
   const processNoteSkipped = useMemo(
     () => selectedSessionNotes.some((note) => (
       note.note_type === 'other'
@@ -536,9 +573,10 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     if (firstPatientSession?.id !== selectedSession.id) return null
     return initialPatientNotes.find((note) => note.patient_id === selectedSession.patient_id) ?? null
   }, [initialPatientNotes, selectedSession, sessions])
-  const isPostSessionTime = Boolean(
-    selectedSession?.scheduled_end_at
-    && new Date(selectedSession.scheduled_end_at).getTime() <= Date.now(),
+  const isPostSessionTime = hasSessionEnded(
+    selectedBooking?.end_at ?? selectedSession?.scheduled_end_at,
+    now,
+    practiceTimeZone,
   )
   const canEditDeliveredProcedures = Boolean(
     canManageSession
@@ -789,6 +827,17 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
       setPriceListItems((priceItemsResult.data ?? []) as PriceListItemRow[])
       setInvoices((invoicesResult.data ?? []) as InvoiceRow[])
       setBillingFlagMetadata((billingSettingsResult.data as { metadata: Json } | null)?.metadata ?? null)
+      if (canViewFeedback && supabase) {
+        const feedbackResult = await supabase
+          .from('patient_feedback_communications')
+          .select('*')
+          .eq('tenant_id', tenantId)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+        setFeedbackCommunications(feedbackResult.error ? [] : ((feedbackResult.data ?? []) as FeedbackCommunicationRow[]))
+      } else {
+        setFeedbackCommunications([])
+      }
       setLoading(false)
     }
 
@@ -797,7 +846,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     return () => {
       isMounted = false
     }
-  }, [activeTenant?.id, canReadInternalNotes, canReadPricing, canViewFinance, canViewSessions])
+  }, [activeTenant?.id, canReadInternalNotes, canReadPricing, canViewFeedback, canViewFinance, canViewSessions])
 
   useEffect(() => {
     const requestedSessionId = searchParams.get('session')
@@ -824,7 +873,17 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
 
   useEffect(() => {
     setSelectedSection('notes')
+    setWrapUpOpen(false)
     setCompletionIntent(null)
+    setCompletionDetailsOpen(false)
+    setCompletionProcessNote('')
+    setCompletionProcessNoteLocked(false)
+    setCompletionTodos([])
+    setCompletionTodoTitle('')
+    setCompletionTodoDueDate('')
+    setCompletionError('')
+    completionNoteSavedRef.current = false
+    completionCreatedTodoIdsRef.current = new Set()
     setIsEditingSessionDetails(false)
     setActiveNoteComposer(null)
     setClinicalNoteBody('')
@@ -869,8 +928,8 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
 
     setProcedureDrafts(selectedSessionProcedures.map(getProcedureDraft))
     setCompletionForm({
-      actual_start_at: toDateTimeLocal(selectedSession.actual_start_at) || toDateTimeLocal(selectedSession.scheduled_start_at),
-      actual_end_at: toDateTimeLocal(selectedSession.actual_end_at) || toDateTimeLocal(selectedSession.scheduled_end_at),
+      actual_start_at: toDateTimeLocal(selectedSession.actual_start_at) || toDateTimeLocal(selectedBooking?.start_at ?? selectedSession.scheduled_start_at),
+      actual_end_at: toDateTimeLocal(selectedSession.actual_end_at) || toDateTimeLocal(selectedBooking?.end_at ?? selectedSession.scheduled_end_at),
       attendance_outcome: selectedSession.attendance_outcome === 'not_recorded' ? 'attended' : selectedSession.attendance_outcome,
       session_outcome: selectedSession.session_outcome ?? 'completed_as_planned',
       operational_summary: selectedSession.operational_summary ?? '',
@@ -878,7 +937,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     const operationalNote = selectedSessionNotes.find((note) => note.note_type === 'operational' && note.visibility === 'internal') ?? null
     setNoteId(operationalNote?.id ?? null)
     setNoteBody(operationalNote?.body ?? '')
-  }, [selectedSession, selectedSessionProcedures, selectedSessionNotes])
+  }, [selectedBooking, selectedSession, selectedSessionProcedures, selectedSessionNotes])
 
   const refreshSessionRecords = async (sessionId?: string) => {
     if (!activeTenant?.id || !supabase) return
@@ -1194,6 +1253,9 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
         const validationError = validateCompletion()
         if (validationError) throw new Error(validationError)
 
+        await saveCompletionProcessNote()
+        await saveCompletionTodos()
+
         const completionResult = await supabaseClient.rpc('complete_session', {
           target_session_id: selectedSession.id,
           actual_start_at_input: fromDateTimeLocal(completionForm.actual_start_at),
@@ -1239,10 +1301,12 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
       setInvoices((current) => [invoice, ...current.filter((item) => item.id !== invoice.id)])
       onInvoiceChange?.(invoice)
       await refreshSessionRecords(selectedSession.id)
-      setCompletionIntent(null)
+      resetCompletionDialog()
       setSuccessMessage(`${completedDuringConfirmation ? 'Session completed. ' : ''}Invoice confirmed. Review and issue it when ready.`)
     } catch (error) {
-      setActionError(getFriendlySessionError(error, 'The invoice could not be confirmed.'))
+      const message = getFriendlySessionError(error, 'The invoice could not be confirmed.')
+      setCompletionError(message)
+      setActionError(message)
     } finally {
       setSaving(false)
     }
@@ -1416,14 +1480,125 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     }
   }
 
+  const resetCompletionDialog = () => {
+    setCompletionIntent(null)
+    setCompletionDetailsOpen(false)
+    setCompletionError('')
+    setCompletionTodoTitle('')
+    setCompletionTodoDueDate('')
+  }
+
+  const openCompletionDialog = async (intent: 'complete' | 'confirm_invoice') => {
+    setCompletionIntent(intent)
+    setCompletionDetailsOpen(false)
+    setCompletionError('')
+    setCompletionTodos([])
+    setCompletionTodoTitle('')
+    setCompletionTodoDueDate('')
+    completionNoteSavedRef.current = false
+    completionCreatedTodoIdsRef.current = new Set()
+    setCompletionForm((current) => ({
+      ...current,
+      actual_start_at: current.actual_start_at || toDateTimeLocal(selectedBooking?.start_at ?? selectedSession?.scheduled_start_at ?? null),
+      actual_end_at: current.actual_end_at || toDateTimeLocal(selectedBooking?.end_at ?? selectedSession?.scheduled_end_at ?? null),
+      attendance_outcome: current.attendance_outcome || 'attended',
+      session_outcome: current.session_outcome || 'completed_as_planned',
+    }))
+
+    if (!selectedSession || !activeTenant?.id || !supabase || !canViewClinical) {
+      setCompletionProcessNote('')
+      setCompletionProcessNoteLocked(false)
+      return
+    }
+
+    try {
+      const loaded = await loadClinicalNoteForSession(supabase, activeTenant.id, selectedSession.id, 'process_note')
+      setCompletionProcessNote(loaded.body)
+      setCompletionProcessNoteLocked(Boolean(loaded.note && !['draft', 'in_progress'].includes(loaded.note.note_status)))
+      setClinicalNote(loaded.note)
+      setClinicalNoteVersion(loaded.version)
+    } catch (error) {
+      setCompletionError(error instanceof Error ? error.message : 'Process Note could not be loaded.')
+    }
+  }
+
+  const addCompletionTodo = () => {
+    const title = completionTodoTitle.trim()
+    if (!title) return
+    setCompletionTodos((current) => [...current, { id: `draft-${Date.now()}-${current.length}`, title, dueDate: completionTodoDueDate }])
+    setCompletionTodoTitle('')
+    setCompletionTodoDueDate('')
+  }
+
+  const pendingCompletionTodos = () => {
+    const drafts = [...completionTodos]
+    if (completionTodoTitle.trim()) {
+      drafts.push({ id: 'draft-current', title: completionTodoTitle.trim(), dueDate: completionTodoDueDate })
+    }
+    return drafts
+  }
+
+  const saveCompletionProcessNote = async () => {
+    if (!canViewClinical || completionProcessNoteLocked || completionNoteSavedRef.current) return
+    if (!completionProcessNote.trim()) return
+    if (!selectedSession || !selectedBooking || !selectedPatient || !activeTenant?.id || !supabase) {
+      throw new Error('The Process Note could not be saved for this session.')
+    }
+    const saved = await saveClinicalNoteComposer({
+      supabase,
+      tenantId: activeTenant.id,
+      session: selectedSession,
+      booking: selectedBooking,
+      patient: selectedPatient,
+      noteType: 'process_note',
+      body: completionProcessNote,
+      existingNote: clinicalNote?.note_type === 'process_note' ? clinicalNote : null,
+      existingVersion: clinicalNote?.note_type === 'process_note' ? clinicalNoteVersion : null,
+      profileId: profile?.id ?? null,
+      finalise: false,
+    })
+    setClinicalNote(saved.note)
+    setClinicalNoteVersion(saved.version)
+    setHasSavedProcessNote(true)
+    onClinicalNoteChange?.(saved.note)
+    completionNoteSavedRef.current = true
+  }
+
+  const saveCompletionTodos = async () => {
+    const drafts = pendingCompletionTodos().filter((todo) => !completionCreatedTodoIdsRef.current.has(todo.id))
+    if (drafts.length === 0) return
+    if (!supabase || !activeTenant?.id || !user?.id || !selectedPatient) {
+      throw new Error('Sign in again to save this to-do.')
+    }
+    for (const todo of drafts) {
+      const payload = buildPersonalTodoInsert({
+        tenantId: activeTenant.id,
+        userId: user.id,
+        title: todo.title,
+        dueDate: todo.dueDate,
+        patientId: selectedPatient.id,
+      })
+      const result = await supabase.from('user_todos').insert(payload)
+      if (result.error) throw new Error(personalTodoSaveErrorMessage(result.error))
+      completionCreatedTodoIdsRef.current.add(todo.id)
+    }
+    setCompletionTodos([])
+    setCompletionTodoTitle('')
+    setCompletionTodoDueDate('')
+  }
+
   const completeSession = async () => {
     if (!selectedSession || !supabase || !canCompleteSession || saving) return
     setSaving(true)
     setActionError('')
+    setCompletionError('')
     setSuccessMessage('')
     try {
       const validationError = validateCompletion()
       if (validationError) throw new Error(validationError)
+
+      await saveCompletionProcessNote()
+      await saveCompletionTodos()
 
       const result = await supabase.rpc('complete_session', {
         target_session_id: selectedSession.id,
@@ -1448,10 +1623,12 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
       }
       await refreshSessionRecords(selectedSession.id)
       setIsEditingSessionDetails(false)
-      setCompletionIntent(null)
+      resetCompletionDialog()
       setSuccessMessage(rpcRow?.completed_session ? 'Session completed. Draft invoice request recorded.' : 'Session was already completed.')
     } catch (error) {
-      setActionError(getFriendlySessionError(error, 'Session completion failed.'))
+      const message = getFriendlySessionError(error, 'Session completion failed.')
+      setCompletionError(message)
+      setActionError(message)
     } finally {
       setSaving(false)
     }
@@ -1728,6 +1905,8 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
             <option value="active">Active</option>
             <option value="all">All</option>
             <option value="not_started">Not started</option>
+            <option value="in_session">In session</option>
+            <option value="awaiting_completion">Awaiting completion</option>
             <option value="ready">Ready</option>
             <option value="in_progress">In progress</option>
             <option value="paused">Paused</option>
@@ -1756,7 +1935,14 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 const booking = item.kind === 'session' ? item.booking : item.booking
                 const patient = booking ? patientById.get(booking.patient_id) : null
                 const therapist = booking?.therapist_profile_id ? therapistById.get(booking.therapist_profile_id) : null
-                const status = item.kind === 'session' ? item.session.session_status : 'eligible_booking'
+                const displayedStatus = getDisplayedSessionStatus({
+                  sessionStatus: item.kind === 'session' ? item.session.session_status : null,
+                  bookingStatus: booking?.booking_status,
+                  startAt: booking?.start_at ?? (item.kind === 'session' ? item.session.scheduled_start_at : null),
+                  endAt: booking?.end_at ?? (item.kind === 'session' ? item.session.scheduled_end_at : null),
+                  now,
+                  timeZone: practiceTimeZone,
+                })
                 return (
                   <button
                     className={selectedItem?.id === item.id ? 'active' : ''}
@@ -1775,7 +1961,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                       <strong>{formatPatientName(patient)}</strong>
                       <span>{therapist?.display_name ?? 'No therapist'} · {formatDateTime(booking?.start_at ?? null)}</span>
                     </div>
-                    <StatusBadge tone={item.kind === 'session' ? getSessionTone(item.session.session_status) : 'warning'}>{formatLabel(status)}</StatusBadge>
+                    <StatusBadge tone={displayedStatus.tone}>{displayedStatus.label}</StatusBadge>
                   </button>
                 )
               })}
@@ -1790,7 +1976,17 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 <span>{selectedSession ? 'Session workspace' : 'Eligible booking'}</span>
                 <h3>{formatPatientName(selectedPatient)}</h3>
                 <div className="session-patient-status-row">
-                  {selectedSession && <StatusBadge tone={getSessionTone(selectedSession.session_status)}>{formatLabel(selectedSession.session_status)}</StatusBadge>}
+                  {selectedSession && (() => {
+                    const displayedStatus = getDisplayedSessionStatus({
+                      sessionStatus: selectedSession.session_status,
+                      bookingStatus: selectedBooking?.booking_status,
+                      startAt: selectedBooking?.start_at ?? selectedSession.scheduled_start_at,
+                      endAt: selectedBooking?.end_at ?? selectedSession.scheduled_end_at,
+                      now,
+                      timeZone: practiceTimeZone,
+                    })
+                    return <StatusBadge tone={displayedStatus.tone}>{displayedStatus.label}</StatusBadge>
+                  })()}
                   {selectedPatientFinanceFlag && canViewFinance && (
                     <span
                       className={`session-finance-account-flag finance-flag-${selectedPatientFinanceFlag}`}
@@ -1814,7 +2010,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                     >{validateEligibleBooking(selectedItem.booking) ? 'Session unavailable' : 'Create Session'}</Button>
                   )}
                   {selectedSession && canCompleteSession && !isTerminalSession(selectedSession.session_status) && (
-                    <Button disabled={saving} onClick={() => setCompletionIntent('complete')}>Completed</Button>
+                    <Button disabled={saving} onClick={() => setWrapUpOpen(true)}>Completed</Button>
                   )}
                 </div>
                 {selectedSession && canCompleteSession && !isTerminalSession(selectedSession.session_status) && (
@@ -1912,7 +2108,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                   <span title={hasUnsavedProcedureChanges ? 'Save delivered service changes before confirming the invoice' : selectedSession.session_status === 'completed' ? 'Confirm this invoice' : 'Confirm clinical completion, then confirm this invoice'}>
                     <Button
                       disabled={saving || !hasBillableDeliveredServices || hasUnsavedProcedureChanges}
-                      onClick={() => selectedSession.session_status === 'completed' ? void confirmSessionInvoice() : setCompletionIntent('confirm_invoice')}
+                      onClick={() => setWrapUpOpen(true)}
                     >
                       {saving ? 'Confirming' : 'Confirm Invoice'}
                     </Button>
@@ -2019,28 +2215,26 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                     </div>
                   )}
                 </section>
+                {canViewFeedback && selectedPatient && (
                 <section>
-                  <button className="session-note-add" type="button" disabled={!canViewClinical || saving} onClick={() => openNoteComposer('session_feedback')}>+ Add Session Feedback</button>
-                  <span>Case management · Draft remains private</span>
-                  {activeNoteComposer === 'session_feedback' && (
-                    <div className="session-note-composer">
-                      {loadingClinicalNote ? <LoadingState title="Loading feedback" /> : (
-                        <RichTextComposer
-                          value={clinicalNoteBody}
-                          onChange={setClinicalNoteBody}
-                          onSave={() => saveClinicalComposer(false)}
-                          onEdit={clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status) ? undefined : () => setIsEditingNoteComposer(true)}
-                          onComplete={clinicalNote && ['draft', 'in_progress'].includes(clinicalNote.note_status) && !isEditingNoteComposer ? () => saveClinicalComposer(true) : undefined}
-                          readOnly={!isEditingNoteComposer}
-                          disabled={saving || Boolean(clinicalNote && !['draft', 'in_progress'].includes(clinicalNote.note_status))}
-                          saving={saving}
-                          saveLabel="Save Feedback"
-                          ariaLabel="Session feedback"
-                        />
-                      )}
-                    </div>
-                  )}
+                  <div className="session-note-action-line">
+                    <MailIcon size={14} />
+                    <span>Feedback & Communication</span>
+                  </div>
+                  <span>Sent to the patient · Preview before sending</span>
+                  <FeedbackCommunicationComposer
+                    tenantId={activeTenant?.id ?? null}
+                    patient={selectedPatient}
+                    contacts={selectedPatientContacts}
+                    practiceName={activeTenant?.trading_name || activeTenant?.practice_name || 'Practice'}
+                    sessionId={selectedSession.id}
+                    bookingId={selectedBooking?.id ?? selectedSession.booking_id}
+                    canCreate={canCreateFeedback}
+                    onSent={(item) => setFeedbackCommunications((current) => [item, ...current.filter((currentItem) => currentItem.id !== item.id)])}
+                  />
+                  <FeedbackCommunicationList items={selectedSessionFeedback} legacyItems={[]} />
                 </section>
+                )}
                 <section>
                   <div className="session-note-action-line">
                     <button className="session-note-add" type="button" disabled={!canViewClinical || saving} onClick={() => openNoteComposer('process_note')}>+ Add Process Note</button>
@@ -2077,28 +2271,19 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
 
         </div>
       </div>
-      {completionIntent && selectedSession && selectedSession.session_status !== 'completed' && (
-        <div className="modal-backdrop nested" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target && !saving) setCompletionIntent(null) }}>
-          <section className="modal-card session-completion-modal" role="dialog" aria-modal="true" aria-labelledby="session-completion-title">
-            <ModalCloseButton label="Close clinical completion confirmation" disabled={saving} onClick={() => setCompletionIntent(null)} />
-            <p>Clinical completion</p>
-            <h2 id="session-completion-title">Confirm attendance and treatment</h2>
-            <div className="settings-form-grid booking-form-grid">
-              <label><span>Actual start</span><input type="datetime-local" value={completionForm.actual_start_at} disabled={saving} onChange={(event) => setCompletionForm((current) => ({ ...current, actual_start_at: event.target.value }))} /></label>
-              <label><span>Actual end</span><input type="datetime-local" value={completionForm.actual_end_at} disabled={saving} onChange={(event) => setCompletionForm((current) => ({ ...current, actual_end_at: event.target.value }))} /></label>
-              <label><span>Attendance</span><select value={completionForm.attendance_outcome} disabled={saving} onChange={(event) => setCompletionForm((current) => ({ ...current, attendance_outcome: event.target.value }))}>{attendanceOutcomes.map((outcome) => <option value={outcome} key={outcome}>{formatLabel(outcome)}</option>)}</select></label>
-              <label><span>Outcome</span><select value={completionForm.session_outcome} disabled={saving} onChange={(event) => setCompletionForm((current) => ({ ...current, session_outcome: event.target.value }))}>{sessionOutcomes.map((outcome) => <option value={outcome} key={outcome}>{formatLabel(outcome)}</option>)}</select></label>
-              <label className="wide-field"><span>Clinical completion summary</span><textarea value={completionForm.operational_summary} disabled={saving} onChange={(event) => setCompletionForm((current) => ({ ...current, operational_summary: event.target.value }))} /></label>
-            </div>
-            <p className="quiet">Confirming records these treatment facts through the protected Session lifecycle.</p>
-            <div className="finance-actions-row">
-              <Button variant="secondary" disabled={saving} onClick={() => setCompletionIntent(null)}>Cancel</Button>
-              <Button disabled={saving} onClick={() => completionIntent === 'confirm_invoice' ? void confirmSessionInvoice() : void completeSession()}>
-                {saving ? 'Saving' : completionIntent === 'confirm_invoice' ? 'Complete & Confirm Invoice' : 'Complete Session'}
-              </Button>
-            </div>
-          </section>
-        </div>
+      {wrapUpOpen && selectedSession && (
+        <SessionWrapUpWizard
+          sessionId={selectedSession.id}
+          bookingId={selectedBooking?.id ?? selectedSession.booking_id}
+          onClose={() => {
+            setWrapUpOpen(false)
+            void refreshSessionRecords(selectedSession.id)
+          }}
+          onSessionCompleted={onSessionStatusChange}
+          onInvoiceChange={onInvoiceChange}
+          onClinicalNoteChange={onClinicalNoteChange}
+          onProcessNoteSkipChange={onProcessNoteSkipChange}
+        />
       )}
     </div>
   )

@@ -4,6 +4,7 @@ import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
+import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 type WorkflowDefinitionRow = Database['public']['Tables']['workflow_definitions']['Row']
@@ -233,6 +234,14 @@ export function PracticeWorkflowsPage() {
   const [loadError, setLoadError] = useState('')
   const [actionError, setActionError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+
+  useEffect(() => {
+    if (actionError) showErrorNotice(actionError)
+  }, [actionError])
+
+  useEffect(() => {
+    if (successMessage) showSuccessNotice(successMessage)
+  }, [successMessage])
 
   const selectedWorkflow = useMemo(
     () => definitions.find((definition) => definition.id === selectedWorkflowId) ?? null,
@@ -759,13 +768,6 @@ export function PracticeWorkflowsPage() {
         <WorkflowMetric label="Communication requests" value={workflowCounts.pendingCommunications} tone={workflowCounts.pendingCommunications > 0 ? 'warning' : 'success'} />
         <WorkflowMetric label="Open staff tasks" value={workflowCounts.openTasks} tone={workflowCounts.openTasks > 0 ? 'warning' : 'success'} />
       </div>
-
-      {(actionError || successMessage) && (
-        <Card className={actionError ? 'workflow-alert workflow-alert-error' : 'workflow-alert workflow-alert-success'}>
-          <strong>{actionError ? 'Action could not be completed' : 'Workflow update complete'}</strong>
-          <span>{actionError || successMessage}</span>
-        </Card>
-      )}
 
       <Tabs
         className="workflow-tabs"

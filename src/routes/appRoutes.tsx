@@ -13,6 +13,7 @@ import { ClinicalTemplatesPage } from '../pages/ClinicalTemplates'
 import { PracticeCommunicationTemplatesPage } from '../pages/PracticeCommunicationTemplates'
 import { PracticePage } from '../pages/Practice'
 import { PracticeReportPage } from '../pages/PracticeReport'
+import { ResourcesPage } from '../pages/Resources'
 import { PracticeSetupConfigurationPage } from '../pages/PracticeSetupConfiguration'
 import { PracticeWorkflowsPage } from '../pages/PracticeWorkflows'
 import { SessionsPage } from '../pages/Sessions'
@@ -23,7 +24,7 @@ export type AppRoute = {
   title: string
   description: string
   accessArea: AccessArea
-  placeholderPattern: 'overview' | 'bookings' | 'sessions' | 'patients' | 'clinical' | 'finance' | 'financePriceLists' | 'practice' | 'practiceProfile' | 'practiceLocations' | 'practiceBanking' | 'practiceBilling' | 'practiceBranding' | 'clinicalTemplates' | 'practiceCommunicationTemplates' | 'practiceTherapists' | 'practiceWorkflows' | 'practiceReport' | 'settings' | 'help'
+  placeholderPattern: 'overview' | 'bookings' | 'sessions' | 'patients' | 'clinical' | 'finance' | 'financePriceLists' | 'resources' | 'practice' | 'practiceProfile' | 'practiceLocations' | 'practiceBanking' | 'practiceBilling' | 'practiceBranding' | 'clinicalTemplates' | 'practiceCommunicationTemplates' | 'practiceTherapists' | 'practiceWorkflows' | 'practiceReport' | 'settings' | 'help'
   showInNav?: boolean
 }
 
@@ -77,6 +78,14 @@ export const appRoutes: AppRoute[] = [
     accessArea: 'finance',
     description: 'Billing queue, invoices, payments, statements, price lists and finance reports structure.',
     placeholderPattern: 'finance',
+  },
+  {
+    path: '/resources',
+    label: 'Resources',
+    title: 'Resources',
+    accessArea: 'resources',
+    description: 'Practice files, links, videos and lists that staff can share with patients.',
+    placeholderPattern: 'resources',
   },
   {
     path: '/finance/price-lists',
@@ -298,6 +307,7 @@ function PlaceholderPage({ route }: { route: AppRoute }) {
       {route.placeholderPattern === 'patients' && <PatientsPage />}
       {route.placeholderPattern === 'clinical' && <ClinicalPage />}
       {route.placeholderPattern === 'finance' && <FinancePage />}
+      {route.placeholderPattern === 'resources' && <ResourcesPage />}
       {route.placeholderPattern === 'financePriceLists' && <Navigate to="/practice/profile?section=services" replace />}
       {route.placeholderPattern === 'practice' && <PracticePage />}
       {route.placeholderPattern === 'practiceBanking' && <Navigate to="/practice/profile?section=banking" replace />}

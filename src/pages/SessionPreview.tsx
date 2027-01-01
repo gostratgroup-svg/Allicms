@@ -1,0 +1,231 @@
+import { useMemo, useState } from 'react'
+import { AppNoticeStack } from '../components/AppNoticeStack'
+import { SessionWrapUpWizard, type SessionWrapUpPreview } from '../components/SessionWrapUpWizard'
+import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
+import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
+import { AppShell, MainContent, Topbar } from '../layout/AppShell'
+import { PracticeSidebar, practiceNavigationItems } from '../layout/PracticeSidebar'
+import { getDisplayedSessionStatus } from '../lib/sessionStatus'
+import type { WrapUpQueueItem } from '../lib/sessionWrapUp'
+import type { WrapUpStep } from '../lib/sessionWrapUp'
+import { appRoutes } from '../routes/appRoutes'
+
+const adminPreviewRoutes = appRoutes.filter((item) => item.showInNav !== false)
+
+const previewNow = new Date('2027-01-01T12:20:00.000Z')
+const timeZone = 'Africa/Johannesburg'
+
+const previewSessions = [
+  {
+    id: 'ses-future',
+    patientName: 'Ami Cole',
+    startAt: '2027-01-01T16:00:00+02:00',
+    endAt: '2027-01-01T17:00:00+02:00',
+    sessionStatus: 'not_started',
+    bookingStatus: 'scheduled',
+  },
+  {
+    id: 'ses-current',
+    patientName: 'Ben Hart',
+    startAt: '2027-01-01T14:00:00+02:00',
+    endAt: '2027-01-01T15:00:00+02:00',
+    sessionStatus: 'not_started',
+    bookingStatus: 'scheduled',
+  },
+  {
+    id: 'ses-ended',
+    patientName: 'Cara Nguyen',
+    startAt: '2027-01-01T10:00:00+02:00',
+    endAt: '2027-01-01T11:00:00+02:00',
+    sessionStatus: 'not_started',
+    bookingStatus: 'confirmed',
+  },
+]
+
+const previewQueue: WrapUpQueueItem[] = [
+  {
+    sessionId: 'ses-ended',
+    bookingId: 'book-ended',
+    patientId: 'pat-cara',
+    patientName: 'Cara Nguyen',
+    startAt: '2027-01-01T10:00:00+02:00',
+    endAt: '2027-01-01T11:00:00+02:00',
+    sessionStatus: 'in_progress',
+    bookingStatus: 'confirmed',
+    invoiceStatus: 'draft',
+    processNoteOutstanding: true,
+  },
+  {
+    sessionId: 'ses-current',
+    bookingId: 'book-current',
+    patientId: 'pat-ben',
+    patientName: 'Ben Hart',
+    startAt: '2027-01-01T14:00:00+02:00',
+    endAt: '2027-01-01T15:00:00+02:00',
+    sessionStatus: 'completed',
+    bookingStatus: 'completed',
+    invoiceStatus: 'draft',
+    processNoteOutstanding: true,
+  },
+]
+
+function previewFixture(step: WrapUpStep): SessionWrapUpPreview {
+  return {
+    patientName: 'Cara Nguyen',
+    practiceName: 'Harbour Kids Therapy',
+    recipientEmail: 'jordan.nguyen@example.test',
+    destination: 'Added to the monthly statement',
+    invoiceLines: [
+      {
+        id: 'line-1',
+        procedure_name: 'Speech therapy session',
+        procedure_code: 'ST-45',
+        quantity: 1,
+        unit_price: 850,
+        line_total: 850,
+      },
+    ],
+    invoiceTotal: 850,
+    processNote: step === 'note' ? 'Cara used the visual schedule with one prompt and stayed with the home programme.' : '',
+    startStep: step,
+  }
+}
+
+export function SessionPreviewPage() {
+  const params = new URLSearchParams(window.location.search)
+  const requestedStep = params.get('step')
+  const startStep: WrapUpStep = requestedStep === 'note' || requestedStep === 'feedback' || requestedStep === 'todos' || requestedStep === 'summary'
+    ? requestedStep
+    : 'invoice'
+  const showDialog = params.get('dialog') !== '0'
+  const showQueue = params.get('queue') === '1'
+  const [dialogOpen, setDialogOpen] = useState(showDialog && !showQueue)
+  const [queueOpen, setQueueOpen] = useState(showQueue)
+  const current = previewSessions[2]
+  const displayed = useMemo(() => getDisplayedSessionStatus({
+    sessionStatus: current.sessionStatus,
+    bookingStatus: current.bookingStatus,
+    startAt: current.startAt,
+    endAt: current.endAt,
+    now: previewNow,
+    timeZone,
+  }), [current.bookingStatus, current.endAt, current.sessionStatus, current.startAt])
+
+  return (
+    <AppShell
+      sidebar={(
+        <PracticeSidebar
+          pathname="/bookings"
+          routes={adminPreviewRoutes}
+          practiceItems={practiceNavigationItems}
+          practiceName="Harbour Kids Therapy"
+          timeZone="Africa/Johannesburg"
+          displayName="Lebo Mokoena"
+          email="lebo@harbour.example"
+          roleLabel="Admin"
+          workspaceName="Harbour Kids Therapy"
+          onLogout={() => undefined}
+          hrefForPath={() => '/session-preview'}
+          defaultPracticeOpen
+        />
+      )}
+      topbar={(
+        <Topbar
+          title="Bookings"
+          actions={(
+            <div className="topbar-actions">
+              <AppNoticeStack
+                notices={[]}
+                firstName="Lebo"
+                timeZone="Africa/Johannesburg"
+                showGreeting
+                onDismissNotice={() => undefined}
+              />
+            </div>
+          )}
+        />
+      )}
+    >
+      <MainContent>
+    <div className="booking-engine-page session-engine-page">
+      <Card className="practice-profile-form-card">
+        <div className="practice-profile-form-header">
+          <div className="session-patient-heading">
+            <span>Session workspace</span>
+            <h3>{current.patientName}</h3>
+            <div className="session-patient-status-row">
+              <StatusBadge tone={displayed.tone}>{displayed.label}</StatusBadge>
+            </div>
+          </div>
+          <div className="session-header-actions">
+            <div className="patients-action-row">
+              <ButtonLink variant="secondary" to="/session-preview?dialog=0">Patient File</ButtonLink>
+              <Button variant="secondary" onClick={() => setQueueOpen(true)}>Wrap up today</Button>
+              <Button onClick={() => setDialogOpen(true)}>Completed</Button>
+            </div>
+            <div className="session-terminal-secondary-actions" aria-label="Other session outcomes">
+              <button type="button">Cancelled</button>
+              <span aria-hidden="true">·</span>
+              <button type="button">No Show</button>
+            </div>
+          </div>
+        </div>
+        <p className="quiet">Fictional preview data for 1 January 2027, 14:20 Africa/Johannesburg.</p>
+        <div className="booking-agenda-list" style={{ marginTop: 12 }}>
+          {previewSessions.map((session) => {
+            const status = getDisplayedSessionStatus({
+              sessionStatus: session.sessionStatus,
+              bookingStatus: session.bookingStatus,
+              startAt: session.startAt,
+              endAt: session.endAt,
+              now: previewNow,
+              timeZone,
+            })
+            return (
+              <button type="button" key={session.id}>
+                <div className="booking-agenda-time">
+                  <strong>{session.startAt.slice(11, 16)}</strong>
+                  <span>60 min</span>
+                </div>
+                <div>
+                  <strong>{session.patientName}</strong>
+                  <span>Preview therapist · fictional appointment</span>
+                </div>
+                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+              </button>
+            )
+          })}
+        </div>
+      </Card>
+
+      <div className="practice-side-panel-backdrop" role="presentation">
+        <section className="practice-side-panel practice-session-panel" role="dialog" aria-modal="true" aria-label="Session workspace">
+          <div className="modal-header">
+            <div><p>Session</p><h2>Session Workspace</h2></div>
+          </div>
+          <div className="practice-session-panel-body" style={{ padding: 16 }}>
+            <p className="session-wrapup-kicker">Fictional session drawer</p>
+            <h3>{current.patientName}</h3>
+            <p>This drawer stays open behind wrap-up so stacking can be checked. Completed opens the wrap-up wizard above this panel.</p>
+            <Button onClick={() => setDialogOpen(true)}>Completed</Button>
+          </div>
+        </section>
+      </div>
+
+      {dialogOpen && (
+        <SessionWrapUpWizard
+          preview={previewFixture(startStep)}
+          onClose={() => setDialogOpen(false)}
+        />
+      )}
+      {queueOpen && (
+        <WrapUpTodayQueue
+          previewItems={previewQueue}
+          onClose={() => setQueueOpen(false)}
+        />
+      )}
+    </div>
+      </MainContent>
+    </AppShell>
+  )
+}

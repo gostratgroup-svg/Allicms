@@ -170,6 +170,12 @@ function cleanMergeValue(key: string, value: string) {
   if (key === 'patient_preferred_name' || key === 'contact_name') {
     return displayPersonName(cleanLine(value)).slice(0, 500)
   }
+  if (key === 'custom_subject') {
+    return cleanLine(value).slice(0, 200)
+  }
+  if (key === 'custom_body') {
+    return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, 8000)
+  }
   return cleanLine(value)
 }
 
@@ -277,7 +283,9 @@ export function renderBrandedEmail(input: {
   const bodyTemplate = input.templateBody?.trim() || defaults.body
   const mergedBody = renderPlainText(applyMerge(bodyTemplate, merge))
   const subject = applyMerge(subjectForKind(input.kind, input.templateSubject || defaults.subject), merge)
-  const heading = headingForKind(input.kind)
+  const heading = input.kind === 'feedback_communication'
+    ? (merge.custom_subject || subject)
+    : headingForKind(input.kind)
   const practiceName = merge.practice_name || cleanLine(input.practiceName) || 'Your practice'
   const headerName = cleanLine(input.branding?.headerName ?? '') || practiceName
   const practiceLogoUrl = safeEmailImageSrc(input.branding?.logoUrl ?? '')
@@ -285,7 +293,7 @@ export function renderBrandedEmail(input: {
   const secondaryColour = safeBrandColour(input.branding?.secondaryColour)
   const practiceFacing = isPracticeFacingKind(input.kind)
   const onboardingUrl = practiceFacing ? (merge.onboarding_url ?? '') : ''
-  const patientLink = !practiceFacing && input.kind !== 'patient_link_verification' ? (merge.patient_link_url ?? '') : ''
+  const patientLink = !practiceFacing && input.kind !== 'patient_link_verification' && input.kind !== 'feedback_communication' ? (merge.patient_link_url ?? '') : ''
   const patientOnboardingUrl = !practiceFacing && (input.kind === 'booking_confirmed' || input.kind === 'booking_rescheduled' || input.kind === 'appointment_reminder')
     ? (merge.patient_onboarding_url ?? '')
     : ''
