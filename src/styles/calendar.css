@@ -1354,9 +1354,44 @@ body:has(.practice-session-panel) .topbar-notice {
   gap: 5px;
 }
 
-.booking-inline-note textarea {
+.booking-inline-note textarea,
+.booking-intake-note textarea,
+.settings-form-grid .booking-intake-note textarea {
   min-height: 76px;
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
+}
+
+.booking-intake-note {
+  display: grid;
+  gap: 5px;
+  margin: 4px 0 8px;
+}
+
+.booking-intake-note > span,
+.booking-intake-note > small,
+.booking-intake-note-profile-link {
+  font-size: var(--font-size-small);
+}
+
+.booking-intake-note > span {
+  font-weight: 800;
+}
+
+.booking-intake-note > small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.booking-intake-note.is-readonly p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.booking-intake-note-profile-link {
+  justify-self: start;
+  color: var(--coral);
+  font-weight: 800;
 }
 
 .booking-inline-note > button {
