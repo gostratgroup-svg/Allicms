@@ -6,6 +6,13 @@ import {
   resolveNotificationRecipient,
 } from './bookingContact.ts'
 import {
+  defaultBookingContactIds,
+  listBookingProfileContacts,
+  readBookingNotificationRecipients,
+  selectedBookingRecipients,
+  writeBookingNotificationRecipients,
+} from '../bookingNotificationContacts.ts'
+import {
   DEFAULT_ALLIDESK_EMAIL_LOGO_URL,
   allideskEmailLogoUrl,
   fromHeader,
@@ -54,6 +61,25 @@ test('booking mail goes to the patient, and a child falls back to the guardian',
     recipientType: 'responsible_party',
     responsiblePartyId: 'party-1',
   })
+})
+
+test('booking contact picker lists the patient and profile contacts, and pre-ticks the default recipient', () => {
+  const contacts = listBookingProfileContacts({
+    patient: { id: 'pat-1', first_name: 'Ami', last_name: 'Cole', email: 'ami@example.test', phone: '0820001001', patient_type: 'child' },
+    responsibleParties: [
+      { id: 'rp-1', patient_id: 'pat-1', full_name: 'Naledi Cole', relationship_to_patient: 'parent_guardian', email: 'naledi@example.test', phone: '0820001002', is_primary: true, is_billing_contact: true },
+      { id: 'rp-2', patient_id: 'pat-1', full_name: 'Thabo Cole', relationship_to_patient: 'father', email: 'thabo@example.test', phone: '0820001003' },
+    ],
+    emergencyContacts: [
+      { id: 'em-1', patient_id: 'pat-1', full_name: 'School office', relationship_to_patient: 'school', email: null, phone: '0210001111' },
+    ],
+  })
+  assert.equal(contacts.length, 4)
+  assert.equal(contacts[0]?.role, 'Patient')
+  assert.match(contacts[1]?.role ?? '', /Responsible for the account/)
+  assert.deepEqual(defaultBookingContactIds({ id: 'pat-1', email: 'ami@example.test', patient_type: 'child' }, contacts), ['patient:pat-1'])
+  const saved = writeBookingNotificationRecipients({}, selectedBookingRecipients(contacts, ['patient:pat-1', 'party:rp-1']))
+  assert.deepEqual(readBookingNotificationRecipients(saved).map((item) => item.email), ['ami@example.test', 'naledi@example.test'])
 })
 
 test('invoice mail prefers the billing contact', () => {
@@ -191,6 +217,21 @@ test('verification emails show the code and expiry without clinical details', ()
   assert.equal(rendered.html.includes('8001015009087'), false)
   assert.equal(rendered.text.includes('private note'), false)
   assert.equal(rendered.html.includes('Open Patient Link'), false)
+})
+
+test('Patient Link emails keep the link available without a 30-day limit', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'patient_link_resent',
+    practiceName: 'Example Practice',
+    merge: {
+      patient_preferred_name: 'Ami',
+      practice_name: 'Example Practice',
+      patient_link_url: 'https://allidesk.co.za/p/publicid1',
+    },
+  })
+  assert.match(rendered.text, /stays available while you are a patient of the practice/)
+  assert.equal(rendered.text.includes('30 days'), false)
+  assert.equal(rendered.html.includes('30 days'), false)
 })
 
 test('invoice emails mention the attached PDF', () => {

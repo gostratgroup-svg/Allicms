@@ -221,12 +221,12 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
     body: [
       'Hello {{patient_preferred_name}},',
       '',
-      '{{practice_name}} has sent you a new Patient Link.',
+      '{{practice_name}} has sent you your Patient Link.',
       '',
       'Open this link to see your appointments, forms and account details:',
       '{{patient_link_url}}',
       '',
-      'This link stays available for 30 days. If it stops working, ask the practice to resend it.',
+      'This link stays available while you are a patient of the practice. If it stops working, ask the practice to resend it.',
     ].join('\n'),
   },
   patient_link_verification: {
