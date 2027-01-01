@@ -4,11 +4,12 @@ import { useAuth, type ActiveRole, type Profile } from './auth/AuthContext'
 import { useAuthorization } from './auth/permissions'
 import { AppShell, MainContent, Sidebar, Topbar } from './layout/AppShell'
 import { TopbarNotice } from './components/TopbarNotice'
-import { FinanceIcon } from './components/icons'
-import { ModalCloseButton, Tabs } from './components/ui'
+import { FinanceIcon, RefreshIcon } from './components/icons'
+import { IconButton, ModalCloseButton, Tabs } from './components/ui'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, type AppNotice } from './lib/appNotice'
 import { formatDateInTimeZone, formatDisplayDate, getPracticeTimeZone } from './lib/overview'
+import { OVERVIEW_REFRESH_STATE_EVENT, requestOverviewRefresh } from './lib/overviewRefresh'
 import { normalizeWebsite } from './lib/website'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
 import { SuperAdminRoutes } from './routes/SuperAdminRoutes'
@@ -1541,6 +1542,7 @@ function App() {
   const [procedurePriceLists, setProcedurePriceLists] = useState(billingPriceListDefaults)
   const [procedurePriceRecords, setProcedurePriceRecords] = useState(billingCodeDefaults)
   const [topNotice, setTopNotice] = useState<AppNotice | null>(null)
+  const [overviewRefreshing, setOverviewRefreshing] = useState(false)
   const patientLinkMatch = getPatientLinkRoute()
   const currentDayIso = useLocalTodayIso()
   const resolvedRoleLabel = getResolvedRoleLabel(activeRole)
@@ -1594,6 +1596,14 @@ function App() {
     }
     window.addEventListener(appNoticeEventName, handleNotice)
     return () => window.removeEventListener(appNoticeEventName, handleNotice)
+  }, [])
+
+  useEffect(() => {
+    const handleRefreshState = (event: Event) => {
+      setOverviewRefreshing(Boolean((event as CustomEvent<{ refreshing?: boolean }>).detail?.refreshing))
+    }
+    window.addEventListener(OVERVIEW_REFRESH_STATE_EVENT, handleRefreshState)
+    return () => window.removeEventListener(OVERVIEW_REFRESH_STATE_EVENT, handleRefreshState)
   }, [])
 
   useEffect(() => {
@@ -1972,17 +1982,15 @@ function App() {
           {!isResolvedSuperAdmin && location.pathname === '/overview' && (
             <div className="topbar-overview-date">
               <span>{formatDisplayDate(formatDateInTimeZone(new Date(), getPracticeTimeZone(activeTenant?.time_zone)), getPracticeTimeZone(activeTenant?.time_zone))}</span>
-              <button
-                type="button"
-                className="topbar-refresh"
-                aria-label="Refresh overview"
-                onClick={() => window.dispatchEvent(new Event('allidesk-refresh-overview'))}
+              <IconButton
+                label="Refresh overview"
+                title="Refresh"
+                spinning={overviewRefreshing}
+                disabled={overviewRefreshing}
+                onClick={() => requestOverviewRefresh()}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M20 12a8 8 0 1 1-2.2-5.5" />
-                  <path d="M20 4v5h-5" />
-                </svg>
-              </button>
+                <RefreshIcon size={16} />
+              </IconButton>
             </div>
           )}
           {canSwitchTenant && (

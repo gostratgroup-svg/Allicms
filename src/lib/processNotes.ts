@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from './database.types'
+import { buildProcessNoteHistoryTitle, formatHistoryActorName, recordPatientHistoryEvent } from './patientHistory.ts'
 
 type ClinicalNoteRow = Database['public']['Tables']['clinical_notes']['Row']
 type ClinicalNoteVersionRow = Database['public']['Tables']['clinical_note_versions']['Row']
@@ -179,6 +180,29 @@ export async function saveClinicalNoteComposer(options: {
   if (finalise) {
     const finaliseResult = await supabase.rpc('finalise_clinical_note_version', { target_note_version_id: versionId })
     if (finaliseResult.error) throw new Error(finaliseResult.error.message)
+    if (noteType === 'process_note') {
+      try {
+        const actorResult = profileId
+          ? await supabase.from('profiles').select('first_name, last_name, email').eq('id', profileId).maybeSingle()
+          : { data: null, error: null }
+        const actorName = formatHistoryActorName(actorResult.data)
+        await recordPatientHistoryEvent(supabase, {
+          tenant_id: tenantId,
+          patient_id: patient.id,
+          event_type: 'clinical_note_finalised',
+          event_title: buildProcessNoteHistoryTitle(actorName),
+          event_body: `Completed by ${actorName}`,
+          source_table: 'clinical_notes',
+          source_id: noteId,
+          is_patient_visible: false,
+          occurred_at: new Date().toISOString(),
+          created_by_profile_id: profileId,
+          metadata: { note_type: noteType, session_id: session.id },
+        })
+      } catch {
+        // Finalising the note is the source of truth; history can be backfilled by the trigger.
+      }
+    }
   }
 
   const refreshedResult = await supabase

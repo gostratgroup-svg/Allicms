@@ -1,6 +1,14 @@
-import { useMemo, useState } from 'react'
-import { formatPatientPreferredName } from '../../lib/overview'
-import { isPersonalTodoOverdue, sortPersonalTodos } from '../../lib/personalTodos'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import {
+  filterPersonalTodoPatients,
+  formatPersonalTodoDueChip,
+  formatPersonalTodoPatientName,
+  isPersonalTodoOverdue,
+  personalTodoSaveErrorMessage,
+  shouldSubmitPersonalTodoOnEnter,
+  sortPersonalTodos,
+} from '../../lib/personalTodos'
+import { CalendarIcon, CloseIcon, PatientIcon, PlusIcon } from '../icons'
 import { Button, StatusBadge } from '../ui'
 
 export type PersonalTodoPatient = {
@@ -8,6 +16,7 @@ export type PersonalTodoPatient = {
   first_name: string
   last_name: string
   preferred_name: string | null
+  created_at?: string | null
 }
 
 export type PersonalTodoRow = {
@@ -24,6 +33,7 @@ type PersonalTodoListProps = {
   patients: PersonalTodoPatient[]
   todayKey: string
   saving?: boolean
+  previewPatientPickerOpen?: boolean
   onAdd: (input: { title: string; dueDate: string; patientId: string }) => Promise<void> | void
   onToggle: (todo: PersonalTodoRow) => Promise<void> | void
   onEdit: (todo: PersonalTodoRow, input: { title: string; dueDate: string; patientId: string }) => Promise<void> | void
@@ -35,15 +45,24 @@ export function PersonalTodoList({
   patients,
   todayKey,
   saving = false,
+  previewPatientPickerOpen = false,
   onAdd,
   onToggle,
   onEdit,
   onDelete,
 }: PersonalTodoListProps) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const dateInputRef = useRef<HTMLInputElement>(null)
+  const patientSearchRef = useRef<HTMLInputElement>(null)
+  const patientListId = useId()
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [patientQuery, setPatientQuery] = useState('')
   const [patientId, setPatientId] = useState('')
+  const [dateOpen, setDateOpen] = useState(false)
+  const [patientOpen, setPatientOpen] = useState(previewPatientPickerOpen)
+  const [activePatientIndex, setActivePatientIndex] = useState(0)
+  const [saveError, setSaveError] = useState('')
   const [showCompleted, setShowCompleted] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState('')
@@ -52,27 +71,107 @@ export function PersonalTodoList({
   const [hidingIds, setHidingIds] = useState<string[]>([])
 
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
-  const matchingPatients = useMemo(() => {
-    const query = patientQuery.trim().toLowerCase()
-    if (!query) return []
-    return patients
-      .filter((patient) => formatPatientPreferredName(patient).toLowerCase().includes(query))
-      .slice(0, 6)
-  }, [patientQuery, patients])
+  const matchingPatients = useMemo(
+    () => filterPersonalTodoPatients(patients, patientQuery),
+    [patientQuery, patients],
+  )
+  const selectedPatient = patientId ? patientById.get(patientId) ?? null : null
 
   const visibleTodos = useMemo(() => {
     const filtered = todos.filter((todo) => showCompleted || !todo.completed_at || hidingIds.includes(todo.id))
     return sortPersonalTodos(filtered, todayKey)
   }, [hidingIds, showCompleted, todayKey, todos])
 
-  const submitNew = async () => {
-    const nextTitle = title.trim()
-    if (!nextTitle || saving) return
-    await onAdd({ title: nextTitle, dueDate, patientId })
+  useEffect(() => {
+    if (previewPatientPickerOpen) setPatientOpen(true)
+  }, [previewPatientPickerOpen])
+
+  useEffect(() => {
+    if (dateOpen) dateInputRef.current?.focus()
+  }, [dateOpen])
+
+  useEffect(() => {
+    if (patientOpen) patientSearchRef.current?.focus()
+  }, [patientOpen])
+
+  const resetForm = () => {
     setTitle('')
     setDueDate('')
     setPatientId('')
     setPatientQuery('')
+    setDateOpen(false)
+    setPatientOpen(false)
+    setActivePatientIndex(0)
+  }
+
+  const submitNew = async (overrides?: { patientId?: string }) => {
+    const nextTitle = title.trim()
+    if (!nextTitle || saving) return
+    const payload = { title: nextTitle, dueDate, patientId: overrides?.patientId ?? patientId }
+    setSaveError('')
+    resetForm()
+    try {
+      await onAdd(payload)
+    } catch (error) {
+      setTitle(payload.title)
+      setDueDate(payload.dueDate)
+      setPatientId(payload.patientId)
+      setSaveError(personalTodoSaveErrorMessage(error))
+    }
+  }
+
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void submitNew()
+  }
+
+  const handleQuickAddKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!shouldSubmitPersonalTodoOnEnter({
+      key: event.key,
+      title,
+      saving,
+      composing: event.nativeEvent.isComposing,
+    })) return
+    event.preventDefault()
+    formRef.current?.requestSubmit()
+  }
+
+  const choosePatient = (patient: PersonalTodoPatient) => {
+    setPatientId(patient.id)
+    setPatientQuery('')
+    setPatientOpen(false)
+    setActivePatientIndex(0)
+  }
+
+  const handlePatientKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setPatientOpen(true)
+      setActivePatientIndex((current) => matchingPatients.length === 0 ? 0 : (current + 1) % matchingPatients.length)
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setPatientOpen(true)
+      setActivePatientIndex((current) => matchingPatients.length === 0 ? 0 : (current - 1 + matchingPatients.length) % matchingPatients.length)
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setPatientOpen(false)
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const highlighted = patientOpen ? matchingPatients[activePatientIndex] : undefined
+      if (highlighted && !title.trim()) {
+        choosePatient(highlighted)
+        return
+      }
+      const nextPatientId = highlighted && patientQuery.trim() ? highlighted.id : patientId
+      if (highlighted && patientQuery.trim()) choosePatient(highlighted)
+      void submitNew({ patientId: nextPatientId })
+    }
   }
 
   const startEdit = (todo: PersonalTodoRow) => {
@@ -84,55 +183,136 @@ export function PersonalTodoList({
 
   return (
     <div className="overview-personal-todos">
-      <form
-        className="overview-personal-add"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void submitNew()
-        }}
-      >
-        <input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="Add a to-do and press Enter"
-          aria-label="New personal to-do"
-          disabled={saving}
-        />
-        <input
-          type="date"
-          value={dueDate}
-          onChange={(event) => setDueDate(event.target.value)}
-          aria-label="Optional due date"
-          disabled={saving}
-        />
-        <div className="overview-personal-patient-picker">
+      <form ref={formRef} className="overview-personal-add" onSubmit={handleFormSubmit}>
+        <div className="overview-personal-title-row">
           <input
-            value={patientId ? formatPatientPreferredName(patientById.get(patientId)) : patientQuery}
-            onChange={(event) => {
-              setPatientId('')
-              setPatientQuery(event.target.value)
-            }}
-            placeholder="Link patient (optional)"
-            aria-label="Optional patient link"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            onKeyDown={handleQuickAddKeyDown}
+            placeholder="Add a to-do and press Enter"
+            aria-label="New personal to-do"
             disabled={saving}
           />
-          {matchingPatients.length > 0 && !patientId && (
-            <div className="overview-personal-patient-options" role="listbox" aria-label="Matching patients">
-              {matchingPatients.map((patient) => (
-                <button
-                  type="button"
-                  key={patient.id}
-                  onClick={() => {
-                    setPatientId(patient.id)
-                    setPatientQuery('')
+          <button type="submit" className="overview-personal-icon-button is-add" aria-label="Add to-do" disabled={saving || !title.trim()}>
+            <PlusIcon size={16} />
+          </button>
+        </div>
+
+        <div className="overview-personal-meta-row">
+          {dueDate && (
+            <span className="overview-personal-chip">
+              {formatPersonalTodoDueChip(dueDate)}
+              <button type="button" aria-label="Clear due date" onClick={() => setDueDate('')}>
+                <CloseIcon size={12} />
+              </button>
+            </span>
+          )}
+          {selectedPatient && (
+            <span className="overview-personal-chip">
+              {formatPersonalTodoPatientName(selectedPatient)}
+              <button
+                type="button"
+                aria-label="Clear linked patient"
+                onClick={() => {
+                  setPatientId('')
+                  setPatientQuery('')
+                }}
+              >
+                <CloseIcon size={12} />
+              </button>
+            </span>
+          )}
+          <div className="overview-personal-date-picker">
+            <button
+              type="button"
+              className="overview-personal-icon-button"
+              aria-label="Choose due date"
+              aria-expanded={dateOpen}
+              disabled={saving}
+              onClick={() => {
+                setPatientOpen(false)
+                setDateOpen((current) => !current)
+              }}
+            >
+              <CalendarIcon size={15} />
+            </button>
+            {dateOpen && (
+              <div className="overview-personal-popover" role="dialog" aria-label="Due date">
+                <input
+                  ref={dateInputRef}
+                  type="date"
+                  value={dueDate}
+                  onChange={(event) => {
+                    setDueDate(event.target.value)
+                    if (event.target.value) setDateOpen(false)
                   }}
+                  onKeyDown={handleQuickAddKeyDown}
+                  aria-label="Optional due date"
+                  disabled={saving}
+                />
+              </div>
+            )}
+          </div>
+          <div className="overview-personal-patient-picker">
+            <button
+              type="button"
+              className="overview-personal-icon-button"
+              aria-label="Link patient"
+              aria-expanded={patientOpen}
+              aria-controls={patientListId}
+              disabled={saving}
+              onClick={() => {
+                setDateOpen(false)
+                setPatientOpen((current) => !current)
+                setActivePatientIndex(0)
+              }}
+            >
+              <PatientIcon size={15} />
+            </button>
+          </div>
+        </div>
+        {patientOpen && (
+          <div className="overview-personal-patient-dropdown">
+            <input
+              ref={patientSearchRef}
+              value={patientQuery}
+              onChange={(event) => {
+                setPatientQuery(event.target.value)
+                setPatientId('')
+                setPatientOpen(true)
+                setActivePatientIndex(0)
+              }}
+              onKeyDown={handlePatientKeyDown}
+              placeholder="Search patients"
+              role="combobox"
+              aria-label="Search patients"
+              aria-expanded={patientOpen}
+              aria-controls={patientListId}
+              aria-autocomplete="list"
+              aria-activedescendant={matchingPatients[activePatientIndex] ? `${patientListId}-option-${activePatientIndex}` : undefined}
+              disabled={saving}
+            />
+            <div id={patientListId} className="overview-personal-patient-options" role="listbox" aria-label="Patients">
+              {matchingPatients.map((patient, index) => (
+                <button
+                  id={`${patientListId}-option-${index}`}
+                  className={activePatientIndex === index ? 'active' : ''}
+                  type="button"
+                  role="option"
+                  aria-selected={patientId === patient.id}
+                  key={patient.id}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActivePatientIndex(index)}
+                  onClick={() => choosePatient(patient)}
                 >
-                  {formatPatientPreferredName(patient)}
+                  {formatPersonalTodoPatientName(patient)}
                 </button>
               ))}
+              {matchingPatients.length === 0 && <p>No matching patients</p>}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+        {saveError && <p className="overview-personal-error" role="alert">{saveError}</p>}
       </form>
 
       <div className="overview-personal-toolbar">
@@ -163,7 +343,7 @@ export function PersonalTodoList({
                   <select value={editPatientId} onChange={(event) => setEditPatientId(event.target.value)} aria-label="Edit linked patient">
                     <option value="">No patient</option>
                     {patients.map((item) => (
-                      <option value={item.id} key={item.id}>{formatPatientPreferredName(item)}</option>
+                      <option value={item.id} key={item.id}>{formatPersonalTodoPatientName(item)}</option>
                     ))}
                   </select>
                   <Button type="submit" disabled={saving || !editTitle.trim()}>Save</Button>
@@ -191,10 +371,11 @@ export function PersonalTodoList({
                   />
                   <span>
                     <strong>{todo.title}</strong>
-                    <small>
-                      {todo.due_date ?? 'No due date'}
-                      {patient ? ` · ${formatPatientPreferredName(patient)}` : ''}
-                    </small>
+                    <span className="overview-personal-item-chips">
+                      {todo.due_date && <span className="overview-personal-chip is-static">{formatPersonalTodoDueChip(todo.due_date)}</span>}
+                      {patient && <span className="overview-personal-chip is-static">{formatPersonalTodoPatientName(patient)}</span>}
+                      {!todo.due_date && !patient && <small>No due date</small>}
+                    </span>
                   </span>
                 </label>
                 {overdue && <StatusBadge tone="danger">Overdue</StatusBadge>}

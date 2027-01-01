@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
@@ -22,6 +22,7 @@ import {
   isReceivableInvoice,
   sortUnpaidInvoices,
 } from '../lib/overview'
+import { beginOverviewRefresh, endOverviewRefresh, OVERVIEW_REFRESH_EVENT } from '../lib/overviewRefresh'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 type BookingRow = Pick<
@@ -64,6 +65,8 @@ export function OverviewPage() {
   const isTherapist = authorization.hasRole('therapist')
 
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const hasLoadedRef = useRef(false)
   const [loadError, setLoadError] = useState('')
   const [bookings, setBookings] = useState<BookingRow[]>([])
   const [patients, setPatients] = useState<PatientRow[]>([])
@@ -76,7 +79,8 @@ export function OverviewPage() {
   const timeZone = getPracticeTimeZone(activeTenant?.time_zone)
   const todayKey = formatDateInTimeZone(new Date(), timeZone)
 
-  const loadOverview = useCallback(async () => {
+  const loadOverview = useCallback(async (options?: { refresh?: boolean }) => {
+    const isRefresh = Boolean(options?.refresh && hasLoadedRef.current)
     if (!activeTenant?.id || !supabase) {
       setBookings([])
       setPatients([])
@@ -85,11 +89,17 @@ export function OverviewPage() {
       setSessions([])
       setInvoices([])
       setLoading(false)
+      setRefreshing(false)
       setLoadError(isSupabaseConfigured ? '' : 'Supabase is not configured for this workspace yet.')
       return
     }
 
-    setLoading(true)
+    if (isRefresh) {
+      setRefreshing(true)
+      beginOverviewRefresh()
+    } else {
+      setLoading(true)
+    }
     setLoadError('')
 
     const tenantId = activeTenant.id
@@ -165,6 +175,9 @@ export function OverviewPage() {
       setLoadError(error instanceof Error ? error.message : 'Overview could not be loaded.')
     } finally {
       setLoading(false)
+      setRefreshing(false)
+      hasLoadedRef.current = true
+      if (isRefresh) endOverviewRefresh()
     }
   }, [activeTenant?.id, canReadFinanceRecords, canViewBookings])
 
@@ -174,9 +187,9 @@ export function OverviewPage() {
   }, [identityLoading, loadOverview])
 
   useEffect(() => {
-    const refresh = () => void loadOverview()
-    window.addEventListener('allidesk-refresh-overview', refresh)
-    return () => window.removeEventListener('allidesk-refresh-overview', refresh)
+    const refresh = () => void loadOverview({ refresh: true })
+    window.addEventListener(OVERVIEW_REFRESH_EVENT, refresh)
+    return () => window.removeEventListener(OVERVIEW_REFRESH_EVENT, refresh)
   }, [loadOverview])
 
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
@@ -239,7 +252,7 @@ export function OverviewPage() {
   const billingTaskCount = sessionsToBill.length + invoicesToIssueCount
   const currencyCode = unpaidInvoices[0]?.currency_code ?? invoices[0]?.currency_code ?? 'ZAR'
 
-  if (identityLoading || loading) {
+  if (identityLoading || (loading && !refreshing)) {
     return <LoadingState title="Loading overview" description="Preparing today’s bookings and practice tasks." />
   }
 
