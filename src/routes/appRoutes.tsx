@@ -6,6 +6,7 @@ import { AccessDeniedState } from '../components/UiState'
 import { BookingsPage } from '../pages/Bookings'
 import { ClinicalPage } from '../pages/Clinical'
 import { FinancePage } from '../pages/Finance'
+import { HelpCentrePage } from '../pages/HelpCentre'
 import { OverviewPage } from '../pages/Overview'
 import { PatientsPage } from '../pages/Patients'
 import { ClinicalTemplatesPage } from '../pages/ClinicalTemplates'
@@ -22,7 +23,7 @@ export type AppRoute = {
   title: string
   description: string
   accessArea: AccessArea
-  placeholderPattern: 'overview' | 'bookings' | 'sessions' | 'patients' | 'clinical' | 'finance' | 'financePriceLists' | 'practice' | 'practiceProfile' | 'practiceLocations' | 'practiceBanking' | 'practiceBilling' | 'practiceBranding' | 'clinicalTemplates' | 'practiceCommunicationTemplates' | 'practiceTherapists' | 'practiceWorkflows' | 'practiceReport' | 'settings'
+  placeholderPattern: 'overview' | 'bookings' | 'sessions' | 'patients' | 'clinical' | 'finance' | 'financePriceLists' | 'practice' | 'practiceProfile' | 'practiceLocations' | 'practiceBanking' | 'practiceBilling' | 'practiceBranding' | 'clinicalTemplates' | 'practiceCommunicationTemplates' | 'practiceTherapists' | 'practiceWorkflows' | 'practiceReport' | 'settings' | 'help'
   showInNav?: boolean
 }
 
@@ -193,6 +194,15 @@ export const appRoutes: AppRoute[] = [
     placeholderPattern: 'settings',
     showInNav: false,
   },
+  {
+    path: '/help',
+    label: 'How AlliDesk Works',
+    title: 'How AlliDesk Works',
+    accessArea: 'overview',
+    description: 'Short guides for bookings, sessions, patients, notifications, finance and practice setup.',
+    placeholderPattern: 'help',
+    showInNav: false,
+  },
 ]
 
 const legacyRouteRedirects: Record<string, string> = {
@@ -301,6 +311,7 @@ function PlaceholderPage({ route }: { route: AppRoute }) {
       {route.placeholderPattern === 'practiceWorkflows' && <PracticeWorkflowsPage />}
       {route.placeholderPattern === 'practiceReport' && <PracticeReportPage />}
       {route.placeholderPattern === 'settings' && <Navigate to="/practice/profile?section=password" replace />}
+      {route.placeholderPattern === 'help' && <HelpCentrePage />}
     </RoutedPageFrame>
   )
 }
