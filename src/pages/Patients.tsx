@@ -11,6 +11,8 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { PATIENT_EMAIL_HELPER_TEXT } from '../lib/notifications/bookingContact'
 import type { Database, Json } from '../lib/database.types'
 import { PatientCaseManagement } from '../components/patients/PatientCaseManagement'
+import { CopyPatientLinkButton } from '../components/patients/CopyPatientLinkButton'
+import { PatientLinkAccessControls } from '../components/patients/PatientLinkAccessControls'
 import { type FeedbackCommunicationRow } from '../lib/feedbackCommunication'
 import {
   defaultCaseSection,
@@ -434,6 +436,7 @@ export function PatientsPage() {
   const canManageClinical = authorization.hasPermission('tenant.clinical.manage') && !authorization.isSuperAdmin
   const canViewFeedback = authorization.hasRole('admin', 'therapist', 'receptionist', 'finance') && !authorization.isSuperAdmin
   const canCreateFeedback = authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin
+  const canManagePatientLink = authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin
   const canViewFinance = authorization.hasPermission('tenant.finance.view') && !authorization.isSuperAdmin
   const canViewBookings = authorization.hasPermission('tenant.bookings.view') && !authorization.isSuperAdmin
   const canReadCareDetails = authorization.hasRole('admin', 'receptionist', 'therapist')
@@ -1482,22 +1485,27 @@ export function PatientsPage() {
           ) : (
             <div className="practice-location-cards">
               {filteredPatients.map((patient) => (
-                <button
-                  className={selectedPatientId === patient.id ? 'active' : ''}
-                  type="button"
-                  onClick={() => selectPatient(patient)}
+                <div
+                  className={`patient-list-row${selectedPatientId === patient.id ? ' active' : ''}`}
                   key={patient.id}
                 >
-                  <div>
-                    <strong>{formatPatientName(patient)}</strong>
-                    <span>{patient.patient_number || 'No patient number'} · {formatLabel(patient.patient_type)}</span>
-                  </div>
-                  <div className="practice-location-card-badges">
-                    <StatusBadge tone={getPatientStatus(patient.patient_status) === 'active' ? 'success' : 'neutral'}>
-                      {formatLabel(getPatientStatus(patient.patient_status))}
-                    </StatusBadge>
-                  </div>
-                </button>
+                  <button
+                    className={selectedPatientId === patient.id ? 'active' : ''}
+                    type="button"
+                    onClick={() => selectPatient(patient)}
+                  >
+                    <div>
+                      <strong>{formatPatientName(patient)}</strong>
+                      <span>{patient.patient_number || 'No patient number'} · {formatLabel(patient.patient_type)}</span>
+                    </div>
+                    <div className="practice-location-card-badges">
+                      <StatusBadge tone={getPatientStatus(patient.patient_status) === 'active' ? 'success' : 'neutral'}>
+                        {formatLabel(getPatientStatus(patient.patient_status))}
+                      </StatusBadge>
+                    </div>
+                  </button>
+                  {canManagePatientLink && <CopyPatientLinkButton patientId={patient.id} />}
+                </div>
               ))}
             </div>
           )}
@@ -1510,7 +1518,10 @@ export function PatientsPage() {
               <div>
                 <span>Patient File</span>
                 <h2>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient details'}</h2>
-                <small>{selectedPatient?.patient_number || 'No patient number'}</small>
+                <small className="patient-number-with-copy">
+                  {selectedPatient?.patient_number || 'No patient number'}
+                  {selectedPatient && canManagePatientLink && <CopyPatientLinkButton patientId={selectedPatient.id} />}
+                </small>
               </div>
               <Tabs
                 className="patients-workspace-tabs"
@@ -1521,6 +1532,9 @@ export function PatientsPage() {
                   .filter((section) => section.id !== 'accounts' || canViewFinance)}
               />
             </div>
+            {selectedPatient && (
+              <PatientLinkAccessControls patientId={selectedPatient.id} canManage={canManagePatientLink} />
+            )}
             {selectedSection === 'details' && (
               <Tabs
                 className="patients-detail-tabs"

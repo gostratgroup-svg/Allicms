@@ -9686,6 +9686,77 @@ export type Database = {
           },
         ]
       }
+      patient_link_access_tokens: {
+        Row: {
+          created_at: string
+          created_by_profile_id: string | null
+          expires_at: string
+          id: string
+          issued_reason: string
+          last_used_at: string | null
+          patient_id: string
+          patient_link_id: string
+          revoked_at: string | null
+          tenant_id: string
+          token_hash: string
+        }
+        Insert: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          expires_at: string
+          id?: string
+          issued_reason?: string
+          last_used_at?: string | null
+          patient_id: string
+          patient_link_id: string
+          revoked_at?: string | null
+          tenant_id: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          expires_at?: string
+          id?: string
+          issued_reason?: string
+          last_used_at?: string | null
+          patient_id?: string
+          patient_link_id?: string
+          revoked_at?: string | null
+          tenant_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_link_access_tokens_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_link_access_tokens_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_link_access_tokens_patient_link_id_fkey"
+            columns: ["patient_link_id"]
+            isOneToOne: false
+            referencedRelation: "patient_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_link_access_tokens_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_link_access_grants: {
         Row: {
           access_status: string
@@ -10226,6 +10297,30 @@ export type Database = {
           },
         ]
       }
+      patient_link_token_lookup_log: {
+        Row: {
+          created_at: string
+          id: string
+          ip_hash: string
+          outcome: string
+          token_hash: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ip_hash: string
+          outcome: string
+          token_hash?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ip_hash?: string
+          outcome?: string
+          token_hash?: string | null
+        }
+        Relationships: []
+      }
       patient_links: {
         Row: {
           created_at: string
@@ -10434,6 +10529,35 @@ export type Database = {
             columns: ["updated_by_profile_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_number_counters: {
+        Row: {
+          next_value: number
+          prefix: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          next_value?: number
+          prefix: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          next_value?: number
+          prefix?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_number_counters_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
             referencedColumns: ["id"]
           },
         ]
@@ -11274,6 +11398,7 @@ export type Database = {
           late_payment_first_offset_days: number
           late_payment_repeat_interval_days: number
           metadata: Json
+          patient_link_require_code: boolean
           payment_due_enabled: boolean
           practice_profile_id: string | null
           reminder_offset_hours: number
@@ -11291,6 +11416,7 @@ export type Database = {
           late_payment_first_offset_days?: number
           late_payment_repeat_interval_days?: number
           metadata?: Json
+          patient_link_require_code?: boolean
           payment_due_enabled?: boolean
           practice_profile_id?: string | null
           reminder_offset_hours?: number
@@ -11308,6 +11434,7 @@ export type Database = {
           late_payment_first_offset_days?: number
           late_payment_repeat_interval_days?: number
           metadata?: Json
+          patient_link_require_code?: boolean
           payment_due_enabled?: boolean
           practice_profile_id?: string | null
           reminder_offset_hours?: number
@@ -15099,6 +15226,26 @@ export type Database = {
           session_token_input: string
           target_public_identifier: string
         }
+        Returns: Json
+      }
+      get_patient_link_staff_status: {
+        Args: { target_patient_id: string }
+        Returns: Json
+      }
+      open_patient_link_with_token: {
+        Args: { access_token_input: string; ip_hash_input?: string; user_agent_input?: string }
+        Returns: Json
+      }
+      staff_issue_patient_link_access: {
+        Args: { issued_reason_input?: string; target_patient_id: string }
+        Returns: Json
+      }
+      staff_resend_patient_link: {
+        Args: { target_patient_id: string }
+        Returns: Json
+      }
+      staff_revoke_patient_link: {
+        Args: { target_patient_id: string }
         Returns: Json
       }
       get_patient_link_public_context: {

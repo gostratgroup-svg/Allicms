@@ -10,6 +10,7 @@ export const EMAIL_KINDS = [
   'statement_available',
   'payment_due',
   'patient_link_verification',
+  'patient_link_resent',
   'practice_onboarding_invite',
   'practice_onboarding_reminder',
   'practice_staff_invite',
@@ -213,6 +214,21 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
     automationTriggerKey: 'feedback_communication',
     body: '{{custom_body}}',
   },
+  patient_link_resent: {
+    templateKey: 'patient_link_resent',
+    subject: 'Your Patient Link',
+    automationTriggerKey: 'patient_link_resent',
+    body: [
+      'Hello {{patient_preferred_name}},',
+      '',
+      '{{practice_name}} has sent you a new Patient Link.',
+      '',
+      'Open this link to see your appointments, forms and account details:',
+      '{{patient_link_url}}',
+      '',
+      'This link stays available for 30 days. If it stops working, ask the practice to resend it.',
+    ].join('\n'),
+  },
   patient_link_verification: {
     templateKey: 'patient_link_verification',
     subject: 'Your Patient Link verification code',
@@ -236,6 +252,7 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'invoice_available') return 'invoice_available'
   if (kind === 'statement_available') return 'statement_available'
   if (kind === 'patient_link_verification') return 'patient_link_verification'
+  if (kind === 'patient_link_resent') return 'patient_link_resent'
   if (kind === 'practice_onboarding_invite') return 'practice_onboarding_invite'
   if (kind === 'practice_onboarding_reminder') return 'practice_onboarding_reminder'
   if (kind === 'practice_staff_invite') return 'practice_staff_invite'
@@ -264,6 +281,7 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'statement_available') return 'Statement ready'
   if (kind === 'payment_due') return 'Payment reminder'
   if (kind === 'patient_link_verification') return 'Verification code'
+  if (kind === 'patient_link_resent') return 'Your Patient Link'
   if (kind === 'practice_onboarding_invite') return 'Finish practice details'
   if (kind === 'practice_onboarding_reminder') return 'Practice details reminder'
   if (kind === 'practice_staff_invite') return 'Practice invitation'
