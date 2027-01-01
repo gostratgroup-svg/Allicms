@@ -107,6 +107,11 @@
     "description": "Pop-up windows now share one close button, and pressing Escape closes the ones that support it.",
     "area": "Practice"
   },
+  "38": {
+    "title": "Resources shows files in a compact table",
+    "description": "The Resources library lists files in a table, so staff can find, download or delete a file without opening each card.",
+    "area": "Resources"
+  },
   "39": {
     "hidden": true
   }

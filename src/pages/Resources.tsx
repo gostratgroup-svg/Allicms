@@ -4,11 +4,11 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseButton } from '../components/CloseButton'
-import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { DownloadIcon, LinkIcon, PencilIcon, RefreshIcon, TrashIcon } from '../components/icons'
+import { Button, IconButton, SearchBar, StatusBadge } from '../components/ui'
 import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { BrandedDocument } from '../components/resources/BrandedDocument'
 import { DocumentEditor } from '../components/resources/DocumentEditor'
-import { ResourcePicker } from '../components/resources/ResourcePicker'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { documentPlainText, sanitizeDocumentHtml } from '../lib/documentHtml'
 import {
@@ -18,17 +18,23 @@ import {
 } from '../lib/practiceDocumentBranding'
 import { formatFileSize } from '../lib/storageDocuments'
 import {
-  archivePracticeResource,
   createStaffResourceFileUrl,
+  deletePracticeResource,
   loadPracticeResources,
   restorePracticeResource,
   savePracticeResource,
   validateResourceDraft,
 } from '../lib/resourcesClient'
 import {
+  buildResourceDocumentPdfBytes,
+  downloadBlob,
+  resourcePdfFilename,
+} from '../lib/resourceDocumentPdf'
+import {
+  CREATABLE_RESOURCE_TYPES,
   RESOURCE_FILE_ACCEPT,
   RESOURCE_TYPE_LABELS,
-  RESOURCE_TYPES,
+  documentDraftFromList,
   emptyResourceDraft,
   fictionalPracticeResources,
   filterResources,
@@ -40,25 +46,32 @@ import {
   listLineText,
   parseListLines,
   parseTags,
-  renderResourcesEmailHtml,
+  resourceFilterTypes,
+  sortResources,
   videoThumbnailUrl,
+  visibleResourceTags,
   type PracticeResource,
   type ResourceDraft,
+  type ResourceSortDirection,
   type ResourceType,
-  type ShareableResource,
 } from '../lib/resources'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 type StatusFilter = 'active' | 'archived' | 'all'
 
-function formatCreatedAt(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })
+const RESOURCE_PAGE_SIZE = 20
+
+function resourceSummary(resource: PracticeResource) {
+  return resource.description
+    || resource.original_filename
+    || resource.source_url
+    || (resource.resource_type === 'document' ? documentPlainText(resource.body_html).slice(0, 90) : '')
+    || (resource.resource_type === 'list' ? (resource.body_text ?? '').split('\n').find((line) => line.trim()) : '')
+    || 'No description'
 }
 
 function draftFromResource(resource: PracticeResource | null): ResourceDraft {
-  if (!resource) return emptyResourceDraft
+  if (!resource) return { ...emptyResourceDraft, resource_type: 'document' }
   return {
     title: resource.title,
     resource_type: resource.resource_type,
@@ -70,6 +83,64 @@ function draftFromResource(resource: PracticeResource | null): ResourceDraft {
     body_json: resource.body_json ?? null,
     source_url: resource.source_url ?? '',
   }
+}
+
+function ResourceTypeMark({ type }: { type: ResourceType }) {
+  return (
+    <span className={`resource-type-chip resource-type-${type}`}>
+      <ResourceTypeIcon type={type} />
+      {RESOURCE_TYPE_LABELS[type]}
+    </span>
+  )
+}
+
+function ResourceTypeIcon({ type }: { type: ResourceType }) {
+  const common = {
+    width: 14,
+    height: 14,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.9,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  }
+
+  if (type === 'document') {
+    return (
+      <svg {...common}>
+        <path d="M7 4.5h7.2L19 9.2V19a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 19V6A1.5 1.5 0 0 1 7.5 4.5Z" />
+        <path d="M14 4.8V9h4.4" />
+        <path d="M9 13h6M9 16.2h4.2" />
+      </svg>
+    )
+  }
+  if (type === 'file') {
+    return (
+      <svg {...common}>
+        <path d="M8 4.5h6.2L18.5 9v10A1.5 1.5 0 0 1 17 20.5H8A1.5 1.5 0 0 1 6.5 19V6A1.5 1.5 0 0 1 8 4.5Z" />
+        <path d="M14 4.8V9h4.3" />
+      </svg>
+    )
+  }
+  if (type === 'link') {
+    return <LinkIcon size={14} />
+  }
+  if (type === 'video') {
+    return (
+      <svg {...common}>
+        <rect x="4" y="6.5" width="16" height="11" rx="2" />
+        <path d="m10.2 9.6 5 2.4-5 2.4Z" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...common}>
+      <path d="M8 7h11M8 12h11M8 17h11" />
+      <path d="M5 7h.01M5 12h.01M5 17h.01" />
+    </svg>
+  )
 }
 
 function ResourceModal({
@@ -147,17 +218,19 @@ export function ResourcesPage() {
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<ResourceType | 'all'>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
+  const [sortDirection, setSortDirection] = useState<ResourceSortDirection>('asc')
+  const [visibleCount, setVisibleCount] = useState(RESOURCE_PAGE_SIZE)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<PracticeResource | null>(null)
-  const [draft, setDraft] = useState<ResourceDraft>(emptyResourceDraft)
+  const [draft, setDraft] = useState<ResourceDraft>(draftFromResource(null))
   const [file, setFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [preview, setPreview] = useState<PracticeResource | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [picked, setPicked] = useState<ShareableResource[]>([])
+  const [pendingDelete, setPendingDelete] = useState<PracticeResource | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [branding, setBranding] = useState<PracticeDocumentBranding>(fictionalPracticeDocumentBranding())
 
   const loadResources = useCallback(async () => {
@@ -205,14 +278,35 @@ export function ResourcesPage() {
     void loadResources()
   }, [loadResources])
 
+  const typeOptions = useMemo(() => resourceFilterTypes(resources), [resources])
+
+  useEffect(() => {
+    if (typeFilter !== 'all' && !typeOptions.includes(typeFilter)) setTypeFilter('all')
+  }, [typeFilter, typeOptions])
+
   const visibleResources = useMemo(
-    () => filterResources(resources, { query, type: typeFilter, status: statusFilter }),
-    [query, resources, statusFilter, typeFilter],
+    () => sortResources(
+      filterResources(resources, { query, type: typeFilter, status: statusFilter }),
+      'title',
+      sortDirection,
+    ),
+    [query, resources, sortDirection, statusFilter, typeFilter],
   )
+
+  useEffect(() => {
+    setVisibleCount(RESOURCE_PAGE_SIZE)
+  }, [query, sortDirection, statusFilter, typeFilter])
+
+  const pagedResources = visibleResources.slice(0, visibleCount)
+  const hasActiveFilters = Boolean(query.trim()) || typeFilter !== 'all' || statusFilter !== 'active'
+
+  const toggleTitleSort = () => {
+    setSortDirection((current) => current === 'asc' ? 'desc' : 'asc')
+  }
 
   const openCreate = () => {
     setEditing(null)
-    setDraft(emptyResourceDraft)
+    setDraft(draftFromResource(null))
     setFile(null)
     setEditorOpen(true)
   }
@@ -231,88 +325,108 @@ export function ResourcesPage() {
 
   useEscapeToClose(closeEditor, editorOpen && draft.resource_type === 'document' && !saving)
   useEscapeToClose(() => setPreview(null), Boolean(preview && preview.resource_type === 'document'))
+  useEscapeToClose(() => { if (!deleting) setPendingDelete(null) }, Boolean(pendingDelete))
 
-  const saveResource = async (event: FormEvent) => {
-    event.preventDefault()
-    const validationError = validateResourceDraft(draft, file, Boolean(editing))
+  const persistDraft = async (nextDraft: ResourceDraft, nextFile: File | null, editingResource: PracticeResource | null) => {
+    const validationError = validateResourceDraft(nextDraft, nextFile, Boolean(editingResource))
     if (validationError) {
       showErrorNotice(validationError)
-      return
+      return null
     }
 
     if (fixtureMode) {
       const nextResource: PracticeResource = {
-        id: editing?.id ?? `res-${Date.now()}`,
+        id: editingResource?.id ?? `res-${Date.now()}`,
         tenant_id: 'tenant-harbour-kids',
-        title: draft.title.trim(),
-        resource_type: draft.resource_type,
-        description: draft.description.trim() || null,
-        category: draft.category.trim() || null,
-        tags: parseTags(draft.tags),
-        body_text: draft.resource_type === 'list'
-          ? draft.body_text.trim()
-          : draft.resource_type === 'document'
-            ? documentPlainText(draft.body_html)
+        title: nextDraft.title.trim(),
+        resource_type: nextDraft.resource_type,
+        description: nextDraft.description.trim() || null,
+        category: nextDraft.category.trim() || null,
+        tags: parseTags(nextDraft.tags),
+        body_text: nextDraft.resource_type === 'list'
+          ? nextDraft.body_text.trim()
+          : nextDraft.resource_type === 'document'
+            ? documentPlainText(nextDraft.body_html)
             : null,
-        body_html: draft.resource_type === 'document' ? sanitizeDocumentHtml(draft.body_html) : null,
-        body_json: draft.resource_type === 'document' ? draft.body_json : null,
-        source_url: draft.resource_type === 'link' || draft.resource_type === 'video' ? draft.source_url.trim() : null,
-        storage_bucket: draft.resource_type === 'file' ? 'practice-resources' : null,
-        storage_path: draft.resource_type === 'file' ? `tenant/tenant-harbour-kids/resources/${editing?.id ?? 'new'}/file` : null,
-        original_filename: file?.name ?? editing?.original_filename ?? null,
-        content_type: file?.type ?? editing?.content_type ?? null,
-        file_size_bytes: file?.size ?? editing?.file_size_bytes ?? null,
-        share_token: editing?.share_token ?? 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
-        is_active: editing?.is_active ?? true,
-        archived_at: editing?.archived_at ?? null,
+        body_html: nextDraft.resource_type === 'document' ? sanitizeDocumentHtml(nextDraft.body_html) : null,
+        body_json: nextDraft.resource_type === 'document' ? nextDraft.body_json : null,
+        source_url: nextDraft.resource_type === 'link' || nextDraft.resource_type === 'video' ? nextDraft.source_url.trim() : null,
+        storage_bucket: nextDraft.resource_type === 'file' ? 'practice-resources' : null,
+        storage_path: nextDraft.resource_type === 'file' ? `tenant/tenant-harbour-kids/resources/${editingResource?.id ?? 'new'}/file` : null,
+        original_filename: nextFile?.name ?? editingResource?.original_filename ?? null,
+        content_type: nextFile?.type ?? editingResource?.content_type ?? null,
+        file_size_bytes: nextFile?.size ?? editingResource?.file_size_bytes ?? null,
+        share_token: editingResource?.share_token ?? 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+        is_active: editingResource?.is_active ?? true,
+        archived_at: editingResource?.archived_at ?? null,
         created_by_profile_id: 'staff-preview',
-        created_at: editing?.created_at ?? new Date().toISOString(),
+        created_at: editingResource?.created_at ?? new Date().toISOString(),
         updated_at: new Date().toISOString(),
-        created_by_name: editing?.created_by_name ?? 'Leah Mokoena',
+        created_by_name: editingResource?.created_by_name ?? 'Leah Mokoena',
       }
-      setResources((current) => editing
-        ? current.map((resource) => resource.id === editing.id ? nextResource : resource)
+      setResources((current) => editingResource
+        ? current.map((resource) => resource.id === editingResource.id ? nextResource : resource)
         : [nextResource, ...current])
-      setEditorOpen(false)
-      showSuccessNotice(editing ? 'Resource updated.' : 'Resource added.')
-      return
+      return nextResource
     }
 
-    if (!supabase || !activeTenant?.id || !profile?.id) return
+    if (!supabase || !activeTenant?.id || !profile?.id) return null
     setSaving(true)
     try {
-      await savePracticeResource(supabase, {
+      const saved = await savePracticeResource(supabase, {
         tenantId: activeTenant.id,
-        resource: editing,
-        draft,
-        file,
+        resource: editingResource,
+        draft: nextDraft,
+        file: nextFile,
         profileId: profile.id,
       })
       await loadResources()
-      setEditorOpen(false)
-      showSuccessNotice(editing ? 'Resource updated.' : 'Resource added.')
+      return saved
     } catch (error) {
       showErrorNotice(error instanceof Error ? error.message : 'The resource could not be saved.')
+      return null
     } finally {
       setSaving(false)
     }
   }
 
-  const archiveResource = async (resource: PracticeResource) => {
+  const saveResource = async (event: FormEvent) => {
+    event.preventDefault()
+    const saved = await persistDraft(draft, file, editing)
+    if (!saved) return
+    setEditorOpen(false)
+    showSuccessNotice(editing ? 'Resource updated.' : 'Resource added.')
+  }
+
+  const convertListToDocument = async (resource: PracticeResource) => {
+    if (resource.resource_type !== 'list') return
+    const nextDraft = documentDraftFromList(resource)
+    const saved = await persistDraft(nextDraft, null, null)
+    if (!saved) return
+    showSuccessNotice('Document created from this list. The original list was kept.')
+  }
+
+  const deleteResource = async (resource: PracticeResource) => {
     if (fixtureMode) {
-      setResources((current) => current.map((item) => item.id === resource.id
-        ? { ...item, is_active: false, archived_at: new Date().toISOString() }
-        : item))
-      showSuccessNotice('Resource archived.')
+      setResources((current) => current.filter((item) => item.id !== resource.id))
+      setPendingDelete(null)
+      showSuccessNotice('Resource deleted.')
       return
     }
     if (!supabase) return
+    setDeleting(true)
     try {
-      await archivePracticeResource(supabase, resource.id)
+      await deletePracticeResource(supabase, resource.id)
       await loadResources()
-      showSuccessNotice('Resource archived.')
+      setPendingDelete(null)
+      showSuccessNotice('Resource deleted.')
     } catch (error) {
-      showErrorNotice(error instanceof Error ? error.message : 'The resource could not be archived.')
+      const message = error instanceof Error ? error.message : 'The resource could not be deleted.'
+      showErrorNotice(/delete_practice_resource|schema cache|does not exist/i.test(message)
+        ? 'Delete is not available yet. Apply the delete resource migration, then try again.'
+        : message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -349,6 +463,33 @@ export function ResourcesPage() {
     }
   }
 
+  const downloadResource = async (resource: PracticeResource) => {
+    if (resource.resource_type === 'document') {
+      const bytes = buildResourceDocumentPdfBytes(resource, branding)
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), resourcePdfFilename(resource.title))
+      showSuccessNotice('PDF downloaded.')
+      return
+    }
+
+    if (resource.resource_type !== 'file') return
+
+    if (fixtureMode) {
+      showErrorNotice('File download needs storage in this preview.')
+      return
+    }
+
+    if (!supabase) return
+    try {
+      const signedUrl = await createStaffResourceFileUrl(supabase, resource)
+      const response = await fetch(signedUrl)
+      if (!response.ok) throw new Error('The file could not be downloaded.')
+      downloadBlob(await response.blob(), resource.original_filename || `${resource.title}.pdf`)
+      showSuccessNotice('File downloaded.')
+    } catch (error) {
+      showErrorNotice(error instanceof Error ? error.message : 'The file could not be downloaded.')
+    }
+  }
+
   const copyShareLink = async (resource: PracticeResource) => {
     const shareUrl = getResourceShareUrl(resource)
     try {
@@ -373,6 +514,18 @@ export function ResourcesPage() {
     )
   }
 
+  const typeSelect = (disabled: boolean) => (
+    <select
+      value={draft.resource_type}
+      disabled={disabled}
+      onChange={(event) => setDraft((current) => ({ ...current, resource_type: event.target.value as ResourceType }))}
+    >
+      {CREATABLE_RESOURCE_TYPES.map((type) => (
+        <option value={type} key={type}>{RESOURCE_TYPE_LABELS[type]}</option>
+      ))}
+    </select>
+  )
+
   return (
     <div className="resources-page">
       {fixtureMode && (
@@ -390,7 +543,7 @@ export function ResourcesPage() {
           <span>Type</span>
           <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as ResourceType | 'all')}>
             <option value="all">All types</option>
-            {RESOURCE_TYPES.map((type) => (
+            {typeOptions.map((type) => (
               <option value={type} key={type}>{RESOURCE_TYPE_LABELS[type]}</option>
             ))}
           </select>
@@ -404,59 +557,104 @@ export function ResourcesPage() {
           </select>
         </label>
         <div className="resource-toolbar-actions">
-          <Button variant="secondary" onClick={() => setPickerOpen(true)}>Preview picker</Button>
           {canManage && <Button onClick={openCreate}>Add resource</Button>}
         </div>
       </div>
 
       {visibleResources.length === 0 ? (
         <EmptyState
-          title="No resources yet"
-          description="Add files, links, videos, checklists or documents that staff can share with patients."
-          actions={canManage ? <Button onClick={openCreate}>Add resource</Button> : undefined}
+          title={resources.length === 0 ? 'No resources yet' : 'No matching resources'}
+          description={resources.length === 0
+            ? 'Add files, links, videos or documents that staff can share with patients.'
+            : hasActiveFilters
+              ? 'Try another search, or clear the type and status filters.'
+              : 'Add files, links, videos or documents that staff can share with patients.'}
+          actions={canManage && resources.length === 0 ? <Button onClick={openCreate}>Add resource</Button> : undefined}
         />
       ) : (
-        <div className="resource-grid">
-          {visibleResources.map((resource) => {
-            const thumbnail = resource.resource_type === 'video' ? videoThumbnailUrl(resource.source_url) : ''
+        <div className="resource-table" role="table" aria-label="Practice resources">
+          <div className="resource-table-head" role="row">
+            <span role="columnheader">Type</span>
+            <span role="columnheader" aria-sort={sortDirection === 'asc' ? 'ascending' : 'descending'}>
+              <button type="button" className="resource-sort-button" onClick={toggleTitleSort}>
+                Title{sortDirection === 'asc' ? ' ↑' : ' ↓'}
+              </button>
+            </span>
+            <span role="columnheader">Category / Tags</span>
+            <span role="columnheader">Status</span>
+            <span role="columnheader">Actions</span>
+          </div>
+          {pagedResources.map((resource) => {
+            const tags = visibleResourceTags(resource.tags)
+            const canDownload = resource.resource_type === 'document' || resource.resource_type === 'file'
             return (
-              <Card className="resource-card" key={resource.id}>
-                <button type="button" className="resource-card-main" onClick={() => void openPreview(resource)}>
-                  {thumbnail ? (
-                    <img src={thumbnail} alt="" className="resource-thumb" />
-                  ) : (
-                    <span className={`resource-type-mark resource-type-${resource.resource_type}`}>
-                      {RESOURCE_TYPE_LABELS[resource.resource_type]}
-                    </span>
-                  )}
-                  <span className="resource-card-copy">
-                    <strong>{resource.title}</strong>
-                    <small>{resource.description || resource.original_filename || resource.source_url || (resource.resource_type === 'document' ? documentPlainText(resource.body_html).slice(0, 90) : '') || 'No description'}</small>
-                    <span className="resource-meta">
-                      <StatusBadge tone={resource.is_active ? 'success' : 'neutral'}>
-                        {resource.is_active ? 'Active' : 'Archived'}
-                      </StatusBadge>
-                      {resource.category && <em>{resource.category}</em>}
-                      <em>{resource.created_by_name || 'Practice staff'}</em>
-                      <em>{formatCreatedAt(resource.created_at)}</em>
-                    </span>
-                  </span>
-                </button>
-                <div className="resource-card-actions">
-                  <Button variant="ghost" onClick={() => void openPreview(resource)}>{resource.resource_type === 'document' ? 'Preview' : 'Open'}</Button>
-                  {resource.resource_type === 'document' && (
-                    <Button variant="ghost" onClick={() => {
-                      void openPreview(resource).then(() => window.setTimeout(() => window.print(), 50))
-                    }}>Print</Button>
-                  )}
-                  <Button variant="ghost" onClick={() => void copyShareLink(resource)}>Copy link</Button>
-                  {canManage && resource.is_active && <Button variant="ghost" onClick={() => openEdit(resource)}>Edit</Button>}
-                  {canManage && resource.is_active && <Button variant="ghost" onClick={() => void archiveResource(resource)}>Archive</Button>}
-                  {canManage && !resource.is_active && <Button variant="ghost" onClick={() => void restoreResource(resource)}>Restore</Button>}
+              <div className="resource-table-row" role="row" key={resource.id}>
+                <div className="resource-table-type" role="cell">
+                  <ResourceTypeMark type={resource.resource_type} />
                 </div>
-              </Card>
+                <div className="resource-table-title" role="cell">
+                  <button type="button" className="resource-title-button" onClick={() => void openPreview(resource)}>
+                    <strong>{resource.title}</strong>
+                    <small>{resourceSummary(resource)}</small>
+                  </button>
+                </div>
+                <div className="resource-table-meta" role="cell">
+                  {resource.category && <span className="resource-table-category">{resource.category}</span>}
+                  {tags.shown.map((tag) => (
+                    <span className="resource-tag-chip" key={tag}>{tag}</span>
+                  ))}
+                  {tags.extra > 0 && (
+                    <span className="resource-tag-chip is-more" aria-label={`${tags.extra} more tags`}>
+                      +{tags.extra}
+                    </span>
+                  )}
+                </div>
+                <div className="resource-table-status" role="cell">
+                  <StatusBadge tone={resource.is_active ? 'success' : 'neutral'}>
+                    {resource.is_active ? 'Active' : 'Archived'}
+                  </StatusBadge>
+                </div>
+                <div className="resource-table-actions" role="cell">
+                  <IconButton label={`Copy link for ${resource.title}`} title="Copy link" onClick={() => void copyShareLink(resource)}>
+                    <LinkIcon />
+                  </IconButton>
+                  {canDownload ? (
+                    <IconButton
+                      label={resource.resource_type === 'document' ? `Download PDF for ${resource.title}` : `Download ${resource.title}`}
+                      title={resource.resource_type === 'document' ? 'Download PDF' : 'Download'}
+                      onClick={() => void downloadResource(resource)}
+                    >
+                      <DownloadIcon />
+                    </IconButton>
+                  ) : (
+                    <span className="resource-action-slot" aria-hidden="true" />
+                  )}
+                  {canManage && resource.is_active && (
+                    <IconButton label={`Edit ${resource.title}`} title="Edit" onClick={() => openEdit(resource)}>
+                      <PencilIcon size={16} />
+                    </IconButton>
+                  )}
+                  {canManage && !resource.is_active && (
+                    <IconButton label={`Restore ${resource.title}`} title="Restore" onClick={() => void restoreResource(resource)}>
+                      <RefreshIcon />
+                    </IconButton>
+                  )}
+                  {canManage && (
+                    <IconButton label={`Delete ${resource.title}`} title="Delete" onClick={() => setPendingDelete(resource)}>
+                      <TrashIcon size={16} />
+                    </IconButton>
+                  )}
+                </div>
+              </div>
             )
           })}
+          {visibleResources.length > pagedResources.length && (
+            <div className="resource-table-more">
+              <Button variant="secondary" onClick={() => setVisibleCount((current) => current + RESOURCE_PAGE_SIZE)}>
+                Show more resources
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -480,15 +678,7 @@ export function ResourcesPage() {
               </label>
               <label>
                 <span>Type</span>
-                <select
-                  value={draft.resource_type}
-                  disabled={Boolean(editing)}
-                  onChange={(event) => setDraft((current) => ({ ...current, resource_type: event.target.value as ResourceType }))}
-                >
-                  {RESOURCE_TYPES.map((type) => (
-                    <option value={type} key={type}>{RESOURCE_TYPE_LABELS[type]}</option>
-                  ))}
-                </select>
+                {typeSelect(Boolean(editing))}
               </label>
               <label className="wide-field">
                 <span>Short description</span>
@@ -526,15 +716,12 @@ export function ResourcesPage() {
               </label>
               <label>
                 <span>Type</span>
-                <select
-                  value={draft.resource_type}
-                  disabled={Boolean(editing)}
-                  onChange={(event) => setDraft((current) => ({ ...current, resource_type: event.target.value as ResourceType }))}
-                >
-                  {RESOURCE_TYPES.map((type) => (
-                    <option value={type} key={type}>{RESOURCE_TYPE_LABELS[type]}</option>
-                  ))}
-                </select>
+                {draft.resource_type === 'list' ? (
+                  <>
+                    <input value="List (legacy)" readOnly aria-readonly="true" />
+                    <small className="resource-legacy-hint">Lists are now written as Documents. Convert this list to keep a printable copy, or continue editing the original.</small>
+                  </>
+                ) : typeSelect(Boolean(editing))}
               </label>
               <label className="wide-field">
                 <span>Short description</span>
@@ -572,6 +759,11 @@ export function ResourcesPage() {
                 </label>
               )}
               <div className="resource-form-actions">
+                {draft.resource_type === 'list' && editing && (
+                  <Button variant="secondary" onClick={() => void convertListToDocument(editing)} disabled={saving}>
+                    Convert to Document
+                  </Button>
+                )}
                 <Button variant="secondary" onClick={closeEditor} disabled={saving}>Cancel</Button>
                 <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save resource'}</Button>
               </div>
@@ -589,7 +781,7 @@ export function ResourcesPage() {
             <div className="resource-form-actions">
               <CloseButton label="Close document preview" onClick={() => setPreview(null)} />
               <Button variant="secondary" onClick={() => void copyShareLink(preview)}>Copy share link</Button>
-              <Button onClick={() => window.print()}>Print</Button>
+              <Button onClick={() => void downloadResource(preview)}>Download PDF</Button>
             </div>
           </div>
           <BrandedDocument
@@ -600,6 +792,24 @@ export function ResourcesPage() {
             showActions={false}
           />
         </div>
+      )}
+
+      {pendingDelete && (
+        <ResourceModal
+          eyebrow="Resources"
+          title="Delete resource"
+          onClose={() => { if (!deleting) setPendingDelete(null) }}
+        >
+          <div className="resource-preview">
+            <p>Delete <strong>{pendingDelete.title}</strong>? It will leave the library and shared links will stop working.</p>
+            <div className="resource-form-actions">
+              <Button variant="secondary" onClick={() => setPendingDelete(null)} disabled={deleting}>Cancel</Button>
+              <Button onClick={() => void deleteResource(pendingDelete)} disabled={deleting}>
+                {deleting ? 'Deleting…' : 'Delete'}
+              </Button>
+            </div>
+          </div>
+        </ResourceModal>
       )}
 
       {preview && preview.resource_type !== 'document' && (
@@ -628,22 +838,6 @@ export function ResourcesPage() {
                 <Button variant="secondary" onClick={() => void copyShareLink(preview)}>Copy share link</Button>
               </div>
             </div>
-        </ResourceModal>
-      )}
-
-      {pickerOpen && (
-        <ResourceModal
-          eyebrow="Feedback & Communication"
-          title="Attach resources"
-          onClose={() => setPickerOpen(false)}
-        >
-            <ResourcePicker fixtureMode={fixtureMode} onChange={setPicked} />
-            {picked.length > 0 && (
-              <div className="resource-email-preview">
-                <strong>Email-safe links</strong>
-                <div dangerouslySetInnerHTML={{ __html: renderResourcesEmailHtml(picked) }} />
-              </div>
-            )}
         </ResourceModal>
       )}
     </div>

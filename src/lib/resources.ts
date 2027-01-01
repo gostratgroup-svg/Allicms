@@ -1,6 +1,9 @@
 export const RESOURCE_TYPES = ['file', 'link', 'video', 'list', 'document'] as const
 export type ResourceType = (typeof RESOURCE_TYPES)[number]
 
+export const CREATABLE_RESOURCE_TYPES = ['document', 'file', 'link', 'video'] as const
+export type CreatableResourceType = (typeof CREATABLE_RESOURCE_TYPES)[number]
+
 export const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
   file: 'File',
   link: 'Link',
@@ -8,6 +11,9 @@ export const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
   list: 'List',
   document: 'Document',
 }
+
+export type ResourceSortKey = 'title' | 'updated'
+export type ResourceSortDirection = 'asc' | 'desc'
 
 export const RESOURCE_FILE_ACCEPT = [
   '.pdf',
@@ -197,6 +203,77 @@ export function filterResources(
     if (options.status === 'archived' && resource.is_active) return false
     return resourceMatchesQuery(resource, options.query ?? '')
   })
+}
+
+export function resourceFilterTypes(resources: Array<Pick<PracticeResource, 'resource_type'>>): ResourceType[] {
+  const types: ResourceType[] = [...CREATABLE_RESOURCE_TYPES]
+  if (resources.some((resource) => resource.resource_type === 'list')) types.push('list')
+  return types
+}
+
+export function sortResources(
+  resources: PracticeResource[],
+  key: ResourceSortKey,
+  direction: ResourceSortDirection,
+) {
+  const factor = direction === 'asc' ? 1 : -1
+  return [...resources].sort((left, right) => {
+    if (key === 'title') {
+      return factor * left.title.localeCompare(right.title, 'en', { sensitivity: 'base' })
+    }
+    return factor * left.updated_at.localeCompare(right.updated_at)
+  })
+}
+
+export function visibleResourceTags(tags: string[] | null | undefined, limit = 2) {
+  const all = tags ?? []
+  return {
+    shown: all.slice(0, limit),
+    extra: Math.max(0, all.length - limit),
+  }
+}
+
+export function listBodyToDocumentHtml(title: string, body: string | null | undefined) {
+  const parts: string[] = []
+  const heading = title.trim()
+  if (heading) parts.push(`<h1>${escapeHtml(heading)}</h1>`)
+
+  let listOpen = false
+  for (const line of parseListLines(body)) {
+    const kind = listLineKind(line)
+    if (kind === 'check' || kind === 'bullet') {
+      if (!listOpen) {
+        parts.push('<ul>')
+        listOpen = true
+      }
+      const text = listLineText(line)
+      const prefix = kind === 'check' ? (listLineChecked(line) ? '☑ ' : '☐ ') : ''
+      parts.push(`<li>${escapeHtml(`${prefix}${text}`)}</li>`)
+      continue
+    }
+
+    if (listOpen) {
+      parts.push('</ul>')
+      listOpen = false
+    }
+    if (line.trim()) parts.push(`<p>${escapeHtml(line.trim())}</p>`)
+  }
+  if (listOpen) parts.push('</ul>')
+  return parts.join('')
+}
+
+export function documentDraftFromList(resource: PracticeResource): ResourceDraft {
+  return {
+    title: resource.title,
+    resource_type: 'document',
+    description: resource.description ?? '',
+    category: resource.category ?? '',
+    tags: formatTags(resource.tags),
+    body_text: '',
+    body_html: listBodyToDocumentHtml(resource.title, resource.body_text),
+    body_json: null,
+    source_url: '',
+  }
 }
 
 function escapeHtml(value: string) {
@@ -403,7 +480,7 @@ export function fictionalPracticeResources(): PracticeResource[] {
       resource_type: 'document',
       description: 'A branded caregiver handout that can be shared or printed.',
       category: 'Home programme',
-      tags: ['document', 'regulation'],
+      tags: ['document', 'regulation', 'caregiver', 'school'],
       body_text: 'Home programme: morning regulation. Offer a drink of water. Do five wall pushes.',
       body_html: [
         '<h1>Home programme: morning regulation</h1>',
@@ -434,6 +511,60 @@ export function fictionalPracticeResources(): PracticeResource[] {
       created_at: '2026-12-23T09:10:00.000Z',
       updated_at: '2026-12-23T09:10:00.000Z',
       created_by_name: 'Leah Mokoena',
+    },
+    {
+      id: 'res-visual-timetable',
+      tenant_id: 'tenant-harbour-kids',
+      title: 'Visual timetable pictures',
+      resource_type: 'file',
+      description: 'Printable picture cards families can use for the after-school routine.',
+      category: 'Daily routines',
+      tags: ['visual supports', 'home programme', 'school'],
+      body_text: null,
+      body_html: null,
+      body_json: null,
+      source_url: null,
+      storage_bucket: 'practice-resources',
+      storage_path: 'tenant/tenant-harbour-kids/resources/res-visual-timetable/visual-timetable.pdf',
+      original_filename: 'visual-timetable-cards.pdf',
+      content_type: 'application/pdf',
+      file_size_bytes: 186400,
+      share_token: '1111111111111111111111111111111111111111111111111111111111111111',
+      is_active: true,
+      archived_at: null,
+      created_by_profile_id: 'staff-samira',
+      created_at: '2026-12-24T11:20:00.000Z',
+      updated_at: '2026-12-26T09:05:00.000Z',
+      created_by_name: 'Samira Naidoo',
+    },
+    {
+      id: 'res-caregiver-guide',
+      tenant_id: 'tenant-harbour-kids',
+      title: 'Caregiver guide: busy waiting rooms',
+      resource_type: 'document',
+      description: 'A short branded note for families arriving early for appointments.',
+      category: 'Practice information',
+      tags: ['caregiver', 'waiting room'],
+      body_text: 'Caregiver guide: busy waiting rooms. Arrive a few minutes early. Bring water and a familiar comfort item.',
+      body_html: [
+        '<h1>Caregiver guide: busy waiting rooms</h1>',
+        '<p>If the waiting room feels busy, these steps can help the visit start more calmly.</p>',
+        '<ul><li>Arrive a few minutes early</li><li>Bring water and a familiar comfort item</li><li>Ask reception if a quieter corner is free</li></ul>',
+      ].join(''),
+      body_json: null,
+      source_url: null,
+      storage_bucket: null,
+      storage_path: null,
+      original_filename: null,
+      content_type: null,
+      file_size_bytes: null,
+      share_token: '2222222222222222222222222222222222222222222222222222222222222222',
+      is_active: true,
+      archived_at: null,
+      created_by_profile_id: 'staff-reception',
+      created_at: '2026-12-27T08:40:00.000Z',
+      updated_at: '2026-12-29T14:15:00.000Z',
+      created_by_name: 'Amina Patel',
     },
   ]
 }

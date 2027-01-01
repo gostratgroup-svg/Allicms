@@ -1,7 +1,14 @@
 {
-  "generatedAt": "2027-01-01T19:02:20.841Z",
+  "generatedAt": "2027-01-01T19:05:35.466Z",
   "source": "git",
   "entries": [
+    {
+      "pr": 38,
+      "mergedAt": "2027-01-01T19:04:23.000Z",
+      "title": "Resources shows files in a compact table",
+      "description": "The Resources library lists files in a table, so staff can find, download or delete a file without opening each card.",
+      "area": "Resources"
+    },
     {
       "pr": 36,
       "mergedAt": "2027-01-01T18:46:06.000Z",
