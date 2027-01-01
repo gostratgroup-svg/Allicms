@@ -6,6 +6,7 @@ import {
   buildSuperAdminHealthPractices,
   listSuperAdminQueueSignals,
   listSuperAdminTenants,
+  PENDING_QUEUE_EXPLANATION,
   STUCK_PENDING_HOURS,
   type SuperAdminHealthPractice,
   type SuperAdminTenantSummary,
@@ -55,7 +56,7 @@ export function SuperAdminHealthPage() {
         <div>
           <p>Platform</p>
           <h2>Platform Health</h2>
-          <span>Only shows problems that need a Super Admin to act. Normal pending work and minor setup gaps are left out.</span>
+          <span>Only shows problems that need a Super Admin to act. Normal pending work and minor setup gaps are left out. Pending work is {PENDING_QUEUE_EXPLANATION.charAt(0).toLowerCase() + PENDING_QUEUE_EXPLANATION.slice(1)}.</span>
         </div>
       </header>
 
@@ -91,7 +92,10 @@ export function SuperAdminHealthPage() {
             <Card><span>Practices</span><strong>{counts.practices}</strong></Card>
             <Card><span>Need attention</span><strong>{counts.attention}</strong></Card>
             <Card><span>Failed sends or jobs</span><strong>{counts.failed}</strong></Card>
-            <Card><span>Stuck over {STUCK_PENDING_HOURS}h</span><strong>{counts.stuck}</strong></Card>
+            <Card>
+              <span title={PENDING_QUEUE_EXPLANATION}>Stuck over {STUCK_PENDING_HOURS}h</span>
+              <strong>{counts.stuck}</strong>
+            </Card>
           </div>
 
           <Card className="super-admin-list-card">
