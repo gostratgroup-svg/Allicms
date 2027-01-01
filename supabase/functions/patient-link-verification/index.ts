@@ -1,7 +1,13 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.0'
 import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
 import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
-import { loadPracticeEmailBranding } from '../../../src/lib/notifications/practiceEmailBranding.ts'
+import {
+  PRACTICE_EMAIL_LOGO_CID,
+  downloadPracticeEmailLogo,
+  loadPracticeEmailBranding,
+  scaleLogoForEmail,
+  type PracticeEmailLogoFile,
+} from '../../../src/lib/notifications/practiceEmailBranding.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -87,7 +93,19 @@ Deno.serve(async (request) => {
     }
 
     const practice = await loadPractice(supabase, challenge.tenant_id)
-    const branding = await loadPracticeEmailBranding(supabase, challenge.tenant_id, practice.practiceName)
+    const loadedBranding = await loadPracticeEmailBranding(supabase, challenge.tenant_id, practice.practiceName, supabaseUrl)
+    const inlineLogo = loadedBranding.logoPath
+      ? await downloadPracticeEmailLogo(supabase, loadedBranding.logoPath)
+      : null
+    const scaledLogo = inlineLogo ? scaleLogoForEmail(inlineLogo.width, inlineLogo.height) : null
+    const branding = {
+      headerName: loadedBranding.headerName,
+      logoUrl: inlineLogo ? `cid:${PRACTICE_EMAIL_LOGO_CID}` : loadedBranding.logoUrl,
+      primaryColour: loadedBranding.primaryColour,
+      secondaryColour: loadedBranding.secondaryColour,
+      logoWidth: scaledLogo?.width,
+      logoHeight: scaledLogo?.height,
+    }
     const expiresLabel = formatExpiry(challenge.expires_at ?? '', practice.timeZone)
     const rendered = renderBrandedEmail({
       kind: 'patient_link_verification',
@@ -121,6 +139,7 @@ Deno.serve(async (request) => {
         subject: rendered.subject,
         html: rendered.html,
         text: rendered.text,
+        inlineLogo,
       })
     }
 
@@ -254,7 +273,15 @@ async function loadResendApiKey(supabase: ReturnType<typeof createClient>) {
   return typeof row?.resend_api_key === 'string' ? row.resend_api_key.trim() : ''
 }
 
-async function sendWithResend(apiKey: string, message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string }) {
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = ''
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte)
+  })
+  return btoa(binary)
+}
+
+async function sendWithResend(apiKey: string, message: { from: string; to: string; replyTo: string | null; subject: string; html: string; text: string; inlineLogo?: PracticeEmailLogoFile | null }) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -268,6 +295,14 @@ async function sendWithResend(apiKey: string, message: { from: string; to: strin
       subject: message.subject,
       html: message.html,
       text: message.text,
+      attachments: message.inlineLogo
+        ? [{
+          filename: message.inlineLogo.filename,
+          content: bytesToBase64(message.inlineLogo.bytes),
+          content_type: message.inlineLogo.contentType,
+          content_id: PRACTICE_EMAIL_LOGO_CID,
+        }]
+        : undefined,
     }),
   })
   if (!response.ok) throw new Error(`resend_${response.status}`)
