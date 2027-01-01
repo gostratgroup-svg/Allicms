@@ -721,6 +721,196 @@
   margin: 0;
 }
 
+.invoice-review-panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.invoice-review-parties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.invoice-review-card {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.invoice-review-card h4,
+.invoice-review-instructions span,
+.invoice-review-notes label > span,
+.invoice-review-terms label > span,
+.invoice-review-line-meta label > span {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+.invoice-review-card strong {
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+
+.invoice-review-card span,
+.invoice-review-instructions p,
+.invoice-review-terms p {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+}
+
+.invoice-review-card .ui-button {
+  justify-self: start;
+  min-height: var(--control-height-sm);
+  padding-inline: 0;
+}
+
+.invoice-review-terms {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.invoice-review-terms label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 180px;
+}
+
+.invoice-review-terms input,
+.invoice-review-notes textarea {
+  width: 100%;
+  min-height: var(--control-height);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-solid);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-body);
+  padding: var(--space-2) var(--space-3);
+}
+
+.invoice-review-terms input:focus,
+.invoice-review-notes textarea:focus,
+.invoice-review-line input:focus {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.invoice-review-instructions,
+.invoice-review-notes label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.invoice-review-notes textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.invoice-review-add-note {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-strong);
+  padding: 0;
+}
+
+.invoice-review-lines {
+  display: grid;
+  gap: 0;
+}
+
+.invoice-review-line-head,
+.invoice-review-line-main,
+.invoice-review-line-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.invoice-review-line-head {
+  display: none;
+}
+
+.invoice-review-line {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-body);
+}
+
+.invoice-review-line-main strong,
+.invoice-review-line-main span:last-child {
+  color: var(--color-text);
+}
+
+.invoice-review-line-meta {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.invoice-review-line-meta > span {
+  color: var(--color-muted);
+}
+
+.invoice-review-line.is-editing .invoice-review-line-meta {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+
+.invoice-review-line-meta label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.invoice-review-table-actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.invoice-review-line input {
+  width: 100%;
+  min-height: var(--control-height-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-solid);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-body);
+  padding: var(--space-1) var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .invoice-review-parties {
+    grid-template-columns: 1fr;
+  }
+
+  .invoice-review-line.is-editing .invoice-review-line-meta {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 1180px) {
 .finance-grid,
   .finance-history-grid {

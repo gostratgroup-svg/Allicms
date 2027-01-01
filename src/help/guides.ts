@@ -146,6 +146,8 @@ export const helpGuides: HelpGuide[] = [
       'In wrap-up, click Confirm invoice. The invoice is issued and added to the monthly statement.',
       'Keep or skip the optional wrap-up steps, then close.',
       'Open Finance and select the issued invoice.',
+      'If a draft invoice still needs a look, check Bill to and From. Use Fix on patient file or Change in Practice Setup when a detail is wrong.',
+      'Change the due date if needed, or click + Add a note. Issued invoices stay read-only.',
       'Click Add Payment, check the amount, then click Log Payment.',
       'Open Patient Accounts and click Generate Statement for an unpaid balance.',
     ],

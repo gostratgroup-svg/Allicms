@@ -291,5 +291,16 @@
       "When nothing is left to wrap up, the button is hidden."
     ],
     "area": "Bookings"
+  },
+  "51": {
+    "title": "You can now review a draft invoice as a short summary",
+    "description": "Bill to and From are filled from the Patient File and Practice Setup, so you only change the due date or add a note when needed.",
+    "steps": [
+      "Open Finance and choose the draft invoice.",
+      "Check Bill to and From. Use Fix on patient file or Change in Practice Setup if a detail is wrong.",
+      "Change the due date if needed, or click + Add a note.",
+      "Use Edit on a line item only while the invoice is still a draft."
+    ],
+    "area": "Finance"
   }
 }

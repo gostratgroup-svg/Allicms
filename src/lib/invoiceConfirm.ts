@@ -139,7 +139,6 @@ export function validateInvoiceLineDraft(draft: InvoiceLineDraft) {
   if (taxRate < 0 || taxRate > 100) return 'Tax rate must be between 0 and 100.'
   if (order <= 0) return 'Line order must be greater than zero.'
   if (discount > quantity * unitPrice + adjustment) return 'Discount cannot be larger than the line amount.'
-  if (draft.id && !draft.change_reason.trim()) return 'Change reason is required when editing a draft invoice line.'
   return ''
 }
 
@@ -155,11 +154,11 @@ export function validateInvoiceReadyToConfirm(
   if (!form.due_date) return 'Due date is required.'
   if (toNumber(form.payment_terms_days, -1) < 0) return 'Payment terms must be zero or more days.'
   if (!invoice.currency_code || invoice.currency_code.length !== 3) return 'Invoice currency is required.'
-  if (!form.patient_full_name.trim()) return 'Recipient patient name is required.'
-  if (!form.responsible_party_name.trim() && !form.billing_email.trim()) return 'Responsible party or billing email is required.'
-  if (!form.practice_name.trim() && !form.therapist_name.trim()) return 'Issuer practice or therapist name is required.'
-  if (!form.practice_email.trim() && !form.practice_phone.trim()) return 'Issuer contact details are required.'
-  if (!detail.issuerSnapshot?.bank_name || !detail.issuerSnapshot.bank_account_number) return 'Invoice banking snapshot requires review before confirmation.'
+  if (!form.patient_full_name.trim()) return 'Add the patient name on the patient file.'
+  if (!form.responsible_party_name.trim() && !form.billing_email.trim()) return 'Add a responsible person or billing email on the patient file.'
+  if (!form.practice_name.trim() && !form.therapist_name.trim()) return 'Add the practice or therapist name in Practice Setup.'
+  if (!form.practice_email.trim() && !form.practice_phone.trim()) return 'Add a practice email or phone in Practice Setup.'
+  if (!detail.issuerSnapshot?.bank_name || !detail.issuerSnapshot.bank_account_number) return 'Add the practice bank details in Practice Setup before confirming.'
   if (!drafts.length) return 'At least one invoice line is required.'
   const invalidLine = drafts.find((draft) => validateInvoiceLineDraft(draft))
   if (invalidLine) return validateInvoiceLineDraft(invalidLine)
