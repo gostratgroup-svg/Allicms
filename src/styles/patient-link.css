@@ -1,14 +1,25 @@
 /* Phase 5F Patient Link external portal */
 
 .external-patient-link-page {
-  --patient-link-primary: var(--indigo);
-  --patient-link-accent: var(--coral);
+  --patient-link-primary: #3f3f46;
+  --patient-link-secondary: #f4f4f5;
+  --patient-link-accent: #3f3f46;
+  --patient-link-page: #f7f7f8;
+  --patient-link-surface: #ffffff;
+  --patient-link-text: #1a1a1a;
+  --patient-link-muted: #5f5f66;
+  --patient-link-header-ink: #ffffff;
+  --patient-link-header-muted: #d4d4d8;
+  --patient-link-header-accent: #3f3f46;
+  --patient-link-accent-ink: #ffffff;
+  --patient-link-accent-text: #3f3f46;
+  --patient-link-primary-ink: #ffffff;
+  --patient-link-border: #d4d4d8;
+  --patient-link-focus: #3f3f46;
   min-height: 100vh;
   padding: 24px;
-  background:
-    radial-gradient(circle at top left, rgba(255, 122, 61, 0.12), transparent 34%),
-    linear-gradient(135deg, rgba(39, 21, 111, 0.1), rgba(245, 246, 255, 0.94));
-  color: var(--ink);
+  background: var(--patient-link-page);
+  color: var(--patient-link-text);
 }
 
 .external-patient-link-shell {
@@ -23,30 +34,33 @@
   gap: 20px;
   padding: 28px;
   border-radius: 24px;
-  background: linear-gradient(135deg, var(--patient-link-primary), #130a45);
-  color: #fff;
-  box-shadow: 0 18px 50px rgba(20, 12, 64, 0.2);
+  background: var(--patient-link-primary);
+  color: var(--patient-link-header-ink);
+  box-shadow: 0 12px 28px rgba(24, 24, 27, 0.12);
 }
 
 .external-patient-link-header span,
 .external-patient-link-card > span,
 .external-patient-link-verification > span {
   display: block;
-  color: var(--muted);
+  color: var(--patient-link-muted);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
-.external-patient-link-header span,
+.external-patient-link-header span {
+  color: var(--patient-link-header-accent);
+}
+
 .external-patient-link-header p {
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--patient-link-header-muted);
 }
 
 .external-patient-link-header h1 {
   margin: 6px 0;
-  color: #fff;
+  color: var(--patient-link-header-ink);
   font-size: clamp(1.65rem, 5vw, 3rem);
   line-height: 1;
 }
@@ -68,8 +82,8 @@
   width: 64px;
   height: 64px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
+  background: color-mix(in srgb, var(--patient-link-header-ink) 16%, transparent);
+  color: var(--patient-link-header-ink);
   font-size: 1.6rem;
   font-weight: 700;
 }
@@ -81,7 +95,7 @@
   align-items: flex-end;
   margin-top: 24px;
   padding: 18px 8px 8px;
-  color: var(--muted);
+  color: var(--patient-link-muted);
 }
 
 .external-patient-link-footer strong,
@@ -95,7 +109,7 @@
 }
 
 .external-patient-link-footer a {
-  color: var(--patient-link-primary);
+  color: var(--patient-link-muted);
   font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
@@ -105,15 +119,16 @@
   margin: 16px 0 0;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #fff2ec;
-  color: var(--ink);
-  border: 1px solid rgba(255, 122, 61, 0.28);
+  background: var(--patient-link-surface);
+  color: var(--patient-link-text);
+  border: 1px solid var(--patient-link-border);
   font-weight: 500;
 }
 
 .external-patient-link-card {
-  border: 1px solid rgba(39, 21, 111, 0.12);
-  box-shadow: 0 10px 28px rgba(20, 12, 64, 0.08);
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 28%, #ffffff);
+  background: var(--patient-link-surface);
+  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.06);
 }
 
 .external-patient-link-card h2 {
@@ -124,9 +139,9 @@
 
 .external-patient-link-card p {
   margin: 0;
-  color: var(--muted);
+  color: var(--patient-link-muted);
   font-weight: 650;
-  line-height: 1.45;
+  line-height: 1.45);
 }
 
 .external-patient-link-verification {
@@ -149,7 +164,7 @@
 .external-patient-link-intake-form label {
   display: grid;
   gap: 7px;
-  color: var(--muted);
+  color: var(--patient-link-muted);
   font-size: 12px;
   font-weight: 500;
   text-transform: uppercase;
@@ -162,10 +177,10 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid rgba(39, 21, 111, 0.18);
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
   border-radius: 14px;
   background: #fff;
-  color: var(--ink);
+  color: var(--patient-link-text);
   font: inherit;
   font-size: 0.98rem;
   font-weight: 500;
@@ -204,7 +219,7 @@
 .external-patient-selector {
   display: grid;
   gap: 7px;
-  color: var(--muted);
+  color: var(--patient-link-muted);
   font-size: 12px;
   font-weight: 500;
   text-transform: uppercase;
@@ -216,10 +231,10 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid rgba(39, 21, 111, 0.18);
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
   border-radius: 14px;
   background: #fff;
-  color: var(--ink);
+  color: var(--patient-link-text);
   font: inherit;
   font-size: 0.98rem;
   font-weight: 500;
@@ -227,7 +242,7 @@
 
 .external-patient-link-muted {
   margin-top: 14px !important;
-  color: var(--muted);
+  color: var(--patient-link-muted);
   font-size: 0.9rem;
 }
 
@@ -242,9 +257,9 @@
   margin: 14px 0;
   padding: 10px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.82);
+  background: color-mix(in srgb, var(--patient-link-surface) 88%, var(--patient-link-page));
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(39, 21, 111, 0.1);
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
 }
 
 .external-patient-link-nav a,
@@ -254,7 +269,7 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--ink);
+  color: var(--patient-link-text) !important;
   font: inherit;
   font-size: 0.9rem;
   font-weight: 850;
@@ -263,12 +278,12 @@
 }
 
 .external-patient-link-nav a.active {
-  background: var(--patient-link-primary);
-  color: #fff;
+  background: var(--patient-link-accent);
+  color: var(--patient-link-accent-ink) !important;
 }
 
 .external-patient-link-nav button {
-  color: var(--patient-link-accent);
+  color: var(--patient-link-accent-text);
 }
 
 .external-patient-link-grid {
@@ -297,8 +312,8 @@
 .external-patient-link-meta span {
   padding: 6px 9px;
   border-radius: 999px;
-  background: rgba(39, 21, 111, 0.08);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--patient-link-secondary) 70%, #ffffff);
+  color: var(--patient-link-text);
   font-size: 12px;
   font-weight: 500;
 }
@@ -319,7 +334,7 @@
 
 .external-patient-link-row strong {
   font-size: 1.1rem;
-  color: var(--ink);
+  color: var(--patient-link-text);
 }
 
 .external-patient-link-lines {
@@ -327,7 +342,7 @@
   gap: 8px;
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid rgba(39, 21, 111, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
 }
 
 .external-patient-link-lines div,
@@ -340,7 +355,7 @@
 
 .external-patient-link-lines span,
 .external-patient-link-totals span {
-  color: var(--muted);
+  color: var(--patient-link-muted);
   font-size: 0.9rem;
   font-weight: 500;
 }
@@ -354,7 +369,295 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 14px;
-  background: rgba(255, 122, 61, 0.11);
+  background: color-mix(in srgb, var(--patient-link-accent) 22%, #ffffff);
+}
+
+.external-patient-link-page .ui-button,
+.external-patient-link-page .ui-button-primary,
+.external-patient-link-page a.ui-button-primary {
+  background: var(--patient-link-accent);
+  color: var(--patient-link-accent-ink);
+  border: 0;
+}
+
+.external-patient-link-page .ui-card {
+  background: var(--patient-link-surface);
+  border-color: color-mix(in srgb, var(--patient-link-border) 28%, #ffffff);
+}
+
+.external-patient-link-page a:not(.ui-button) {
+  color: var(--patient-link-accent-text);
+}
+
+.external-patient-link-page :focus-visible {
+  outline: 3px solid var(--patient-link-focus);
+  outline-offset: 2px;
+}
+
+.external-patient-link-page input[type="checkbox"],
+.external-patient-link-page input[type="radio"] {
+  border-color: color-mix(in srgb, var(--patient-link-border) 45%, #ffffff);
+  background: #fff;
+  accent-color: var(--patient-link-accent);
+}
+
+.external-patient-link-page input[type="checkbox"]:checked,
+.external-patient-link-page input[type="radio"]:checked,
+.external-patient-link-page input[type="checkbox"]:hover,
+.external-patient-link-page input[type="radio"]:hover {
+  border-color: var(--patient-link-accent);
+}
+
+.external-patient-link-page input[type="checkbox"]:checked {
+  background-color: var(--patient-link-accent);
+}
+
+.external-patient-link-page.is-accent-light input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2.3 6.1 4.8 8.4 9.7 3.6' stroke='%231a1a1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.external-patient-link-page .practice-form-question,
+.external-patient-link-page .practice-form-profile-ref {
+  border-color: color-mix(in srgb, var(--patient-link-border) 28%, #ffffff);
+  background: var(--patient-link-surface);
+}
+
+.external-patient-link-onboarding-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+}
+
+.external-patient-link-onboarding-bar p {
+  margin: 0;
+  color: var(--patient-link-muted);
+  font-size: 0.92rem;
+}
+
+.external-patient-link-logout-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--patient-link-accent-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.external-patient-link-progress {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.external-patient-link-progress > span {
+  color: var(--patient-link-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.external-patient-link-progress-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--patient-link-border) 18%, #ffffff);
+}
+
+.external-patient-link-progress-track > span {
+  display: block;
+  height: 100%;
+  background: var(--patient-link-accent);
+}
+
+.external-patient-link-thanks {
+  width: min(680px, 100%);
+  margin: 20px auto 0;
+}
+
+.external-patient-link-thanks .ui-button {
+  margin-top: 16px;
+  min-width: 220px;
+  white-space: nowrap;
+}
+
+.external-patient-link-flow {
+  width: min(680px, 100%);
+  margin: 16px auto 0;
+  padding: 22px 20px 20px;
+}
+
+.external-patient-link-flow h2:focus,
+.external-patient-link-flow h2:focus-visible {
+  outline: none;
+}
+
+.external-patient-link-welcome {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 8px 0 4px;
+}
+
+.external-patient-link-welcome img {
+  max-width: 160px;
+  max-height: 56px;
+  object-fit: contain;
+}
+
+.external-patient-link-welcome h2 {
+  margin: 4px 0 0;
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+}
+
+.external-patient-link-welcome .ui-button,
+.external-patient-link-flow-actions .ui-button {
+  min-height: 48px;
+  min-width: 120px;
+  padding: 0 18px;
+  font-size: 1rem;
+}
+
+.external-patient-link-flow-fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.external-patient-link-flow-fields label {
+  display: grid;
+  gap: 6px;
+  color: var(--patient-link-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.external-patient-link-flow-fields input:not([type="checkbox"]):not([type="radio"]),
+.external-patient-link-flow-fields select,
+.external-patient-link-flow-fields textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--patient-link-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.external-patient-link-flow-fields input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  margin-top: 2px;
+}
+
+.external-patient-link-choice-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.external-patient-link-choice-row button {
+  min-height: 52px;
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--patient-link-text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.external-patient-link-choice-row button.is-selected {
+  border-color: var(--patient-link-accent);
+  background: var(--patient-link-accent);
+  color: var(--patient-link-accent-ink);
+}
+
+.external-patient-link-flow-error {
+  margin: 12px 0 0;
+  color: #9f2f1f;
+  font-weight: 600;
+}
+
+.external-patient-link-flow-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.external-patient-link-flow-actions .ui-button-secondary {
+  background: #fff;
+  color: var(--patient-link-text);
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
+}
+
+.external-patient-link-review {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.external-patient-link-review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
+}
+
+.external-patient-link-review-row div {
+  display: grid;
+  gap: 2px;
+}
+
+.external-patient-link-review-row span {
+  color: var(--patient-link-muted);
+  font-size: 0.92rem;
+}
+
+.external-patient-link-review-row button {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--patient-link-accent-text);
+  font: inherit;
+  font-weight: 700;
+}
+
+.external-patient-link-flow-step.is-forward {
+  animation: patient-link-step-forward 0.28s ease;
+}
+
+.external-patient-link-flow-step.is-back {
+  animation: patient-link-step-back 0.28s ease;
+}
+
+@keyframes patient-link-step-forward {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes patient-link-step-back {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .external-patient-link-flow-step.is-forward,
+  .external-patient-link-flow-step.is-back {
+    animation: none;
+  }
 }
 
 @media (max-width: 720px) {

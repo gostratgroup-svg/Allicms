@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, StatusBadge } from './ui'
+import { CopyIcon, ExternalOpenIcon, MailIcon } from './icons'
 import {
   PATIENT_ONBOARDING_STATUS_LABELS,
   derivePatientOnboardingStatus,
@@ -7,7 +8,7 @@ import {
   patientOnboardingStatusTone,
   type PatientOnboardingStatus,
 } from '../lib/patientOnboarding'
-import { formStatusLabel, type BookingFormStatus } from '../lib/practiceForms'
+import { type BookingFormStatus } from '../lib/practiceForms'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { usePatientLinkActions } from '../lib/usePatientLinkActions'
 
@@ -31,7 +32,6 @@ export function OnboardingOutstandingNotice({
   bookingId,
   previewStatus,
   previewForms,
-  compact = false,
 }: OnboardingOutstandingNoticeProps) {
   const [status, setStatus] = useState<PatientOnboardingStatus>(previewStatus ?? (patient ? derivePatientOnboardingStatus(patient) : 'not_sent'))
   const [forms, setForms] = useState<BookingFormStatus[]>(previewForms ?? [])
@@ -72,26 +72,31 @@ export function OnboardingOutstandingNotice({
   const outstandingForms = forms.filter((form) => form.status !== 'completed')
   if (!patient || (!patientOnboardingIsOutstanding(status) && outstandingForms.length === 0)) return null
 
+  const detail = outstandingForms.length > 0
+    ? `${outstandingForms.length} form${outstandingForms.length === 1 ? '' : 's'} to complete`
+    : ''
+
   return (
     <aside className="onboarding-outstanding-notice" role="status">
-      <div>
+      <div className="onboarding-outstanding-summary">
+        <span className="onboarding-outstanding-dot" aria-hidden="true" />
         <strong>Onboarding outstanding</strong>
-        {' '}
         <StatusBadge tone={patientOnboardingStatusTone(status)}>{PATIENT_ONBOARDING_STATUS_LABELS[status]}</StatusBadge>
+        {detail && <span className="onboarding-outstanding-detail">{detail}</span>}
       </div>
-      {!compact && (
-        <p>
-          This patient has not finished Patient Link onboarding.
-          {outstandingForms.length > 0 ? ` ${outstandingForms.length} attached form${outstandingForms.length === 1 ? '' : 's'} still ${outstandingForms.length === 1 ? 'needs' : 'need'} completing before the session.` : ' Send or open the link so details and forms can be captured before the session.'}
-        </p>
-      )}
-      {outstandingForms.length > 0 && (
-        <p>{outstandingForms.map((form) => `${form.name}: ${formStatusLabel(form.status)}`).join(' · ')}</p>
-      )}
       <div className="onboarding-outstanding-actions">
-        <Button variant="secondary" disabled={Boolean(busy)} onClick={() => void emailLink()}>{busy === 'email' ? 'Sending…' : 'Email link'}</Button>
-        <Button variant="secondary" disabled={Boolean(busy)} onClick={() => void copyLink()}>{busy === 'copy' ? 'Copying…' : 'Copy link'}</Button>
-        <Button variant="secondary" disabled={Boolean(busy)} onClick={() => void openLink()}>{busy === 'open' ? 'Opening…' : 'Open here'}</Button>
+        <Button variant="ghost" className="onboarding-outstanding-action" disabled={Boolean(busy)} onClick={() => void emailLink()}>
+          <MailIcon size={13} />
+          {busy === 'email' ? 'Sending…' : 'Email'}
+        </Button>
+        <Button variant="ghost" className="onboarding-outstanding-action" disabled={Boolean(busy)} onClick={() => void copyLink()}>
+          <CopyIcon size={13} />
+          {busy === 'copy' ? 'Copying…' : 'Copy'}
+        </Button>
+        <Button variant="ghost" className="onboarding-outstanding-action" disabled={Boolean(busy)} onClick={() => void openLink()}>
+          <ExternalOpenIcon size={13} />
+          {busy === 'open' ? 'Opening…' : 'Open'}
+        </Button>
       </div>
     </aside>
   )

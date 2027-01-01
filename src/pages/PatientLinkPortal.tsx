@@ -2,11 +2,12 @@ import { FormEvent, useCallback, useEffect, useRef, useState, type CSSProperties
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { EmptyState } from '../components/UiState'
 import { Button, Card, StatusBadge } from '../components/ui'
-import { coarseUserAgent } from '../lib/patientLinkAccess'
+import { coarseUserAgent, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName } from '../lib/patientLinkAccess'
+import { patientLinkThemeStyle, resolvePatientLinkTheme } from '../lib/patientLinkBranding'
 import { resolvePracticeLogoSrc } from '../lib/storageDocuments'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
-import { FormQuestionField } from '../components/PracticeFormFillModal'
+import { PatientLinkOnboardingFlow } from '../components/PatientLinkOnboardingFlow'
 import type { PracticeFormQuestionDraft } from '../lib/practiceForms'
 
 export type PatientLinkContext = {
@@ -19,7 +20,7 @@ export type PatientLinkContext = {
   branding?: BrandingSummary
 }
 
-type PatientLinkForm = {
+export type PatientLinkForm = {
   form_id: string
   name: string
   description?: string | null
@@ -127,7 +128,9 @@ export type PracticeSummary = {
 export type BrandingSummary = {
   logo_url?: string | null
   primary_colour?: string | null
+  secondary_colour?: string | null
   accent_colour?: string | null
+  patient_link_branding_enabled?: boolean | null
 }
 
 type AppointmentSummary = {
@@ -273,10 +276,12 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
   const [loadingContext, setLoadingContext] = useState(true)
   const [loadingPortal, setLoadingPortal] = useState(false)
   const [error, setError] = useState('')
+  const [showOnboardingThanks, setShowOnboardingThanks] = useState(preview?.view === 'complete')
+  const [previewOnboardingDone, setPreviewOnboardingDone] = useState(preview?.view !== 'intake')
   const portalRequestRef = useRef(0)
 
-  const primaryColour = portalData?.branding?.primary_colour ?? context?.branding?.primary_colour ?? '#27156f'
-  const accentColour = portalData?.branding?.accent_colour ?? context?.branding?.accent_colour ?? '#ff7a3d'
+  const branding = portalData?.branding ?? context?.branding
+  const theme = resolvePatientLinkTheme(branding)
   const practiceName = portalData?.practice?.display_name ?? context?.practice?.display_name ?? 'Your practice'
   const storedLogoUrl = portalData?.branding?.logo_url ?? context?.branding?.logo_url ?? ''
   const [logoSrc, setLogoSrc] = useState('')
@@ -472,12 +477,23 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
     void loadPortal(sessionToken, nextPublicIdentifier)
   }
 
+  const sessionOpened = Boolean(preview?.portalData || (sessionToken && portalData?.access_state === 'active'))
+  const patientName = sessionOpened
+    ? patientLinkPatientDisplayName({
+      preferred_name: intake?.patient?.preferred_name,
+      first_name: intake?.patient?.first_name,
+      last_name: intake?.patient?.last_name,
+      display_name: portalData?.selected_patient?.display_name,
+    })
+    : ''
+
   const chrome = {
     practiceName,
     logoSrc,
-    primaryColour,
-    accentColour,
+    theme,
     practice: portalData?.practice ?? context?.practice,
+    patientName,
+    sessionOpened,
   }
 
   if (loadingContext) {
@@ -504,11 +520,21 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
     )
   }
 
-  const portalActive = Boolean((preview?.portalData || (sessionToken && portalData?.access_state === 'active')))
+  const portalActive = sessionOpened
   const needsCode = context.access_state === 'verification_required' || Boolean(context.require_code && !portalActive)
+  const onboardingOutstanding = portalActive && (
+    showOnboardingThanks
+    || (preview ? (!previewOnboardingDone && (preview.view === 'intake' || showOnboardingThanks)) : (loadingPortal || intake === null || patientLinkOnboardingOutstanding(intake)))
+  )
+  const onboardingPath = preview ? '#onboarding' : `/p/${accessToken}`
+
+  async function reloadAfterOnboardingStep() {
+    if (!sessionToken) return
+    await loadPortal(sessionToken)
+  }
 
   return (
-    <PatientLinkChrome {...chrome} subtitle={portalData?.selected_patient?.display_name ?? 'Patient Link'}>
+    <PatientLinkChrome {...chrome}>
         {error && <p className="external-patient-link-alert" role="alert" aria-live="polite">{error}</p>}
 
         {!portalActive ? (
@@ -519,20 +545,99 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
               onVerified={(token) => {
                 storeSession(accessToken, token, linkPublicIdentifier)
                 setSessionToken(token)
-                void loadPortal(token).then(() => navigate(`/p/${accessToken}/overview`, { replace: true }))
+                void loadPortal(token).then(() => navigate(`/p/${accessToken}`, { replace: true }))
               }}
             />
           ) : (
             <PatientLinkMessage title="Opening Patient Link" description="Preparing your practice page." />
           )
+        ) : onboardingOutstanding ? (
+          <>
+            <div className="external-patient-link-onboarding-bar">
+              <p>Please finish onboarding before viewing appointments, invoices and other sections.</p>
+              <button type="button" className="external-patient-link-logout-link" onClick={() => void handleLogout()}>Log out</button>
+            </div>
+            {loadingPortal && !intake ? (
+              <PatientLinkMessage title="Loading Patient Link" description="Preparing your onboarding." />
+            ) : showOnboardingThanks ? (
+              <Card className="external-patient-link-card external-patient-link-thanks">
+                <span>Onboarding</span>
+                <h2>You're all set</h2>
+                <p>Your details are with the practice. You can now view appointments, invoices and other Patient Link sections.</p>
+                <Button type="button" onClick={() => {
+                  setShowOnboardingThanks(false)
+                  if (preview) setPreviewOnboardingDone(true)
+                  if (!preview) navigate(`/p/${accessToken}/overview`, { replace: true })
+                }}>Continue to Patient Link</Button>
+              </Card>
+            ) : intake ? (
+              <PatientLinkOnboardingFlow
+                intake={intake}
+                logoSrc={logoSrc}
+                practiceName={practiceName}
+                startStep={preview?.startStep}
+                saving={intakeSaving}
+                onSubmit={async ({ intake: intakePayload, forms }) => {
+                  if (preview) {
+                    setShowOnboardingThanks(true)
+                    return
+                  }
+                  if (!supabase || !sessionToken || !linkPublicIdentifier) return
+                  setIntakeSaving(true)
+                  setError('')
+                  if (intakePayload) {
+                    const result = await supabase.rpc('submit_patient_link_intake', {
+                      target_public_identifier: linkPublicIdentifier,
+                      session_token_input: sessionToken,
+                      intake_input: intakePayload,
+                    })
+                    const saved = parseJsonObject<{ ok?: boolean; error?: string }>(result.data)
+                    if (result.error || !saved?.ok) {
+                      setIntakeSaving(false)
+                      setError(saved?.error === 'consent_required' ? 'Please acknowledge POPIA and sign with your name.' : 'Your details could not be saved. Please try again.')
+                      return
+                    }
+                  }
+                  for (const form of forms) {
+                    const result = await supabase.rpc('submit_patient_link_form', {
+                      target_public_identifier: linkPublicIdentifier,
+                      session_token_input: sessionToken,
+                      target_form_id: form.formId,
+                      answers_input: form.answers,
+                    })
+                    const saved = parseJsonObject<{ ok?: boolean; error?: string }>(result.data)
+                    if (result.error || !saved?.ok) {
+                      setIntakeSaving(false)
+                      setError(saved?.error === 'required_answers' ? 'Please complete the required questions.' : 'This form could not be saved. Please try again.')
+                      return
+                    }
+                  }
+                  setIntakeSaving(false)
+                  await reloadAfterOnboardingStep()
+                  setShowOnboardingThanks(true)
+                }}
+              />
+            ) : (
+              <PatientLinkMessage title="Finishing onboarding" description="Checking whether any remaining forms still need to be completed." />
+            )}
+            {!preview && (
+              <Routes>
+                <Route path="appointments" element={<Navigate to={onboardingPath} replace />} />
+                <Route path="invoices" element={<Navigate to={onboardingPath} replace />} />
+                <Route path="receipts" element={<Navigate to={onboardingPath} replace />} />
+                <Route path="privacy" element={<Navigate to={onboardingPath} replace />} />
+                <Route path="overview" element={<Navigate to={onboardingPath} replace />} />
+              </Routes>
+            )}
+          </>
         ) : (
           <>
             <nav className="external-patient-link-nav" aria-label="Patient Link sections">
-              <NavLink to={preview ? '#overview' : `/p/${accessToken}/overview`}>Overview</NavLink>
-              <NavLink to={preview ? '#appointments' : `/p/${accessToken}/appointments`} onClick={() => void logAccess('appointment_viewed', 'appointment_list')}>Appointments</NavLink>
-              <NavLink to={preview ? '#invoices' : `/p/${accessToken}/invoices`} onClick={() => void logAccess('invoice_viewed', 'invoice_list')}>Invoices</NavLink>
-              <NavLink to={preview ? '#receipts' : `/p/${accessToken}/receipts`} onClick={() => void logAccess('receipt_viewed', 'receipt_list')}>Receipts</NavLink>
-              <NavLink to={preview ? '#privacy' : `/p/${accessToken}/privacy`}>Privacy</NavLink>
+              <NavLink to={preview ? '#overview' : `/p/${accessToken}/overview`} className={({ isActive }) => (preview || isActive ? 'active' : undefined)}>Overview</NavLink>
+              <NavLink to={preview ? '#appointments' : `/p/${accessToken}/appointments`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)} onClick={() => void logAccess('appointment_viewed', 'appointment_list')}>Appointments</NavLink>
+              <NavLink to={preview ? '#invoices' : `/p/${accessToken}/invoices`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)} onClick={() => void logAccess('invoice_viewed', 'invoice_list')}>Invoices</NavLink>
+              <NavLink to={preview ? '#receipts' : `/p/${accessToken}/receipts`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)} onClick={() => void logAccess('receipt_viewed', 'receipt_list')}>Receipts</NavLink>
+              <NavLink to={preview ? '#privacy' : `/p/${accessToken}/privacy`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)}>Privacy</NavLink>
               <button type="button" onClick={() => void handleLogout()}>Logout</button>
             </nav>
 
@@ -549,55 +654,9 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
 
             {loadingPortal ? (
               <PatientLinkMessage title="Loading Patient Link" description="Refreshing your practice page." />
-            ) : intake?.requires_intake && !intake.details_submitted ? (
-              <PatientLinkIntakeForm
-                intake={intake}
-                saving={intakeSaving}
-                onSubmit={async (payload) => {
-                  if (preview) return
-                  if (!supabase || !sessionToken || !linkPublicIdentifier) return
-                  setIntakeSaving(true)
-                  setError('')
-                  const result = await supabase.rpc('submit_patient_link_intake', {
-                    target_public_identifier: linkPublicIdentifier,
-                    session_token_input: sessionToken,
-                    intake_input: payload,
-                  })
-                  setIntakeSaving(false)
-                  const saved = parseJsonObject<{ ok?: boolean; error?: string; requires_forms?: boolean }>(result.data)
-                  if (result.error || !saved?.ok) {
-                    setError(saved?.error === 'consent_required' ? 'Please acknowledge POPIA and sign with your name.' : 'Your details could not be saved. Please try again.')
-                    return
-                  }
-                  void loadPortal(sessionToken)
-                }}
-              />
-            ) : intake?.requires_forms && (intake.forms?.length ?? 0) > 0 ? (
-              <PatientLinkFormStep
-                form={intake.forms![0]}
-                saving={intakeSaving}
-                onSubmit={async (answers) => {
-                  if (!supabase || !sessionToken || !linkPublicIdentifier || !intake.forms?.[0]) return
-                  setIntakeSaving(true)
-                  setError('')
-                  const result = await supabase.rpc('submit_patient_link_form', {
-                    target_public_identifier: linkPublicIdentifier,
-                    session_token_input: sessionToken,
-                    target_form_id: intake.forms[0].form_id,
-                    answers_input: answers,
-                  })
-                  setIntakeSaving(false)
-                  const saved = parseJsonObject<{ ok?: boolean; error?: string }>(result.data)
-                  if (result.error || !saved?.ok) {
-                    setError(saved?.error === 'required_answers' ? 'Please complete the required questions.' : 'This form could not be saved. Please try again.')
-                    return
-                  }
-                  void loadPortal(sessionToken)
-                }}
-              />
             ) : (
               preview?.view === 'appointments' ? <AppointmentsView appointments={portalData?.appointments ?? []} />
-              : preview?.view === 'overview' ? <OverviewView portalData={portalData} />
+              : preview?.view === 'overview' || preview?.view === 'complete' ? <OverviewView portalData={portalData} />
               : (
               <Routes>
                 <Route path="/" element={<Navigate to="overview" replace />} />
@@ -624,38 +683,53 @@ export type PatientLinkPreviewState = {
   sessionToken?: string
   publicIdentifier?: string
   logoSrc?: string
-  view?: 'overview' | 'intake' | 'appointments'
+  view?: 'overview' | 'intake' | 'appointments' | 'complete'
+  startStep?: string
 }
 
 function PatientLinkChrome({
   children,
   practiceName,
   logoSrc,
-  primaryColour,
-  accentColour,
+  theme,
   practice,
-  subtitle,
+  patientName,
+  sessionOpened,
 }: {
   children: ReactNode
   practiceName: string
   logoSrc: string
-  primaryColour: string
-  accentColour: string
+  theme: ReturnType<typeof resolvePatientLinkTheme>
   practice?: PracticeSummary
-  subtitle?: string
+  patientName?: string
+  sessionOpened?: boolean
 }) {
   const location = practice?.location
   const contact = [practice?.phone || location?.phone, practice?.email || location?.email, practice?.website].filter(Boolean)
   const address = [location?.address_line_1, location?.suburb, location?.city, location?.postal_code].filter(Boolean).join(', ')
+  const showPatientName = Boolean(sessionOpened && patientName)
 
   return (
-    <main className="external-patient-link-page" style={{ '--patient-link-primary': primaryColour, '--patient-link-accent': accentColour } as CSSProperties}>
+    <main
+      className={`external-patient-link-page${theme.accentInk === '#1a1a1a' ? ' is-accent-light' : ''}`}
+      style={patientLinkThemeStyle(theme) as CSSProperties}
+    >
       <section className="external-patient-link-shell">
         <header className="external-patient-link-header">
           <div>
-            <span>Patient Link</span>
-            <h1>{practiceName}</h1>
-            <p>{subtitle ?? 'Your practice page'}</p>
+            {showPatientName ? (
+              <>
+                <span>{practiceName}</span>
+                <h1>{patientName}</h1>
+                <p>Patient Link</p>
+              </>
+            ) : (
+              <>
+                <span>Patient Link</span>
+                <h1>{practiceName}</h1>
+                <p>Your practice page</p>
+              </>
+            )}
           </div>
           {logoSrc ? <img src={logoSrc} alt={practiceName} /> : <div className="external-patient-link-logo-fallback">{practiceName.slice(0, 1)}</div>}
         </header>
@@ -1013,133 +1087,6 @@ function getAccessStateMessage(accessState: string) {
     default:
       return 'Please verify access again to continue securely.'
   }
-}
-
-function PatientLinkIntakeForm({
-  intake,
-  saving,
-  onSubmit,
-}: {
-  intake: PatientLinkIntake
-  saving: boolean
-  onSubmit: (payload: Record<string, string | boolean>) => Promise<void>
-}) {
-  const [form, setForm] = useState({
-    preferred_name: intake.patient?.preferred_name ?? '',
-    date_of_birth: intake.patient?.date_of_birth ?? '',
-    email: intake.patient?.email ?? '',
-    phone: intake.patient?.phone ?? '',
-    address_line_1: intake.address?.address_line_1 ?? '',
-    address_line_2: intake.address?.address_line_2 ?? '',
-    suburb: intake.address?.suburb ?? '',
-    city: intake.address?.city ?? '',
-    province: intake.address?.province ?? '',
-    postal_code: intake.address?.postal_code ?? '',
-    has_medical_aid: Boolean(intake.medical_aid?.has_medical_aid),
-    medical_aid_name: intake.medical_aid?.medical_aid_name ?? '',
-    medical_aid_number: intake.medical_aid?.medical_aid_number ?? '',
-    medical_aid_plan: intake.medical_aid?.medical_aid_plan ?? '',
-    medical_aid_dependant_code: intake.medical_aid?.medical_aid_dependant_code ?? '',
-    main_member_name: intake.medical_aid?.main_member_name ?? '',
-    guardian_full_name: intake.guardian?.full_name ?? '',
-    guardian_relationship: intake.guardian?.relationship_to_patient ?? '',
-    guardian_email: intake.guardian?.email ?? '',
-    guardian_phone: intake.guardian?.phone ?? '',
-    popia_accepted: false,
-    signed_by_name: '',
-  })
-
-  function updateField(name: string, value: string | boolean) {
-    setForm((current) => ({ ...current, [name]: value }))
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    await onSubmit(form)
-  }
-
-  return (
-    <Card className="external-patient-link-card external-patient-link-intake">
-      <span>Before your visit</span>
-      <h2>Complete your details</h2>
-      <p>Please confirm your details, medical aid and guardian information so the practice can prepare for the appointment.</p>
-      <form className="external-patient-link-intake-form" onSubmit={(event) => void handleSubmit(event)}>
-        <label><span>Preferred name</span><input value={form.preferred_name} onChange={(event) => updateField('preferred_name', event.target.value)} /></label>
-        <label><span>Date of birth</span><input type="date" value={form.date_of_birth} onChange={(event) => updateField('date_of_birth', event.target.value)} /></label>
-        <label><span>Email</span><input type="email" value={form.email} onChange={(event) => updateField('email', event.target.value)} /></label>
-        <label><span>Phone</span><input value={form.phone} onChange={(event) => updateField('phone', event.target.value)} /></label>
-        <label><span>Address</span><input value={form.address_line_1} onChange={(event) => updateField('address_line_1', event.target.value)} /></label>
-        <label><span>Address line 2</span><input value={form.address_line_2} onChange={(event) => updateField('address_line_2', event.target.value)} /></label>
-        <label><span>Suburb</span><input value={form.suburb} onChange={(event) => updateField('suburb', event.target.value)} /></label>
-        <label><span>City</span><input value={form.city} onChange={(event) => updateField('city', event.target.value)} /></label>
-        <label><span>Province</span><input value={form.province} onChange={(event) => updateField('province', event.target.value)} /></label>
-        <label><span>Postal code</span><input value={form.postal_code} onChange={(event) => updateField('postal_code', event.target.value)} /></label>
-        <label className="external-patient-link-intake-check"><input type="checkbox" checked={form.has_medical_aid} onChange={(event) => updateField('has_medical_aid', event.target.checked)} /><span>I have medical aid</span></label>
-        {form.has_medical_aid && (
-          <>
-            <label><span>Medical aid name</span><input value={form.medical_aid_name} onChange={(event) => updateField('medical_aid_name', event.target.value)} /></label>
-            <label><span>Medical aid number</span><input value={form.medical_aid_number} onChange={(event) => updateField('medical_aid_number', event.target.value)} /></label>
-            <label><span>Medical aid plan</span><input value={form.medical_aid_plan} onChange={(event) => updateField('medical_aid_plan', event.target.value)} /></label>
-            <label><span>Dependant code</span><input value={form.medical_aid_dependant_code} onChange={(event) => updateField('medical_aid_dependant_code', event.target.value)} /></label>
-            <label><span>Main member name</span><input value={form.main_member_name} onChange={(event) => updateField('main_member_name', event.target.value)} /></label>
-          </>
-        )}
-        <label><span>Guardian or responsible person</span><input value={form.guardian_full_name} onChange={(event) => updateField('guardian_full_name', event.target.value)} /></label>
-        <label><span>Relationship</span><input value={form.guardian_relationship} onChange={(event) => updateField('guardian_relationship', event.target.value)} /></label>
-        <label><span>Guardian email</span><input type="email" value={form.guardian_email} onChange={(event) => updateField('guardian_email', event.target.value)} /></label>
-        <label><span>Guardian phone</span><input value={form.guardian_phone} onChange={(event) => updateField('guardian_phone', event.target.value)} /></label>
-        <label className="external-patient-link-intake-check"><input type="checkbox" checked={form.popia_accepted} onChange={(event) => updateField('popia_accepted', event.target.checked)} /><span>I acknowledge the practice POPIA notice and consent to these details being stored for care and billing.</span></label>
-        <label><span>Sign with your full name</span><input value={form.signed_by_name} onChange={(event) => updateField('signed_by_name', event.target.value)} required /></label>
-        <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save details and continue'}</Button>
-      </form>
-      <div className="consent-placeholder-slot">Consent, POPIA and privacy will be added here as a later onboarding step.</div>
-    </Card>
-  )
-}
-
-function PatientLinkFormStep({
-  form,
-  saving,
-  onSubmit,
-}: {
-  form: PatientLinkForm
-  saving: boolean
-  onSubmit: (answers: Array<{ question_key: string; answer_text: string; answer_json: string[] | null }>) => Promise<void>
-}) {
-  const [answers, setAnswers] = useState<Record<string, string | string[]>>({})
-
-  return (
-    <Card className="external-patient-link-card external-patient-link-intake">
-      <span>Before your visit</span>
-      <h2>{form.name}</h2>
-      <p>{form.description || 'Please complete these questions so the practice can prepare for the appointment.'}</p>
-      <form
-        className="external-patient-link-intake-form practice-form-fill-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void onSubmit(form.questions.map((question) => {
-            const value = answers[question.question_key]
-            return {
-              question_key: question.question_key,
-              answer_text: Array.isArray(value) ? value.join(', ') : value ?? '',
-              answer_json: Array.isArray(value) ? value : null,
-            }
-          }))
-        }}
-      >
-        {form.questions.map((question) => (
-          <FormQuestionField
-            key={question.question_key}
-            question={question}
-            value={answers[question.question_key]}
-            onChange={(value) => setAnswers((current) => ({ ...current, [question.question_key]: value }))}
-          />
-        ))}
-        <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save and continue'}</Button>
-      </form>
-      <div className="consent-placeholder-slot">Consent, POPIA and privacy will be added here as a later onboarding step.</div>
-    </Card>
-  )
 }
 
 function formatDate(value?: string | null) {

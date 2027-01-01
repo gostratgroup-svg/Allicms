@@ -16,6 +16,29 @@ export type PatientLinkIssueResult = {
   error?: string
 }
 
+export function patientLinkOnboardingOutstanding(intake: {
+  ok?: boolean
+  requires_intake?: boolean
+  requires_forms?: boolean
+  forms?: unknown[] | null
+} | null | undefined) {
+  if (!intake || intake.ok === false) return true
+  if (intake.requires_intake) return true
+  return Boolean(intake.requires_forms && (intake.forms?.length ?? 0) > 0)
+}
+
+export function patientLinkPatientDisplayName(source: {
+  preferred_name?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  display_name?: string | null
+} | null | undefined) {
+  const given = source?.preferred_name?.trim() || source?.first_name?.trim() || ''
+  const family = source?.last_name?.trim() || ''
+  const composed = [given, family].filter(Boolean).join(' ')
+  return composed || source?.display_name?.trim() || ''
+}
+
 export function currentPatientLinkUrl(accessToken: string | null | undefined) {
   const token = accessToken?.trim() ?? ''
   if (!token) return ''

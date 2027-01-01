@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CopyIcon } from '../icons'
 import { showErrorNotice, showSuccessNotice } from '../../lib/appNotice'
 import { currentPatientLinkUrl, type PatientLinkIssueResult } from '../../lib/patientLinkAccess'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
@@ -13,10 +14,12 @@ export function CopyPatientLinkButton({
   patientId,
   disabled = false,
   previewUrl,
+  showLabel = false,
 }: {
   patientId: string
   disabled?: boolean
   previewUrl?: string
+  showLabel?: boolean
 }) {
   const [copying, setCopying] = useState(false)
 
@@ -53,7 +56,7 @@ export function CopyPatientLinkButton({
   return (
     <button
       type="button"
-      className="ui-icon-action patient-link-copy-button"
+      className={`patient-link-copy-button${showLabel ? ' is-labeled' : ''}`}
       aria-label="Copy Patient Link"
       title="Copy Patient Link"
       disabled={disabled || copying}
@@ -63,10 +66,8 @@ export function CopyPatientLinkButton({
         void copyLink()
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="8" y="8" width="12" height="12" rx="2" />
-        <path d="M4 16V6a2 2 0 0 1 2-2h10" />
-      </svg>
+      <CopyIcon size={showLabel ? 14 : 16} />
+      {showLabel && <span>{copying ? 'Copying…' : 'Copy link'}</span>}
     </button>
   )
 }

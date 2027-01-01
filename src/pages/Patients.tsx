@@ -1516,16 +1516,18 @@ export function PatientsPage() {
         <div className="practice-therapist-editor-stack patients-file-workspace">
           {selectedPatientId && (
             <>
-            <div className="patients-file-header">
-              <div>
-                <span>Patient File</span>
-                <h2>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient details'}</h2>
-                <small className="patient-number-with-copy">
-                  {selectedPatient?.patient_number || 'No patient number'}
-                  {selectedPatient && canManagePatientLink && <CopyPatientLinkButton patientId={selectedPatient.id} />}
-                </small>
-                {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} compact />}
+            <div className="patients-file-workspace-head">
+              <div className="patients-file-header">
+                <div>
+                  <span>Patient File</span>
+                  <h2>{selectedPatient ? formatPatientName(selectedPatient) : 'Patient details'}</h2>
+                  <small className="patient-number-with-copy">
+                    {selectedPatient?.patient_number || 'No patient number'}
+                    {selectedPatient && canManagePatientLink && <CopyPatientLinkButton patientId={selectedPatient.id} showLabel />}
+                  </small>
+                </div>
               </div>
+              {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} compact />}
               <Tabs
                 className="patients-workspace-tabs"
                 label="Patient file sections"
