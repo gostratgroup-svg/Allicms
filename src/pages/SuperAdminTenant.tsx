@@ -14,6 +14,7 @@ import {
   inviteSuperAdminUser,
   listPracticeOnboarding,
   resendPracticeInvite,
+  PENDING_QUEUE_EXPLANATION,
   planOptions,
   sendSuperAdminPasswordReset,
   staffRoleOptions,
@@ -225,7 +226,11 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
           <div><dt>Active staff</dt><dd>{detail.health.staff_active_count} / {detail.health.staff_total_count}</dd></div>
           <div><dt>Active patients</dt><dd>{detail.health.active_patients_count} count only</dd></div>
           <div><dt>Bookings</dt><dd>{detail.health.bookings_count} count only</dd></div>
-          <div><dt>Pending queue</dt><dd>{detail.health.pending_queue_count}</dd></div>
+          <div>
+            <dt title={PENDING_QUEUE_EXPLANATION}>Pending queue</dt>
+            <dd title={PENDING_QUEUE_EXPLANATION}>{detail.health.pending_queue_count}</dd>
+          </div>
+          <p className="super-admin-checklist-note">{PENDING_QUEUE_EXPLANATION}.</p>
           <div><dt>Failed queue</dt><dd>{detail.health.failed_queue_count}</dd></div>
         </dl>
       </Card>
