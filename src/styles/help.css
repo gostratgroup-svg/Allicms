@@ -58,6 +58,24 @@
   line-height: 1.45;
 }
 
+.help-whats-new-howto {
+  margin-top: 8px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.help-whats-new-steps {
+  margin: 4px 0 0;
+  padding-left: 1.2rem;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.help-whats-new-steps li + li {
+  margin-top: 4px;
+}
+
 .main-nav a {
   position: relative;
 }

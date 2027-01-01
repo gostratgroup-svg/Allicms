@@ -86,7 +86,7 @@ function WhatsNewFeed() {
         <div>
           <span>Practice updates</span>
           <h2>What&apos;s new</h2>
-          <p>Recent changes for the practice, newest first. Each note says what changed and where you will see it.</p>
+          <p>Recent changes for the practice, newest first. Each note says what you can now do, why it helps, and how to do it.</p>
         </div>
       </Card>
 
@@ -105,6 +105,12 @@ function WhatsNewFeed() {
                   <span className="help-whats-new-area">{entry.area}</span>
                   <strong>{entry.title}</strong>
                   <p>{entry.description}</p>
+                  <p className="help-whats-new-howto">How to do it:</p>
+                  <ol className="help-whats-new-steps">
+                    {entry.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
                 </Card>
               ))}
             </div>

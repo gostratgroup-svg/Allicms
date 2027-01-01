@@ -54,32 +54,59 @@ export function inferArea(title, description) {
   return 'Practice'
 }
 
+export function curatedOverride(override) {
+  if (!override || override.hidden) return null
+  const title = String(override.title ?? '').trim()
+  const description = String(override.description ?? '').trim()
+  const steps = Array.isArray(override.steps)
+    ? override.steps.map((step) => String(step ?? '').trim()).filter(Boolean)
+    : []
+  const area = areas.includes(override.area) ? override.area : null
+  if (!title.startsWith('You can now ') || !description || !area || steps.length < 1 || steps.length > 4) {
+    return null
+  }
+  return { title, description, steps, area }
+}
+
 export function applyOverrides(entries, overrides) {
   return entries.flatMap((entry) => {
-    const override = overrides?.[String(entry.pr)]
-    if (override?.hidden) return []
-    const title = override?.title?.trim() || entry.title
-    const description = override?.description?.trim() || entry.description || title
-    const area = areas.includes(override?.area) ? override.area : entry.area
-    return [{ ...entry, title, description, area }]
+    const curated = curatedOverride(overrides?.[String(entry.pr)])
+    if (!curated) return []
+    return [{
+      pr: entry.pr,
+      mergedAt: entry.mergedAt,
+      title: curated.title,
+      description: curated.description,
+      steps: curated.steps,
+      area: curated.area,
+    }]
   })
 }
 
-export function buildEntries(rawEntries, overrides) {
-  const visible = rawEntries
-    .filter((entry) => entry.pr && !isTechnicalChange(entry.subject ?? entry.title, entry.body ?? entry.description ?? '', entry.labels ?? []))
-    .map((entry) => {
-      const title = cleanTitle(entry.subject ?? entry.title)
-      const description = firstParagraph(entry.body ?? '') || entry.description || title
-      return {
-        pr: entry.pr,
-        mergedAt: toIsoTimestamp(entry.mergedAt),
-        title,
-        description,
-        area: inferArea(title, description),
-      }
+export function buildEntries(rawEntries, overrides, warn = console.warn) {
+  const visible = []
+  for (const entry of rawEntries) {
+    if (!entry.pr) continue
+    const override = overrides?.[String(entry.pr)]
+    if (override?.hidden) continue
+    if (!override && isTechnicalChange(entry.subject ?? entry.title, entry.body ?? entry.description ?? '', entry.labels ?? [])) {
+      continue
+    }
+    const curated = curatedOverride(override)
+    if (!curated) {
+      warn(`What's new: leaving out pull request ${entry.pr} because it has no curated staff entry`)
+      continue
+    }
+    visible.push({
+      pr: entry.pr,
+      mergedAt: toIsoTimestamp(entry.mergedAt),
+      title: curated.title,
+      description: curated.description,
+      steps: curated.steps,
+      area: curated.area,
     })
-  return applyOverrides(visible, overrides).sort(compareNewest)
+  }
+  return visible.sort(compareNewest)
 }
 
 export function toIsoTimestamp(value) {
@@ -210,12 +237,14 @@ async function main() {
 
   const seedEntries = (seed.entries ?? []).map((entry) => ({
     pr: entry.pr,
-    mergedAt: toIsoTimestamp(entry.mergedAt),
+    mergedAt: entry.mergedAt,
+    subject: entry.title,
+    body: entry.description,
     title: entry.title,
     description: entry.description,
     area: entry.area,
   }))
-  writeFeed('seed', applyOverrides(seedEntries, overrides).sort(compareNewest))
+  writeFeed('seed', buildEntries(seedEntries, overrides))
 }
 
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)

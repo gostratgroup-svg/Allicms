@@ -1,81 +1,43 @@
 {
   "entries": [
     {
-      "pr": 35,
-      "mergedAt": "2027-01-01T18:40:46.000Z",
-      "title": "See unfinished onboarding and collect practice forms",
-      "description": "Staff can see when Patient Link onboarding is still outstanding, copy or send the link, and ask patients to complete practice forms during onboarding or a booking.",
+      "pr": 41,
+      "mergedAt": "2027-01-01T19:44:14.000Z",
+      "title": "You can now follow a shorter onboarding notice and a clearer Patient Link",
+      "description": "Staff can spot unfinished onboarding quickly, and patients complete a step-by-step welcome form before the rest of Patient Link opens.",
+      "steps": [
+        "Open a Patient File. Onboarding outstanding sits above the tabs when it is unfinished.",
+        "Click Copy link on the Patient File to copy Patient Link.",
+        "The patient opens the link, sees their name, and follows the welcome steps.",
+        "The Patient Link menu stays hidden until onboarding is finished."
+      ],
       "area": "Patient Link"
     },
     {
-      "pr": 34,
-      "mergedAt": "2027-01-01T18:37:14.000Z",
-      "title": "Patient Link uses your practice branding",
-      "description": "Patient Link pages show the practice logo, colours and contact details. Emailed links open directly, staff can copy or resend a link, and new patients receive a practice number.",
-      "area": "Patient Link"
-    },
-    {
-      "pr": 33,
-      "mergedAt": "2027-01-01T18:22:42.000Z",
-      "title": "Easier note, feedback and History screens",
-      "description": "Case Management notes and feedback are simpler to write, and History now shows session cards and the full communication record.",
-      "area": "Patients"
-    },
-    {
-      "pr": 31,
-      "mergedAt": "2027-01-01T18:18:02.000Z",
-      "title": "Write and share branded practice documents",
-      "description": "Staff can write a longer document in Resources, keep headings and lists pasted from Word or Google Docs, and share a branded page that patients can print.",
-      "area": "Resources"
-    },
-    {
-      "pr": 32,
-      "mergedAt": "2027-01-01T18:15:11.000Z",
-      "title": "Add an intake note when a booking creates a patient",
-      "description": "When you create a patient from a new booking, you can save an internal intake note on the Patient File. That note stays with the practice and is not shared on Patient Link.",
+      "pr": 40,
+      "mergedAt": "2027-01-01T19:12:39.000Z",
+      "title": "You can now give each therapist a calendar colour",
+      "description": "Booking cards use that colour, so a practice with more than one therapist can see whose appointment is whose.",
+      "steps": [
+        "Open Practice, then Practice Setup.",
+        "Choose Therapists & Team and open a therapist.",
+        "Set Calendar colour and save.",
+        "Open Bookings to see the colour on that therapist’s appointments."
+      ],
       "area": "Bookings"
     },
     {
-      "pr": 30,
-      "mergedAt": "2027-01-01T17:39:49.000Z",
-      "title": "A clearer practice layout and notice area",
-      "description": "The practice name and clock now sit in the sidebar, and success or error messages appear together in the top-right corner.",
-      "area": "Practice"
-    },
-    {
-      "pr": 29,
-      "mergedAt": "2027-01-01T17:31:48.000Z",
-      "title": "Wrap-up guides the end of each session",
-      "description": "Clicking Completed opens a short wrap-up. Confirm the invoice when billing is part of your role, then keep or skip the optional process note, feedback email and to-do steps.",
-      "area": "Bookings"
-    },
-    {
-      "pr": 25,
-      "mergedAt": "2027-01-01T16:57:11.000Z",
-      "title": "Case Management keeps notes and feedback together",
-      "description": "Process Notes, Feedback and Communication, History, Reports and Files now sit under one Case Management tab on the Patient File. Staff can save a process note and preview a feedback email before it is sent.",
-      "area": "Patients"
-    },
-    {
-      "pr": 26,
-      "mergedAt": "2027-01-01T16:55:26.000Z",
-      "title": "Resources library for files you share with patients",
-      "description": "Practice staff can keep files, links, videos and lists in Resources, then share the right ones with patients.",
-      "area": "Resources"
-    },
-    {
-      "pr": 24,
-      "mergedAt": "2027-01-01T16:53:06.000Z",
-      "title": "Session status follows the appointment time",
-      "description": "A booking now shows In session once its start time arrives, and Awaiting completion after it ends, unless it was cancelled, marked as a no-show, or already completed.",
-      "area": "Bookings"
-    },
-    {
-      "pr": 27,
-      "mergedAt": "2027-01-01T15:07:27.000Z",
-      "title": "Practice logos show again in notification emails",
-      "description": "Appointment and invoice emails can include the practice logo again, so patients see the practice branding in the message.",
-      "area": "Practice"
+      "pr": 37,
+      "mergedAt": "2027-01-01T19:06:44.000Z",
+      "title": "You can now issue the invoice during session wrap-up",
+      "description": "Confirming the invoice in wrap-up issues it, so Finance is no longer a required review step.",
+      "steps": [
+        "Open the appointment and click Completed.",
+        "In Session wrap-up, click Confirm invoice.",
+        "Keep or Skip the optional steps, then close wrap-up.",
+        "Open Finance to see the issued invoice."
+      ],
+      "area": "Finance"
     }
   ]
 }
