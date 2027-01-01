@@ -11490,6 +11490,116 @@ export type Database = {
           },
         ]
       }
+      practice_resources: {
+        Row: {
+          archived_at: string | null
+          archived_by_profile_id: string | null
+          body_text: string | null
+          category: string | null
+          content_type: string | null
+          created_at: string
+          created_by_profile_id: string | null
+          deleted_at: string | null
+          description: string | null
+          file_size_bytes: number | null
+          id: string
+          is_active: boolean
+          original_filename: string | null
+          resource_type: string
+          share_token: string
+          share_token_hash: string
+          source_url: string | null
+          storage_bucket: string | null
+          storage_path: string | null
+          tags: string[]
+          tenant_id: string
+          title: string
+          updated_at: string
+          updated_by_profile_id: string | null
+        }
+        Insert: {
+          archived_at?: string | null
+          archived_by_profile_id?: string | null
+          body_text?: string | null
+          category?: string | null
+          content_type?: string | null
+          created_at?: string
+          created_by_profile_id?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          file_size_bytes?: number | null
+          id?: string
+          is_active?: boolean
+          original_filename?: string | null
+          resource_type: string
+          share_token: string
+          share_token_hash: string
+          source_url?: string | null
+          storage_bucket?: string | null
+          storage_path?: string | null
+          tags?: string[]
+          tenant_id: string
+          title: string
+          updated_at?: string
+          updated_by_profile_id?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by_profile_id?: string | null
+          body_text?: string | null
+          category?: string | null
+          content_type?: string | null
+          created_at?: string
+          created_by_profile_id?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          file_size_bytes?: number | null
+          id?: string
+          is_active?: boolean
+          original_filename?: string | null
+          resource_type?: string
+          share_token?: string
+          share_token_hash?: string
+          source_url?: string | null
+          storage_bucket?: string | null
+          storage_path?: string | null
+          tags?: string[]
+          tenant_id?: string
+          title?: string
+          updated_at?: string
+          updated_by_profile_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "practice_resources_archived_by_profile_id_fkey"
+            columns: ["archived_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_resources_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_resources_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "practice_resources_updated_by_profile_id_fkey"
+            columns: ["updated_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       price_list_items: {
         Row: {
           created_at: string
@@ -14483,6 +14593,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      archive_practice_resource: {
+        Args: { target_resource_id: string }
+        Returns: Database["public"]["Tables"]["practice_resources"]["Row"]
+      }
       assert_assessment_definition_version_is_draft: {
         Args: { target_definition_version_id: string }
         Returns: undefined
@@ -14775,6 +14889,23 @@ export type Database = {
           invoice_status: string
         }[]
       }
+      create_practice_resource: {
+        Args: {
+          body_text_input?: string | null
+          category_input?: string | null
+          content_type_input?: string | null
+          description_input?: string | null
+          file_size_bytes_input?: number | null
+          original_filename_input?: string | null
+          resource_id_input?: string | null
+          resource_type_input: string
+          source_url_input?: string | null
+          tags_input?: string[]
+          target_tenant_id: string
+          title_input: string
+        }
+        Returns: Database["public"]["Tables"]["practice_resources"]["Row"]
+      }
       create_or_get_patient_link: {
         Args: { target_patient_id: string }
         Returns: {
@@ -14983,6 +15114,10 @@ export type Database = {
         }
         Returns: Json
       }
+      resolve_practice_resource_share: {
+        Args: { raw_token: string }
+        Returns: Json
+      }
       has_assessment_permission: {
         Args: { action_key: string; target_tenant_id: string }
         Returns: boolean
@@ -14994,6 +15129,10 @@ export type Database = {
       has_tenant_role: {
         Args: { allowed_roles: string[]; target_tenant_id: string }
         Returns: boolean
+      }
+      hash_practice_resource_share_token: {
+        Args: { raw_token: string }
+        Returns: string
       }
       hash_patient_link_secret: {
         Args: { salt_input?: string; secret_input: string }
