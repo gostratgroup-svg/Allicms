@@ -28,8 +28,6 @@ type TherapistProfileFormState = {
   profession: string
   qualifications: string
   bio: string
-  default_appointment_duration_minutes: string
-  default_billing_rate: string
   practice_number: string
   billing_name: string
   billing_email: string
@@ -54,8 +52,6 @@ const emptyTherapistForm: TherapistProfileFormState = {
   profession: '',
   qualifications: '',
   bio: '',
-  default_appointment_duration_minutes: '60',
-  default_billing_rate: '',
   practice_number: '',
   billing_name: '',
   billing_email: '',
@@ -82,12 +78,6 @@ function emptyToNull(value: string) {
   return trimmedValue.length > 0 ? trimmedValue : null
 }
 
-function numberOrNull(value: string) {
-  if (!value.trim()) return null
-  const parsedValue = Number(value)
-  return Number.isFinite(parsedValue) ? parsedValue : null
-}
-
 function formFromTherapist(therapist: TherapistProfileRow | null): TherapistProfileFormState {
   if (!therapist) return emptyTherapistForm
 
@@ -97,8 +87,6 @@ function formFromTherapist(therapist: TherapistProfileRow | null): TherapistProf
     profession: therapist.profession ?? '',
     qualifications: therapist.qualifications ?? '',
     bio: therapist.bio ?? '',
-    default_appointment_duration_minutes: therapist.default_appointment_duration_minutes ? String(therapist.default_appointment_duration_minutes) : '',
-    default_billing_rate: therapist.default_billing_rate === null ? '' : String(therapist.default_billing_rate),
     practice_number: therapist.practice_number ?? '',
     billing_name: therapist.billing_name ?? '',
     billing_email: therapist.billing_email ?? '',
@@ -129,8 +117,6 @@ function toTherapistPayload(formState: TherapistProfileFormState): Omit<Therapis
     profession: emptyToNull(formState.profession),
     qualifications: emptyToNull(formState.qualifications),
     bio: emptyToNull(formState.bio),
-    default_appointment_duration_minutes: numberOrNull(formState.default_appointment_duration_minutes),
-    default_billing_rate: numberOrNull(formState.default_billing_rate),
     practice_number: emptyToNull(formState.practice_number),
     billing_name: emptyToNull(formState.billing_name),
     billing_email: emptyToNull(formState.billing_email),
@@ -153,9 +139,18 @@ function toRegistrationPayload(formState: RegistrationFormState, therapistProfil
   }
 }
 
-function formatMoney(value: number | null) {
-  if (value === null) return 'No rate'
-  return new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(value)
+function roleLabel(role: string) {
+  if (role === 'admin') return 'Admin'
+  if (role === 'therapist') return 'Therapist'
+  if (role === 'receptionist') return 'Receptionist'
+  if (role === 'finance') return 'Finance'
+  return role
+}
+
+function linkedPersonLabel(profile: { first_name?: string | null; last_name?: string | null; email?: string | null } | null, role: string) {
+  const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+  const parts = [name || null, profile?.email || null, roleLabel(role)].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : 'Linked'
 }
 
 export function PracticeTherapistsPage() {
@@ -196,8 +191,8 @@ export function PracticeTherapistsPage() {
   const isTherapistReadOnly = !canEditTherapists || savingTherapist || (!isCreatingTherapist && !isTherapistEditing)
   const isRegistrationReadOnly = !canEditTherapists || savingRegistration || !selectedTherapistId || (!isCreatingRegistration && !isRegistrationEditing)
   const linkedUserLabel = useMemo(() => {
-    if (!therapistForm.user_id) return 'No linked user'
-    return tenantUserOptions.find((option) => option.profile_id === therapistForm.user_id)?.label ?? therapistForm.user_id
+    if (!therapistForm.user_id) return 'Not linked'
+    return tenantUserOptions.find((option) => option.profile_id === therapistForm.user_id)?.label ?? 'Linked'
   }, [tenantUserOptions, therapistForm.user_id])
 
   useEffect(() => {
@@ -231,8 +226,6 @@ export function PracticeTherapistsPage() {
           profession,
           qualifications,
           bio,
-          default_appointment_duration_minutes,
-          default_billing_rate,
           practice_number,
           billing_name,
           billing_email,
@@ -296,17 +289,20 @@ export function PracticeTherapistsPage() {
       if (canLoadTenantUsers) {
         const tenantUsersResult = await supabaseClient
           .from('tenant_users')
-          .select('profile_id, role')
+          .select('profile_id, role, profile:profiles(first_name, last_name, email)')
           .eq('tenant_id', tenantId)
           .eq('is_active', true)
           .is('deleted_at', null)
 
         if (isMounted && !tenantUsersResult.error) {
-          nextTenantUserOptions = (tenantUsersResult.data ?? []).map((tenantUser) => ({
-            profile_id: tenantUser.profile_id,
-            role: tenantUser.role,
-            label: `${tenantUser.role} · ${tenantUser.profile_id}`,
-          }))
+          nextTenantUserOptions = (tenantUsersResult.data ?? []).map((tenantUser) => {
+            const profile = Array.isArray(tenantUser.profile) ? tenantUser.profile[0] : tenantUser.profile
+            return {
+              profile_id: tenantUser.profile_id,
+              role: tenantUser.role,
+              label: linkedPersonLabel(profile ?? null, tenantUser.role),
+            }
+          })
         }
       }
 
@@ -555,7 +551,7 @@ export function PracticeTherapistsPage() {
                 >
                   <div>
                     <strong>{therapist.display_name}</strong>
-                    <span>{therapist.profession || 'No profession captured'} · {formatMoney(therapist.default_billing_rate)}</span>
+                    <span>{therapist.profession || 'No profession captured'}</span>
                   </div>
                   <div className="practice-location-card-badges">
                     <StatusBadge tone={therapist.is_active ? 'success' : 'neutral'}>
@@ -592,13 +588,13 @@ export function PracticeTherapistsPage() {
               )}
             </div>
 
-            <div className="settings-form-grid practice-therapist-form">
+            <div className={`settings-form-grid practice-therapist-form${showTherapistFields ? '' : ' is-compact-saved'}`}>
               <EditableField label="Display name" isEditing={showTherapistFields} value={therapistForm.display_name}>
                 <input value={therapistForm.display_name} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('display_name', event.target.value)} />
               </EditableField>
               <EditableField label="Linked user / profile" isEditing={showTherapistFields} value={linkedUserLabel}>
                 <select value={therapistForm.user_id} disabled={isTherapistReadOnly || tenantUserOptions.length === 0} onChange={(event) => updateTherapistField('user_id', event.target.value)}>
-                  <option value="">{tenantUserOptions.length ? 'No linked user' : 'No tenant users available'}</option>
+                  <option value="">{tenantUserOptions.length ? 'Not linked' : 'No tenant users available'}</option>
                   {tenantUserOptions.map((option) => (
                     <option value={option.profile_id} key={option.profile_id}>{option.label}</option>
                   ))}
@@ -609,12 +605,6 @@ export function PracticeTherapistsPage() {
               </EditableField>
               <EditableField label="Qualifications" isEditing={showTherapistFields} value={therapistForm.qualifications}>
                 <input value={therapistForm.qualifications} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('qualifications', event.target.value)} />
-              </EditableField>
-              <EditableField label="Default appointment duration" isEditing={showTherapistFields} value={therapistForm.default_appointment_duration_minutes ? `${therapistForm.default_appointment_duration_minutes} minutes` : ''}>
-                <input type="number" min="1" value={therapistForm.default_appointment_duration_minutes} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('default_appointment_duration_minutes', event.target.value)} />
-              </EditableField>
-              <EditableField label="Default billing rate" isEditing={showTherapistFields} value={therapistForm.default_billing_rate ? formatMoney(Number(therapistForm.default_billing_rate)) : ''}>
-                <input type="number" min="0" step="0.01" value={therapistForm.default_billing_rate} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('default_billing_rate', event.target.value)} />
               </EditableField>
               <EditableField label="Practice number" isEditing={showTherapistFields} value={therapistForm.practice_number}>
                 <input value={therapistForm.practice_number} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('practice_number', event.target.value)} />
@@ -628,10 +618,10 @@ export function PracticeTherapistsPage() {
               <EditableField label="Billing name" isEditing={showTherapistFields} value={therapistForm.billing_name}>
                 <input value={therapistForm.billing_name} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('billing_name', event.target.value)} />
               </EditableField>
-              <EditableField label="Billing email" isEditing={showTherapistFields} value={therapistForm.billing_email}>
+              <EditableField label="Email" isEditing={showTherapistFields} value={therapistForm.billing_email}>
                 <input type="email" value={therapistForm.billing_email} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('billing_email', event.target.value)} />
               </EditableField>
-              <EditableField label="Billing phone" isEditing={showTherapistFields} value={therapistForm.billing_phone}>
+              <EditableField label="Phone" isEditing={showTherapistFields} value={therapistForm.billing_phone}>
                 <input value={therapistForm.billing_phone} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('billing_phone', event.target.value)} />
               </EditableField>
               <EditableField className="wide-field" label="Bio" isEditing={showTherapistFields} value={therapistForm.bio}>

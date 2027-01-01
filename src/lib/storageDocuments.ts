@@ -71,9 +71,45 @@ export async function uploadDocumentFile(
   })
 
   if (finaliseResult.error) throw finaliseResult.error
-  if (!finaliseResult.data) throw new Error('Document upload could not be finalised.')
 
-  return finaliseResult.data as DocumentFileRow
+  const finalised = readDocumentFileRow(finaliseResult.data)
+  const objectPath = finalised?.object_path || uploadIntent.object_path
+  if (!objectPath) throw new Error('Document upload could not be finalised.')
+
+  return {
+    ...(finalised ?? ({} as DocumentFileRow)),
+    object_path: objectPath,
+    bucket_id: finalised?.bucket_id || uploadIntent.bucket_id,
+  }
+}
+
+function readDocumentFileRow(value: unknown): DocumentFileRow | null {
+  if (!value) return null
+  if (Array.isArray(value)) return readDocumentFileRow(value[0])
+  if (typeof value === 'object' && value !== null && 'object_path' in value) {
+    const objectPath = (value as { object_path?: unknown }).object_path
+    if (typeof objectPath === 'string' && objectPath.trim()) return value as DocumentFileRow
+  }
+  return null
+}
+
+export function isHttpLogoUrl(value: string | null | undefined) {
+  return /^(https?:|data:|blob:)/i.test((value ?? '').trim())
+}
+
+export async function resolvePracticeLogoSrc(
+  client: SupabaseClient<Database> | null,
+  logoValue: string | null | undefined,
+) {
+  const raw = (logoValue ?? '').trim()
+  if (!raw) return ''
+  if (isHttpLogoUrl(raw)) return raw
+  if (!client) return ''
+  try {
+    return await createSignedDocumentUrl(client, 'practice-assets', raw, 900)
+  } catch {
+    return ''
+  }
 }
 
 export async function createSignedDocumentUrl(

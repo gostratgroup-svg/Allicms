@@ -922,22 +922,20 @@ body:has(.practice-session-panel) .topbar-notice {
   font: inherit;
 }
 
-.session-workspace-tabs {
+.session-workspace-tab-row {
   display: flex;
-  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 12px;
-  border-bottom: 1px solid var(--line);
+}
+
+.session-workspace-tabs {
+  margin-top: 0;
 }
 
 .session-workspace-tabs button {
   position: relative;
-  padding: 8px 5px 10px 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 900;
 }
 
 .session-tab-task-dot {
@@ -952,20 +950,6 @@ body:has(.practice-session-panel) .topbar-notice {
   box-shadow: 0 0 0 1px rgb(255 126 78 / 20%);
 }
 
-.session-workspace-tabs button.active {
-  color: var(--ink);
-}
-
-.session-workspace-tabs button.active::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--coral);
-  content: '';
-}
 
 .session-workspace-tabs .session-details-edit {
   width: 32px;

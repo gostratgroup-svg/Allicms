@@ -30,6 +30,7 @@ export type PdfDefinition = {
     paymentDetails: string[]
     terms?: string
     accentColour?: string
+    logoPosition?: 'top_left'
   }
 }
 

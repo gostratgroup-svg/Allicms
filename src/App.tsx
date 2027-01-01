@@ -5,9 +5,11 @@ import { useAuthorization } from './auth/permissions'
 import { AppShell, MainContent, Sidebar, Topbar } from './layout/AppShell'
 import { TopbarNotice } from './components/TopbarNotice'
 import { FinanceIcon } from './components/icons'
-import { ModalCloseButton } from './components/ui'
+import { ModalCloseButton, Tabs } from './components/ui'
 import { UserAccountMenu } from './components/UserAccountMenu'
 import { appNoticeEventName, type AppNotice } from './lib/appNotice'
+import { formatDateInTimeZone, formatDisplayDate, getPracticeTimeZone } from './lib/overview'
+import { normalizeWebsite } from './lib/website'
 import { AppRoutes, appRoutes, getRouteForPath } from './routes/appRoutes'
 import { SuperAdminRoutes } from './routes/SuperAdminRoutes'
 
@@ -1519,7 +1521,6 @@ function getRouteIcon(path: string) {
 
 const practiceNavigationItems = [
   { path: '/practice/profile', label: 'Practice Setup' },
-  { path: '/practice/billing', label: 'Billing Configuration' },
 ]
 
 function App() {
@@ -1528,7 +1529,7 @@ function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const [view, setView] = useState<View>('overview')
-  const [practiceNavigationOpen, setPracticeNavigationOpen] = useState(() => location.pathname.startsWith('/practice') || location.pathname === '/finance/price-lists')
+  const [practiceNavigationOpen, setPracticeNavigationOpen] = useState(() => location.pathname.startsWith('/practice') || location.pathname === '/finance/price-lists' || location.pathname === '/settings')
   const [query, setQuery] = useState('')
   const [patientRecords, setPatientRecords] = useState<Patient[]>(() => loadLocalState(localStateKeys.patients, patients, legacyLocalStateKeys.patients))
   const [calendarSessionRecords, setCalendarSessionRecords] = useState<CalendarSession[]>(() => loadLocalState(localStateKeys.bookings, weekSessions, legacyLocalStateKeys.bookings))
@@ -1968,6 +1969,22 @@ function App() {
             notice={topNotice}
             onDismiss={() => setTopNotice(null)}
           />
+          {!isResolvedSuperAdmin && location.pathname === '/overview' && (
+            <div className="topbar-overview-date">
+              <span>{formatDisplayDate(formatDateInTimeZone(new Date(), getPracticeTimeZone(activeTenant?.time_zone)), getPracticeTimeZone(activeTenant?.time_zone))}</span>
+              <button
+                type="button"
+                className="topbar-refresh"
+                aria-label="Refresh overview"
+                onClick={() => window.dispatchEvent(new Event('allidesk-refresh-overview'))}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 12a8 8 0 1 1-2.2-5.5" />
+                  <path d="M20 4v5h-5" />
+                </svg>
+              </button>
+            </div>
+          )}
           {canSwitchTenant && (
             <label className="tenant-switcher" aria-label="Switch active tenant">
               <span>Workspace</span>
@@ -3954,17 +3971,13 @@ function Patients({
         </div>
 
         <div className="patient-tab-bar">
-          <div className="patient-workspace-tabs" role="tablist" aria-label="Patient workspace sections">
-            {patientWorkspaceTabs.map((tab) => (
-              <button
-                className={activePatientTab === tab ? 'active' : ''}
-                key={tab}
-                onClick={() => setActivePatientTab(tab)}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            className="patient-workspace-tabs"
+            label="Patient workspace sections"
+            value={activePatientTab}
+            onChange={setActivePatientTab}
+            items={patientWorkspaceTabs.map((tab) => ({ id: tab, label: tab }))}
+          />
         </div>
 
         {activePatientTab === 'Personal Details' && (
@@ -5595,7 +5608,7 @@ function Settings({
     setIsPracticeEditMode(false)
   }
   const savePracticeDraft = () => {
-    setPracticeConfig({ ...draftPracticeConfig, updatedAt: appTodayIso })
+    setPracticeConfig({ ...draftPracticeConfig, website: normalizeWebsite(draftPracticeConfig.website), updatedAt: appTodayIso })
     setPracticeLogoFileName(draftPracticeLogoFileName)
     setIsPracticeEditMode(false)
   }
@@ -6123,7 +6136,7 @@ function Settings({
                     </label>
                     <label><span>Phone</span><input value={draftPracticeConfig.phone} onChange={(event) => updatePracticeConfig('phone', event.target.value)} /></label>
                     <label><span>Email</span><input value={draftPracticeConfig.email} onChange={(event) => updatePracticeConfig('email', event.target.value)} /></label>
-                    <label><span>Website</span><input value={draftPracticeConfig.website} onChange={(event) => updatePracticeConfig('website', event.target.value)} /></label>
+                    <label><span>Website</span><input value={draftPracticeConfig.website} onChange={(event) => updatePracticeConfig('website', event.target.value)} onBlur={() => updatePracticeConfig('website', normalizeWebsite(draftPracticeConfig.website))} /></label>
                     <label><span>Invoice prefix</span><input value={draftPracticeConfig.invoicePrefix} onChange={(event) => updatePracticeConfig('invoicePrefix', event.target.value)} /></label>
                     <label><span>Tax number</span><input value={draftPracticeConfig.taxNumber} onChange={(event) => updatePracticeConfig('taxNumber', event.target.value)} /></label>
                     <label><span>VAT number</span><input value={draftPracticeConfig.vatNumber} onChange={(event) => updatePracticeConfig('vatNumber', event.target.value)} /></label>

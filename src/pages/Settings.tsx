@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PasswordInput } from '../components/PasswordInput'
 import { Button, Card, StatusBadge } from '../components/ui'
@@ -13,16 +12,11 @@ export function SettingsPage() {
   return (
     <div className="settings-framework">
       <PasswordSecuritySection />
-      <Card>
-        <h2>Practice setup</h2>
-        <p>Finish branding, banking, VAT, price lists, therapists, and staff invites from the practice screens if you skipped them at first login.</p>
-        <p><Link to="/practice/branding">Branding</Link> · <Link to="/practice/billing">Banking and VAT</Link> · <Link to="/practice/billing?section=services-pricing">Services and prices</Link> · <Link to="/practice/profile?section=therapists">Therapists</Link></p>
-      </Card>
     </div>
   )
 }
 
-function PasswordSecuritySection() {
+export function PasswordSecuritySection() {
   const { user, signIn, updatePassword } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')

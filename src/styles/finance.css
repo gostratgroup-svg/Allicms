@@ -12,10 +12,20 @@
   gap: var(--space-3);
 }
 
-.finance-tabs {
+.finance-tabs,
+.patient-account-tabs {
   width: fit-content;
   max-width: 100%;
   overflow-x: auto;
+}
+
+.finance-workspace .empty-state-panel,
+.finance-panel .empty-state-panel {
+  min-height: 0;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .finance-grid {

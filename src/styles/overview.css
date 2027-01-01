@@ -1162,8 +1162,11 @@
   font-weight: 600;
 }
 
-.overview-panel .ui-state-panel {
+.overview-panel .ui-state-panel,
+.overview-panel .empty-state-panel {
   margin: 0;
+  min-height: 0;
+  padding: 12px;
 }
 
 @media (max-width: 1080px) {

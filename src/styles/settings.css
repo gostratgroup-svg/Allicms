@@ -130,7 +130,7 @@
 
 .settings-password-form .password-input input[type="password"],
 .settings-password-form .password-input input[type="text"] {
-  padding-right: 46px;
+  padding-right: 42px;
 }
 
 .settings-password-form .ui-button {

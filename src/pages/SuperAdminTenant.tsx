@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
+import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, Tabs } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { onboardingStatusLabel } from '../lib/onboardingClient'
 import {
@@ -62,7 +62,7 @@ export function SuperAdminTenantPage() {
       <ErrorState
         title="Practice unavailable"
         description={error || 'This practice could not be loaded.'}
-        actions={<Link to="/super-admin">Back to practices</Link>}
+        actions={<ButtonLink variant="secondary" to="/super-admin">Back to practices</ButtonLink>}
       />
     )
   }
@@ -99,11 +99,17 @@ export function SuperAdminTenantPage() {
         )}
       </header>
 
-      <div className="segmented super-admin-tabs" role="tablist" aria-label="Practice support sections">
-        <button type="button" className={tab === 'setup' ? 'active' : ''} onClick={() => setTab('setup')}>Setup & health</button>
-        <button type="button" className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Users & access</button>
-        <button type="button" className={tab === 'activity' ? 'active' : ''} onClick={() => setTab('activity')}>Support activity</button>
-      </div>
+      <Tabs
+        className="super-admin-tabs"
+        label="Practice support sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: 'setup', label: 'Setup & Health' },
+          { id: 'users', label: 'Users & Access' },
+          { id: 'activity', label: 'Support Activity' },
+        ]}
+      />
 
       {tab === 'setup' && <SetupHealthPanel detail={detail} onUpdated={loadDetail} />}
       {tab === 'users' && (
@@ -141,10 +147,11 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
     : 'Per invoice'
   const setupItems = useMemo(() => ([
     { label: 'Practice email', ready: detail.setup.has_practice_email, help: 'Add the main practice email in Practice Setup.' },
-    { label: 'Services and price list', ready: detail.setup.has_price_list, help: 'Create at least one price list under Billing Configuration.' },
+    { label: 'Services and price list', ready: detail.setup.has_price_list, help: 'Create at least one price list under Practice Setup.' },
     { label: 'Billing settings', ready: detail.setup.has_billing_settings, help: 'Default billing settings should exist after the practice is created.' },
     { label: 'Main location', ready: detail.setup.has_main_location, help: 'A default Johannesburg location is created with the practice.' },
   ]), [detail.setup])
+  const setupReadyCount = setupItems.filter((item) => item.ready).length
 
   const saveStatus = async () => {
     setSaving(true)
@@ -191,17 +198,23 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
         </div>
       </Card>
 
-      <Card>
-        <h3>Setup completeness</h3>
+      <Card className="super-admin-checklist-card">
+        <div className="super-admin-section-heading">
+          <h3>Setup completeness</h3>
+          <span>{setupReadyCount} of {setupItems.length} complete</span>
+        </div>
         <ul className="super-admin-checklist">
           {setupItems.map((item) => (
             <li key={item.label} className={item.ready ? 'ready' : ''}>
-              <strong>{item.label}</strong>
-              <span>{item.ready ? 'Ready' : item.help}</span>
+              <div>
+                <strong>{item.label}</strong>
+                {!item.ready && <small>{item.help}</small>}
+              </div>
+              <StatusBadge tone={item.ready ? 'success' : 'warning'}>{item.ready ? 'Ready' : 'To do'}</StatusBadge>
             </li>
           ))}
         </ul>
-        <p className="super-admin-privacy-note">Use this checklist when helping a practice finish setup. Super Admin support stays on practice configuration, users, and operational health.</p>
+        <p className="super-admin-checklist-note">Use this checklist to help a practice finish setup.</p>
       </Card>
 
       <Card>
@@ -397,7 +410,7 @@ function InviteUserModal({
                 ))}
               </select>
             </label>
-            <p className="super-admin-privacy-note">Use a fictional staff email while testing. If invitation email is not configured, AlliDesk still creates the login and reports that clearly.</p>
+            <p className="super-admin-privacy-note">If invitation email is not configured, AlliDesk still creates the login and reports that clearly.</p>
           </div>
           <div className="modal-footer">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>

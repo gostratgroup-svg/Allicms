@@ -481,7 +481,6 @@ export function FinancePriceListsPage() {
 
   return (
     <div className="finance-price-lists-page">
-      {canEditPriceLists && <PriceListImportPanel onImported={() => window.location.reload()} />}
       <div className={`practice-locations-layout${!isCreatingPriceList && !selectedPriceList ? ' is-list-only' : ''}`}>
         <Card className="practice-locations-list-card">
           <div className="practice-locations-list-header">
@@ -529,6 +528,17 @@ export function FinancePriceListsPage() {
               <div>
                 <span>{selectedPriceList ? (isPriceListEditing ? 'Edit price list' : 'Saved price list') : 'Create price list'}</span>
                 <h3>{selectedPriceList ? priceListForm.name : 'New price list'}</h3>
+                {selectedPriceList && !isPriceListEditing && (
+                  <div className="saved-record-meta">
+                    <span className={`saved-flag ${priceListForm.is_active ? 'is-on' : 'is-off'}`}>{priceListForm.is_active ? '✓ Active' : '× Inactive'}</span>
+                    {priceListForm.is_default && <span className="saved-flag is-on">✓ Default</span>}
+                    {priceListForm.list_type && <span className="saved-flag">{priceListForm.list_type}</span>}
+                    <span className="saved-flag">{selectedItems.length} {selectedItems.length === 1 ? 'item' : 'items'}</span>
+                  </div>
+                )}
+                {selectedPriceList && !isPriceListEditing && priceListForm.description.trim() && (
+                  <p className="saved-record-description">{priceListForm.description}</p>
+                )}
               </div>
               {canEditPriceLists && selectedPriceList && (
                 <EditSaveControls
@@ -547,7 +557,7 @@ export function FinancePriceListsPage() {
               )}
             </div>
 
-            <div className="settings-form-grid finance-price-list-form">
+            {showPriceListFields && <div className="settings-form-grid finance-price-list-form">
               <EditableField label="Name" isEditing={showPriceListFields} value={priceListForm.name}>
                 <input value={priceListForm.name} disabled={isPriceListReadOnly} onChange={(event) => updatePriceListField('name', event.target.value)} />
               </EditableField>
@@ -573,7 +583,7 @@ export function FinancePriceListsPage() {
                   <span>Default price list</span>
                 </div>
               </EditableField>
-            </div>
+            </div>}
           </Card>
 
           <Card className="practice-profile-form-card">
@@ -672,6 +682,7 @@ export function FinancePriceListsPage() {
 
         </div>}
       </div>
+      {canEditPriceLists && <PriceListImportPanel onImported={() => window.location.reload()} />}
     </div>
   )
 }

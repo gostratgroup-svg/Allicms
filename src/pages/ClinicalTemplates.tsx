@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { Button, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database, Json } from '../lib/database.types'
 
@@ -1395,20 +1395,13 @@ export function ClinicalTemplatesPage() {
                 onCreateVersion={createVersionFromCurrent}
               />
 
-              <div className="workflow-tabs" role="tablist" aria-label="Clinical template editor sections">
-                {tabs.map((tab) => (
-                  <button
-                    className={activeTab === tab.id ? 'active' : ''}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    role="tab"
-                    aria-selected={activeTab === tab.id}
-                    key={tab.id}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              <Tabs
+                className="workflow-tabs"
+                label="Clinical template editor sections"
+                value={activeTab}
+                onChange={setActiveTab}
+                items={tabs}
+              />
 
               {activeTab === 'metadata' && (
                 <TemplateMetadataPanel

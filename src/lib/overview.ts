@@ -51,7 +51,7 @@ export function formatTimeInTimeZone(dateValue: string | null | undefined, timeZ
 export function formatDisplayDate(dateKey: string, timeZone?: string | null) {
   const date = new Date(`${dateKey}T12:00:00Z`)
   try {
-    return date.toLocaleDateString('en-ZA', {
+    return date.toLocaleDateString('en-GB', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',

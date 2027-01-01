@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { Button, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
@@ -767,20 +767,13 @@ export function PracticeWorkflowsPage() {
         </Card>
       )}
 
-      <div className="workflow-tabs" role="tablist" aria-label="Workflow workspace sections">
-        {tabs.map((tab) => (
-          <button
-            type="button"
-            className={activeTab === tab.id ? 'active' : ''}
-            onClick={() => setActiveTab(tab.id)}
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            key={tab.id}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="workflow-tabs"
+        label="Workflow workspace sections"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={tabs}
+      />
 
       {activeTab === 'workflows' && (
         <WorkflowsTab

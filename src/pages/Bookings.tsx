@@ -1676,7 +1676,10 @@ export function BookingsPage() {
     const patient = patients.find((currentPatient) => currentPatient.id === formState.patient_id)
     const therapist = therapists.find((currentTherapist) => currentTherapist.id === formState.therapist_profile_id)
     const location = locations.find((currentLocation) => currentLocation.id === formState.practice_location_id)
-    const duration = Number(formState.duration_minutes)
+    const selectedServiceDuration = procedureSelections
+      .map((selection) => priceListItems.find((priceItem) => priceItem.id === selection.price_list_item_id)?.duration_minutes)
+      .find((durationMinutes) => Boolean(durationMinutes))
+    const duration = Number(formState.duration_minutes) || selectedServiceDuration || 60
     const start = combineDateTime(formState.booking_date, formState.start_time)
     const end = getBookingEnd(formState.booking_date, formState.start_time, duration)
 
@@ -1741,7 +1744,10 @@ export function BookingsPage() {
     setSuccessMessage('')
     const isNewBooking = !selectedBooking
 
-    const duration = Number(formState.duration_minutes)
+    const selectedServiceDuration = procedureSelections
+      .map((selection) => priceListItems.find((priceItem) => priceItem.id === selection.price_list_item_id)?.duration_minutes)
+      .find((durationMinutes) => Boolean(durationMinutes))
+    const duration = Number(formState.duration_minutes) || selectedServiceDuration || 60
     const start = combineDateTime(formState.booking_date, formState.start_time)
     const end = getBookingEnd(formState.booking_date, formState.start_time, duration)
     const startIso = start.toISOString()
@@ -2424,6 +2430,9 @@ export function BookingsPage() {
                             price_list_item_id: priceItem.id,
                             quantity: '1',
                           }])
+                          if (priceItem.duration_minutes && (!formState.duration_minutes || formState.duration_minutes === '60')) {
+                            updateFormField('duration_minutes', String(priceItem.duration_minutes))
+                          }
                           setIsEditorDirty(true)
                         }}
                         onClear={() => undefined}

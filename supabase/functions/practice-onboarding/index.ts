@@ -28,6 +28,20 @@ function passwordError(password: string) {
   return ''
 }
 
+function normalizeWebsite(value: unknown) {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  if (!trimmed) return ''
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed
+  return `https://${trimmed.replace(/^\/+/, '')}`
+}
+
+function normalizePracticeDetails(details: Record<string, unknown> | undefined) {
+  const next = { ...(details ?? {}) }
+  if ('website' in next) next.website = normalizeWebsite(next.website)
+  delete next.vat_number
+  return next
+}
+
 async function findAuthUserIdByEmail(admin: SupabaseClient, email: string) {
   for (let page = 1; page <= 10; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 })
@@ -118,7 +132,7 @@ Deno.serve(async (request) => {
       const completed = await admin.rpc('complete_practice_onboarding_details', {
         raw_token: token,
         profile_id_input: profileId,
-        details_input: body.details ?? {},
+        details_input: normalizePracticeDetails(body.details),
       })
       if (completed.error) {
         return json({ error: 'details_rejected', message: completed.error.message }, 400)

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Card, StatusBadge } from '../ui'
+import { ButtonLink, Card, StatusBadge } from '../ui'
 import {
   daysPastDue,
   formatMoney,
@@ -51,7 +51,7 @@ export function OverviewUnpaidCard({
             <span>Past due</span>
             <strong>{formatMoney(overdueTotal, currencyCode)}</strong>
           </div>
-          <Link className="ui-button ui-button-secondary overview-unpaid-open" to="/finance">Open invoices</Link>
+          <ButtonLink variant="secondary" className="overview-unpaid-open" to="/finance">Open invoices</ButtonLink>
         </div>
       </div>
 

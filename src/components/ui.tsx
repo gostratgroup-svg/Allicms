@@ -1,4 +1,5 @@
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
+import { Link, type LinkProps } from 'react-router-dom'
 import { CloseIcon } from './icons'
 
 type CardProps = {
@@ -7,14 +8,22 @@ type CardProps = {
   style?: CSSProperties
 }
 
+type ButtonVariant = 'primary' | 'secondary' | 'ghost'
+
 type ButtonProps = {
   children: ReactNode
   className?: string
   type?: 'button' | 'submit' | 'reset'
-  variant?: 'primary' | 'secondary' | 'ghost'
+  variant?: ButtonVariant
   disabled?: boolean
   onClick?: () => void
 }
+
+type ButtonLinkProps = {
+  children: ReactNode
+  className?: string
+  variant?: ButtonVariant
+} & Omit<LinkProps, 'className'>
 
 type StatusBadgeProps = {
   children: ReactNode
@@ -27,6 +36,19 @@ type SearchBarProps = {
   placeholder?: string
   onChange: (value: string) => void
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'type'>
+
+type TabItem<T extends string> = {
+  id: T
+  label: ReactNode
+}
+
+type TabsProps<T extends string> = {
+  label: string
+  items: Array<TabItem<T>>
+  value: T
+  onChange: (id: T) => void
+  className?: string
+}
 
 export function Card({ children, className = '', style }: CardProps) {
   return <section className={`ui-card ${className}`.trim()} style={style}>{children}</section>
@@ -42,6 +64,36 @@ export function Button({ children, className = '', type = 'button', variant = 'p
     >
       {children}
     </button>
+  )
+}
+
+export function ButtonLink({ children, className = '', variant = 'primary', ...props }: ButtonLinkProps) {
+  return (
+    <Link
+      className={`ui-button ui-button-${variant} ${className}`.trim()}
+      {...props}
+    >
+      {children}
+    </Link>
+  )
+}
+
+export function Tabs<T extends string>({ label, items, value, onChange, className = '' }: TabsProps<T>) {
+  return (
+    <div className={`segmented ui-tabs ${className}`.trim()} role="tablist" aria-label={label}>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={value === item.id ? 'active' : ''}
+          role="tab"
+          aria-selected={value === item.id}
+          onClick={() => onChange(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

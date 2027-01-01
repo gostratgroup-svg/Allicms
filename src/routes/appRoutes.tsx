@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { useAuthorization, type AccessArea } from '../auth/permissions'
 import { PageHeader, type BreadcrumbItem } from '../components/PageHeader'
 import { AccessDeniedState } from '../components/UiState'
@@ -8,13 +8,11 @@ import { ClinicalPage } from '../pages/Clinical'
 import { FinancePage } from '../pages/Finance'
 import { OverviewPage } from '../pages/Overview'
 import { PatientsPage } from '../pages/Patients'
-import { PracticeBillingConfigurationPage } from '../pages/PracticeBillingConfiguration'
 import { ClinicalTemplatesPage } from '../pages/ClinicalTemplates'
 import { PracticeCommunicationTemplatesPage } from '../pages/PracticeCommunicationTemplates'
 import { PracticePage } from '../pages/Practice'
 import { PracticeSetupConfigurationPage } from '../pages/PracticeSetupConfiguration'
 import { PracticeWorkflowsPage } from '../pages/PracticeWorkflows'
-import { SettingsPage } from '../pages/Settings'
 import { SessionsPage } from '../pages/Sessions'
 
 export type AppRoute = {
@@ -183,6 +181,7 @@ export const appRoutes: AppRoute[] = [
     accessArea: 'overview',
     description: 'Personal account security settings, including password updates.',
     placeholderPattern: 'settings',
+    showInNav: false,
   },
 ]
 
@@ -262,6 +261,14 @@ function AccessNotAllowed({ route }: { route: AppRoute }) {
   )
 }
 
+function PracticeBillingRedirect() {
+  const [searchParams] = useSearchParams()
+  const section = searchParams.get('section')
+  if (section === 'billing') return <Navigate to="/practice/profile?section=billing" replace />
+  if (section === 'services-pricing') return <Navigate to="/practice/profile?section=services" replace />
+  return <Navigate to="/practice/profile?section=banking" replace />
+}
+
 function PlaceholderPage({ route }: { route: AppRoute }) {
   return (
     <RoutedPageFrame route={route}>
@@ -271,10 +278,10 @@ function PlaceholderPage({ route }: { route: AppRoute }) {
       {route.placeholderPattern === 'patients' && <PatientsPage />}
       {route.placeholderPattern === 'clinical' && <ClinicalPage />}
       {route.placeholderPattern === 'finance' && <FinancePage />}
-      {route.placeholderPattern === 'financePriceLists' && <Navigate to="/practice/billing?section=services-pricing" replace />}
+      {route.placeholderPattern === 'financePriceLists' && <Navigate to="/practice/profile?section=services" replace />}
       {route.placeholderPattern === 'practice' && <PracticePage />}
-      {route.placeholderPattern === 'practiceBanking' && <Navigate to="/practice/billing" replace />}
-      {route.placeholderPattern === 'practiceBilling' && <PracticeBillingConfigurationPage />}
+      {route.placeholderPattern === 'practiceBanking' && <Navigate to="/practice/profile?section=banking" replace />}
+      {route.placeholderPattern === 'practiceBilling' && <PracticeBillingRedirect />}
       {route.placeholderPattern === 'practiceBranding' && <Navigate to="/practice/profile?section=branding" replace />}
       {route.placeholderPattern === 'clinicalTemplates' && <ClinicalTemplatesPage />}
       {route.placeholderPattern === 'practiceCommunicationTemplates' && <PracticeCommunicationTemplatesPage />}
@@ -282,7 +289,7 @@ function PlaceholderPage({ route }: { route: AppRoute }) {
       {route.placeholderPattern === 'practiceLocations' && <Navigate to="/practice/profile?section=locations" replace />}
       {route.placeholderPattern === 'practiceTherapists' && <Navigate to="/practice/profile?section=therapists" replace />}
       {route.placeholderPattern === 'practiceWorkflows' && <PracticeWorkflowsPage />}
-      {route.placeholderPattern === 'settings' && <SettingsPage />}
+      {route.placeholderPattern === 'settings' && <Navigate to="/practice/profile?section=password" replace />}
     </RoutedPageFrame>
   )
 }
