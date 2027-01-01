@@ -66,8 +66,8 @@ export function usePatientLinkActions(patientId: string | null | undefined) {
         throw new Error(result.error?.message || 'The Patient Link email could not be sent.')
       }
       showSuccessNotice(payload.emailed
-        ? 'Patient Link emailed. A new access link was issued.'
-        : 'A new Patient Link was issued, but no email address is on file. Copy the link instead.')
+        ? 'Patient Link emailed.'
+        : 'The Patient Link is ready, but no email address is on file. Copy the link instead.')
     } catch (error) {
       showErrorNotice(error instanceof Error ? error.message : 'The Patient Link email could not be sent.')
     } finally {

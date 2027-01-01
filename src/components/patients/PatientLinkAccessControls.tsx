@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../ui'
 import { showErrorNotice, showSuccessNotice } from '../../lib/appNotice'
-import { formatPatientLinkUntil, type PatientLinkIssueResult, type PatientLinkStaffStatus } from '../../lib/patientLinkAccess'
+import { patientLinkStaffLabel, type PatientLinkIssueResult, type PatientLinkStaffStatus } from '../../lib/patientLinkAccess'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import type { Json } from '../../lib/database.types'
 
@@ -22,15 +22,26 @@ export function PatientLinkAccessControls({
   const [status, setStatus] = useState<PatientLinkStaffStatus>(previewStatus ?? { active: false })
   const [busy, setBusy] = useState(false)
 
+  const isPreview = previewStatus != null
+  const previewActive = previewStatus?.active
+  const previewUntil = previewStatus?.active_until ?? null
+  const previewLinkStatus = previewStatus?.link_status
+  const previewPatientLinkId = previewStatus?.patient_link_id
+
   const loadStatus = useCallback(async () => {
-    if (previewStatus) {
-      setStatus(previewStatus)
+    if (isPreview) {
+      setStatus({
+        active: previewActive,
+        active_until: previewUntil,
+        link_status: previewLinkStatus,
+        patient_link_id: previewPatientLinkId,
+      })
       return
     }
     if (!isSupabaseConfigured || !supabase || !patientId) return
     const result = await supabase.rpc('get_patient_link_staff_status', { target_patient_id: patientId })
     setStatus(parseObject<PatientLinkStaffStatus>(result.data) ?? { active: false })
-  }, [patientId, previewStatus])
+  }, [isPreview, patientId, previewActive, previewLinkStatus, previewPatientLinkId, previewUntil])
 
   useEffect(() => {
     void loadStatus()
@@ -39,7 +50,8 @@ export function PatientLinkAccessControls({
   async function resend() {
     if (!canManage || busy) return
     if (previewStatus) {
-      showSuccessNotice('Patient Link resent.')
+      setStatus({ active: true, active_until: null, link_status: 'active' })
+      showSuccessNotice(status.active ? 'Patient Link resent.' : 'Patient Link switched on and sent.')
       return
     }
     if (!supabase) return
@@ -51,7 +63,9 @@ export function PatientLinkAccessControls({
       showErrorNotice('Patient Link could not be resent.')
       return
     }
-    showSuccessNotice(issued.missing_email ? 'A new Patient Link was created. No email address is on file.' : 'Patient Link resent.')
+    showSuccessNotice(issued.missing_email
+      ? 'The Patient Link is ready. No email address is on file.'
+      : (status.active ? 'Patient Link resent.' : 'Patient Link switched on and sent.'))
     await loadStatus()
   }
 
@@ -74,18 +88,21 @@ export function PatientLinkAccessControls({
     await loadStatus()
   }
 
-  const until = formatPatientLinkUntil(status.active_until)
-  const label = status.active && until
-    ? `Patient Link: active until ${until}`
-    : 'Patient Link: switched off'
+  const label = patientLinkStaffLabel(status)
 
   return (
     <div className="patient-link-access-controls">
       <span>{label}</span>
       {canManage && (
         <div>
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => void resend()}>Resend</Button>
-          <Button type="button" variant="ghost" disabled={busy || !status.active} onClick={() => void switchOff()}>Switch off</Button>
+          {status.active ? (
+            <>
+              <Button type="button" variant="secondary" disabled={busy} onClick={() => void resend()}>Resend</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => void switchOff()}>Switch off</Button>
+            </>
+          ) : (
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => void resend()}>Switch on / Send new link</Button>
+          )}
         </div>
       )}
     </div>
