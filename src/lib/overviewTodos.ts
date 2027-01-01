@@ -1,6 +1,6 @@
 import type { Database, Json } from './database.types.ts'
 import { formatPatientPreferredName } from './overview.ts'
-import { confirmableInvoiceStatuses, editableInvoiceStatuses } from './invoiceConfirm.ts'
+import { editableInvoiceStatuses } from './invoiceConfirm.ts'
 import { isCompletedProcessNoteStatus, isSkippedProcessNote } from './processNotes.ts'
 
 type PatientRow = Pick<Database['public']['Tables']['patients']['Row'], 'id' | 'first_name' | 'last_name' | 'preferred_name'>
@@ -16,7 +16,7 @@ type InvoiceRow = Pick<
   'id' | 'patient_id' | 'session_id' | 'invoice_status' | 'issued_at' | 'invoice_date' | 'draft_created_at' | 'invoice_number' | 'draft_reference'
 >
 
-export type OverviewTodoKind = 'process_note' | 'session_bill' | 'invoice_confirm' | 'invoice_issue'
+export type OverviewTodoKind = 'process_note' | 'wrap_up_session'
 
 export type OverviewTodoItem = {
   id: string
@@ -36,6 +36,7 @@ export type OverviewTodoRoleScope = {
   therapistProfileId: string | null
   canViewClinical: boolean
   canManageFinance: boolean
+  canWrapUp?: boolean
 }
 
 const hiddenSessionStatuses = ['cancelled', 'no_show']
@@ -43,10 +44,6 @@ const closedInvoiceStatuses = ['cancelled', 'voided']
 
 export function isInvoiceWaitingToConfirm(status: string) {
   return editableInvoiceStatuses.includes(status)
-}
-
-export function isInvoiceWaitingToIssue(invoice: Pick<InvoiceRow, 'invoice_status' | 'issued_at'>) {
-  return invoice.invoice_status === 'confirmed' && !invoice.issued_at
 }
 
 function sessionOccurredAt(session: SessionRow, booking?: BookingRow | null) {
@@ -124,56 +121,38 @@ export function selectOverviewTodos(input: {
     })
   }
 
-  if (input.scope.canManageFinance) {
-    const invoicedSessionIds = new Set<string>()
+  if (input.scope.canWrapUp ?? input.scope.canManageFinance) {
+    const invoiceBySessionId = new Map<string, InvoiceRow>()
     input.invoices.forEach((invoice) => {
-      if (invoice.session_id && !closedInvoiceStatuses.includes(invoice.invoice_status)) invoicedSessionIds.add(invoice.session_id)
+      if (!invoice.session_id || closedInvoiceStatuses.includes(invoice.invoice_status)) return
+      const existing = invoiceBySessionId.get(invoice.session_id)
+      if (!existing || (invoice.draft_created_at || '') > (existing.draft_created_at || '')) {
+        invoiceBySessionId.set(invoice.session_id, invoice)
+      }
     })
 
     input.sessions.forEach((session) => {
       if (session.session_status !== 'completed') return
-      if (invoicedSessionIds.has(session.id)) return
       const booking = bookingById.get(session.booking_id)
+      if (!therapistOwnsRecord(input.scope, session.therapist_profile_id ?? booking?.therapist_profile_id)) return
+      const invoice = invoiceBySessionId.get(session.id)
+      const invoiceSettled = Boolean(
+        invoice
+        && (invoice.issued_at || (!isInvoiceWaitingToConfirm(invoice.invoice_status) && invoice.invoice_status !== 'confirmed')),
+      )
+      if (invoiceSettled) return
       const patient = patientById.get(session.patient_id)
       items.push({
-        id: `session-bill:${session.id}`,
-        kind: 'session_bill',
-        title: 'Bill completed session',
+        id: `wrap-up:${session.id}`,
+        kind: 'wrap_up_session',
+        title: 'Wrap up session',
         patientName: formatPatientPreferredName(patient),
         patientId: session.patient_id,
         occurredAt: sessionOccurredAt(session, booking),
         sessionId: session.id,
         bookingId: session.booking_id,
+        invoiceId: invoice?.id,
       })
-    })
-
-    input.invoices.forEach((invoice) => {
-      const patient = patientById.get(invoice.patient_id)
-      if (isInvoiceWaitingToConfirm(invoice.invoice_status)) {
-        items.push({
-          id: `invoice-confirm:${invoice.id}`,
-          kind: 'invoice_confirm',
-          title: invoice.invoice_status === 'review_required' ? 'Review draft invoice' : 'Confirm invoice',
-          patientName: formatPatientPreferredName(patient),
-          patientId: invoice.patient_id,
-          occurredAt: invoice.draft_created_at || invoice.invoice_date,
-          invoiceId: invoice.id,
-          sessionId: invoice.session_id ?? undefined,
-        })
-        return
-      }
-      if (isInvoiceWaitingToIssue(invoice)) {
-        items.push({
-          id: `invoice-issue:${invoice.id}`,
-          kind: 'invoice_issue',
-          title: 'Issue invoice',
-          patientName: formatPatientPreferredName(patient),
-          patientId: invoice.patient_id,
-          occurredAt: invoice.invoice_date,
-          invoiceId: invoice.id,
-          sessionId: invoice.session_id ?? undefined,
-        })
-      }
     })
   }
 
@@ -186,9 +165,5 @@ export function selectOverviewTodos(input: {
 
 export function todoKindLabel(kind: OverviewTodoKind) {
   if (kind === 'process_note') return 'Note'
-  if (kind === 'session_bill') return 'Bill'
-  if (kind === 'invoice_confirm') return 'Invoice'
-  return 'Issue'
+  return 'Wrap up'
 }
-
-export { confirmableInvoiceStatuses }

@@ -15,6 +15,7 @@ import {
 } from '../../lib/patientHistory'
 import { selectOverviewTodos, todoKindLabel, type OverviewTodoItem } from '../../lib/overviewTodos'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { SessionWrapUpWizard } from '../SessionWrapUpWizard'
 import { WrapUpTodayQueue } from '../WrapUpTodayQueue'
 import { PersonalTodoList, type PersonalTodoPatient, type PersonalTodoRow } from './PersonalTodoList'
 import { TodoTaskModal } from './TodoTaskModal'
@@ -34,7 +35,6 @@ type OverviewTodoPanelProps = {
   previewItems?: OverviewTodoItem[]
   previewOpenItemId?: string
   previewNoteBody?: string
-  previewInvoice?: boolean
   previewPersonalTodos?: PersonalTodoRow[]
   previewPatients?: PersonalTodoPatient[]
   previewTab?: TodoTab
@@ -45,7 +45,6 @@ export function OverviewTodoPanel({
   previewItems,
   previewOpenItemId,
   previewNoteBody,
-  previewInvoice,
   previewPersonalTodos,
   previewPatients,
   previewTab,
@@ -55,6 +54,7 @@ export function OverviewTodoPanel({
   const authorization = useAuthorization()
   const canViewClinical = authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin
   const canManageFinance = authorization.hasPermission('tenant.finance.manage')
+  const canWrapUp = authorization.hasRole('admin', 'finance', 'therapist', 'receptionist')
   const timeZone = getPracticeTimeZone(activeTenant?.time_zone)
   const todayKey = formatDateInTimeZone(new Date(), timeZone)
   const previewMode = Boolean(previewItems || previewPersonalTodos)
@@ -71,6 +71,7 @@ export function OverviewTodoPanel({
   const [completingIds, setCompletingIds] = useState<string[]>([])
   const [savingPersonal, setSavingPersonal] = useState(false)
   const [wrapUpTodayOpen, setWrapUpTodayOpen] = useState(false)
+  const [wrapUpItem, setWrapUpItem] = useState<OverviewTodoItem | null>(null)
 
   const loadTodos = useCallback(async (options?: { refresh?: boolean }) => {
     if (previewMode) {
@@ -114,7 +115,7 @@ export function OverviewTodoPanel({
         canViewClinical
           ? supabase.from('session_notes').select('session_id, metadata').eq('tenant_id', tenantId).eq('note_type', 'other').is('deleted_at', null).contains('metadata', { task_type: 'process_note', disposition: 'skipped' })
           : Promise.resolve({ data: [] as SessionNoteRow[], error: null }),
-        canManageFinance
+        canWrapUp || canManageFinance
           ? supabase.from('invoices').select('id, patient_id, session_id, invoice_status, issued_at, invoice_date, draft_created_at, invoice_number, draft_reference').eq('tenant_id', tenantId).is('deleted_at', null)
           : Promise.resolve({ data: [] as InvoiceRow[], error: null }),
         ownerId
@@ -148,6 +149,7 @@ export function OverviewTodoPanel({
           therapistProfileId,
           canViewClinical,
           canManageFinance,
+          canWrapUp,
         },
       }))
     } catch (error) {
@@ -155,7 +157,7 @@ export function OverviewTodoPanel({
     } finally {
       setLoading(false)
     }
-  }, [activeTenant?.id, authorization.role, canManageFinance, canViewClinical, previewItems, previewMode, previewPatients, previewPersonalTodos, profile?.id, user?.id])
+  }, [activeTenant?.id, authorization.role, canManageFinance, canViewClinical, canWrapUp, previewItems, previewMode, previewPatients, previewPersonalTodos, profile?.id, user?.id])
 
   useEffect(() => {
     if (identityLoading) return
@@ -316,12 +318,12 @@ export function OverviewTodoPanel({
           </button>
         </div>
         {tab === 'practice' && (
-          <Button variant="secondary" onClick={() => setWrapUpTodayOpen(true)}>Wrap up today</Button>
+          <Button className="overview-wrap-up-today" onClick={() => setWrapUpTodayOpen(true)}>Wrap up today</Button>
         )}
       </div>
 
       {loading ? (
-        <LoadingState title="Loading to do" description="Checking unfinished notes, invoices and personal items." />
+        <LoadingState title="Loading to do" description="Checking unfinished notes, wrap-up sessions and personal items." />
       ) : loadError ? (
         <ErrorState title="To do unavailable" description={loadError} actions={<Button variant="secondary" onClick={() => void loadTodos()}>Try again</Button>} />
       ) : tab === 'practice' ? (
@@ -335,7 +337,11 @@ export function OverviewTodoPanel({
                   role="listitem"
                   className={`overview-todo-item ${completing ? 'is-complete' : ''}`.trim()}
                   key={item.id}
-                  onClick={() => { if (!completing) setSelectedItem(item) }}
+                  onClick={() => {
+                    if (completing) return
+                    if (item.kind === 'wrap_up_session') setWrapUpItem(item)
+                    else setSelectedItem(item)
+                  }}
                 >
                   <span className={`overview-todo-kind is-${item.kind}`}>{todoKindLabel(item.kind)}</span>
                   <span className="overview-todo-copy">
@@ -377,11 +383,43 @@ export function OverviewTodoPanel({
         />
       )}
 
+      {wrapUpItem?.sessionId && (
+        <SessionWrapUpWizard
+          sessionId={previewMode ? undefined : wrapUpItem.sessionId}
+          bookingId={previewMode ? undefined : wrapUpItem.bookingId}
+          preview={previewMode ? {
+            patientName: wrapUpItem.patientName,
+            practiceName: 'Harbour Kids Therapy',
+            recipientEmail: 'jordan.cole@example.test',
+            destination: 'Added to the monthly statement',
+            invoiceLines: [{
+              id: 'line-preview',
+              procedure_name: 'Speech therapy session',
+              procedure_code: 'ST-45',
+              quantity: 1,
+              unit_price: 850,
+              line_total: 850,
+            }],
+            invoiceTotal: 850,
+            startStep: 'invoice',
+          } : undefined}
+          onClose={() => {
+            setWrapUpItem(null)
+            if (!previewMode) void loadTodos()
+          }}
+          onInvoiceChange={(invoice) => {
+            if (!invoice.issued_at) return
+            const finished = wrapUpItem
+            setWrapUpItem(null)
+            finishItem(finished)
+          }}
+        />
+      )}
+
       {selectedItem && (
         <TodoTaskModal
           item={selectedItem}
           previewNoteBody={previewNoteBody}
-          previewInvoice={previewInvoice}
           onClose={() => {
             setSelectedItem(null)
             if (!previewMode) void loadTodos()

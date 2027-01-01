@@ -191,6 +191,35 @@
   font-size: 13px;
 }
 
+.session-wrapup-billing {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffaf3;
+}
+
+.session-wrapup-billing strong {
+  font-size: 13px;
+}
+
+.session-wrapup-billing label {
+  display: grid;
+  gap: 4px;
+}
+
+.session-wrapup-billing span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.session-wrapup-billing select,
+.session-wrapup-billing input {
+  width: 100%;
+}
+
 .session-wrapup-error {
   margin: 0;
   color: #b42318;

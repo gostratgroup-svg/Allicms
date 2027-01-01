@@ -68,20 +68,59 @@ export function isInvoiceConfirmed(status: string | null | undefined) {
   return Boolean(status && CONFIRMED_INVOICE_STATUSES.has(status))
 }
 
+function billingCycleFromMetadata(metadata: Json | null | undefined) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null
+  return typeof metadata.billing_cycle === 'string' ? metadata.billing_cycle : null
+}
+
+export function wrapUpBillingNotice(patientName: string) {
+  return `${patientName}'s billing details are incomplete. Add them to confirm this invoice.`
+}
+
+export function patientCanSelfBill(input: {
+  firstName?: string | null
+  lastName?: string | null
+  email?: string | null
+  phone?: string | null
+}) {
+  const name = `${input.firstName ?? ''} ${input.lastName ?? ''}`.trim()
+  return Boolean(name && (input.email?.trim() || input.phone?.trim()))
+}
+
 export function invoiceDestinationLabel(input: {
   billingMetadata?: Json | null
   recipientEmail?: string | null
 }) {
-  const metadata = input.billingMetadata
-  const perStatement = Boolean(
-    metadata
-    && typeof metadata === 'object'
-    && !Array.isArray(metadata)
-    && metadata.billing_cycle === 'per_statement',
-  )
-  if (perStatement) return 'Added to the monthly statement'
+  const cycle = billingCycleFromMetadata(input.billingMetadata)
   const email = input.recipientEmail?.trim()
-  return email ? `Emailed to ${email}` : 'Emailed when a billing email is on file'
+  if (cycle === 'per_statement') return 'Added to the monthly statement'
+  if (cycle === 'per_invoice') return email ? `Emailed to ${email}` : 'Emailed when a billing email is on file'
+  const emailPart = email ? `Emailed to ${email}` : 'Emailed when a billing email is on file'
+  return `${emailPart} and added to the monthly statement`
+}
+
+export function invoiceIssuedSummary(input: {
+  invoiceNumber?: string | null
+  delivery?: Json | null
+  fallbackDestination?: string
+}) {
+  const invoiceLabel = input.invoiceNumber?.trim() ? `Invoice ${input.invoiceNumber.trim()} issued` : 'Invoice issued'
+  const delivery = input.delivery && typeof input.delivery === 'object' && !Array.isArray(input.delivery)
+    ? input.delivery
+    : null
+  if (!delivery) return input.fallbackDestination ? `${invoiceLabel}, ${input.fallbackDestination.charAt(0).toLowerCase()}${input.fallbackDestination.slice(1)}` : invoiceLabel
+
+  const parts = [invoiceLabel]
+  const recipient = typeof delivery.recipient_email === 'string' ? delivery.recipient_email.trim() : ''
+  if (delivery.emailed === true && recipient) parts.push(`emailed to ${recipient}`)
+  else if (delivery.email_queued === true && !recipient) parts.push('email waiting for a billing address')
+  if (delivery.added_to_statement === true) {
+    const month = typeof delivery.statement_month === 'string' && delivery.statement_month.trim()
+      ? delivery.statement_month.trim()
+      : 'this month'
+    parts.push(`added to ${month} statement`)
+  }
+  return parts.join(', ')
 }
 
 export function toDateTimeLocal(dateValue: string | null | undefined) {

@@ -1,7 +1,7 @@
 import { OverviewTodoPanel } from '../components/overview/OverviewTodoPanel'
 import { OverviewUnpaidCard } from '../components/overview/OverviewUnpaidCard'
 import { RefreshIcon } from '../components/icons'
-import { Card, IconButton } from '../components/ui'
+import { Card, IconButton, StatusBadge } from '../components/ui'
 import type { OverviewTodoItem } from '../lib/overviewTodos'
 import { sortUnpaidInvoices } from '../lib/overview'
 
@@ -17,31 +17,23 @@ const previewTodos: OverviewTodoItem[] = [
     noteStatus: 'draft',
   },
   {
-    id: 'session-bill:ses-ben',
-    kind: 'session_bill',
-    title: 'Bill completed session',
+    id: 'wrap-up:ses-ben',
+    kind: 'wrap_up_session',
+    title: 'Wrap up session',
     patientName: 'Ben Hart',
     patientId: 'pat-ben',
     occurredAt: '2026-12-19T10:00:00.000Z',
     sessionId: 'ses-ben',
   },
   {
-    id: 'invoice-confirm:inv-cara',
-    kind: 'invoice_confirm',
-    title: 'Confirm invoice',
+    id: 'wrap-up:ses-cara',
+    kind: 'wrap_up_session',
+    title: 'Wrap up session',
     patientName: 'Cara Nguyen',
     patientId: 'pat-cara',
     occurredAt: '2026-12-20T11:00:00.000Z',
+    sessionId: 'ses-cara',
     invoiceId: 'inv-cara',
-  },
-  {
-    id: 'invoice-issue:inv-drew',
-    kind: 'invoice_issue',
-    title: 'Issue invoice',
-    patientName: 'Drew Mokoena',
-    patientId: 'pat-drew',
-    occurredAt: '2026-12-21T12:00:00.000Z',
-    invoiceId: 'inv-drew',
   },
 ]
 
@@ -140,7 +132,28 @@ export function OverviewPreviewPage() {
               <h3>Appointments</h3>
             </div>
           </div>
-          <p className="overview-muted-copy">Fictional preview of the overview layout.</p>
+          <div className="overview-list">
+            <article className="overview-list-item is-clickable" role="link" tabIndex={0} aria-label="Open booking for Ami Cole">
+              <time>09:00</time>
+              <div>
+                <strong>Ami Cole</strong>
+                <span>Lebo Mokoena · Harbour rooms · In person</span>
+              </div>
+              <div className="overview-list-meta">
+                <StatusBadge tone="success">Completed</StatusBadge>
+              </div>
+            </article>
+            <article className="overview-list-item is-clickable" role="link" tabIndex={0} aria-label="Open booking for Ben Hart">
+              <time>11:00</time>
+              <div>
+                <strong>Ben Hart</strong>
+                <span>Lebo Mokoena · Harbour rooms · In person</span>
+              </div>
+              <div className="overview-list-meta">
+                <StatusBadge tone="warning">Awaiting completion</StatusBadge>
+              </div>
+            </article>
+          </div>
         </Card>
         {view === 'empty' ? (
           <OverviewTodoPanel previewItems={[]} previewPersonalTodos={[]} previewPatients={previewPatients} />
@@ -151,9 +164,8 @@ export function OverviewPreviewPage() {
             previewPatients={previewPatients}
             previewTab={view === 'mine' || view === 'mine-picker' ? 'mine' : 'practice'}
             previewPatientPickerOpen={view === 'mine-picker'}
-            previewOpenItemId={view === 'note' ? 'process-note:ses-ami' : view === 'invoice' ? 'invoice-confirm:inv-cara' : undefined}
+            previewOpenItemId={view === 'note' ? 'process-note:ses-ami' : undefined}
             previewNoteBody={view === 'note' ? 'Ami arrived settled and engaged well with the session plan. Continue the current home practice and review goals next week.' : undefined}
-            previewInvoice={view === 'invoice'}
           />
         )}
         <OverviewUnpaidCard

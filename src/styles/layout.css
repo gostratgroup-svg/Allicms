@@ -149,7 +149,7 @@ main {
 
 .app-notice-stack {
   position: relative;
-  z-index: 160;
+  z-index: 240;
   display: grid;
   justify-items: end;
   gap: 8px;
@@ -188,6 +188,12 @@ main {
   border-color: rgba(158, 58, 51, 0.22);
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
+}
+
+.topbar-notice.warning {
+  border-color: rgba(150, 86, 31, 0.28);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .staff-greeting {

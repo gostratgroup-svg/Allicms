@@ -47,7 +47,7 @@ const financeScope: OverviewTodoRoleScope = {
 
 const now = new Date('2026-12-28T12:00:00.000Z')
 
-test('admin sees incomplete process notes, unbilled sessions, and invoices waiting to confirm or issue', () => {
+test('admin sees incomplete process notes and one wrap-up action per unfinished session', () => {
   const items = selectOverviewTodos({
     patients,
     bookings,
@@ -61,18 +61,18 @@ test('admin sees incomplete process notes, unbilled sessions, and invoices waiti
       { id: 'inv-ready', patient_id: 'pat-3', session_id: null, invoice_status: 'confirmed', issued_at: null, invoice_date: '2026-12-22', draft_created_at: '2026-12-22T10:00:00.000Z', invoice_number: 'INV-3', draft_reference: 'DR-3' },
       { id: 'inv-issued', patient_id: 'pat-1', session_id: 'ses-1', invoice_status: 'issued', issued_at: '2026-12-20T12:00:00.000Z', invoice_date: '2026-12-20', draft_created_at: '2026-12-20T10:00:00.000Z', invoice_number: 'INV-1', draft_reference: 'DR-1' },
     ],
-    scope: adminScope,
+    scope: { ...adminScope, canWrapUp: true },
     now,
   })
 
   assert.deepEqual(items.map((item) => item.id), [
     'process-note:ses-1',
     'process-note:ses-2',
-    'invoice-confirm:inv-draft',
-    'invoice-issue:inv-ready',
+    'wrap-up:ses-2',
   ])
   assert.equal(items[0]?.patientName, 'Ami Cole')
   assert.equal(items[1]?.title, 'Finish process note')
+  assert.equal(items[2]?.title, 'Wrap up session')
 })
 
 test('completed process notes and skipped notes drop out of the to-do list', () => {
@@ -90,7 +90,7 @@ test('completed process notes and skipped notes drop out of the to-do list', () 
       { id: 'inv-1', patient_id: 'pat-1', session_id: 'ses-1', invoice_status: 'issued', issued_at: '2026-12-20T12:00:00.000Z', invoice_date: '2026-12-20', draft_created_at: '2026-12-20T10:00:00.000Z', invoice_number: 'INV-1', draft_reference: 'DR-1' },
       { id: 'inv-2', patient_id: 'pat-2', session_id: 'ses-2', invoice_status: 'issued', issued_at: '2026-12-21T12:00:00.000Z', invoice_date: '2026-12-21', draft_created_at: '2026-12-21T10:00:00.000Z', invoice_number: 'INV-2', draft_reference: 'DR-2' },
     ],
-    scope: adminScope,
+    scope: { ...adminScope, canWrapUp: true },
     now,
   })
 
@@ -107,14 +107,14 @@ test('therapists only see their own outstanding process notes', () => {
     invoices: [
       { id: 'inv-draft', patient_id: 'pat-2', session_id: 'ses-2', invoice_status: 'draft', issued_at: null, invoice_date: '2026-12-21', draft_created_at: '2026-12-21T10:00:00.000Z', invoice_number: null, draft_reference: 'DR-2' },
     ],
-    scope: therapistScope,
+    scope: { ...therapistScope, canWrapUp: true },
     now,
   })
 
-  assert.deepEqual(items.map((item) => item.id), ['process-note:ses-1'])
+  assert.deepEqual(items.map((item) => item.id), ['process-note:ses-1', 'wrap-up:ses-1'])
 })
 
-test('finance users see billing todos and not clinical notes', () => {
+test('finance users see wrap-up actions and not clinical notes', () => {
   const items = selectOverviewTodos({
     patients,
     bookings,
@@ -124,12 +124,33 @@ test('finance users see billing todos and not clinical notes', () => {
     invoices: [
       { id: 'inv-review', patient_id: 'pat-1', session_id: 'ses-1', invoice_status: 'review_required', issued_at: null, invoice_date: '2026-12-20', draft_created_at: '2026-12-20T10:00:00.000Z', invoice_number: null, draft_reference: 'DR-1' },
     ],
-    scope: financeScope,
+    scope: { ...financeScope, canWrapUp: true },
     now,
   })
 
-  assert.deepEqual(items.map((item) => item.kind), ['invoice_confirm', 'session_bill'])
-  assert.equal(items[1]?.id, 'session-bill:ses-2')
+  assert.deepEqual(items.map((item) => item.id), ['wrap-up:ses-1', 'wrap-up:ses-2'])
+  assert.equal(items[0]?.title, 'Wrap up session')
+  assert.equal(items.some((item) => item.title === 'Review draft invoice'), false)
+})
+
+test('two unconfirmed invoices for one session still produce one wrap-up action', () => {
+  const items = selectOverviewTodos({
+    patients,
+    bookings,
+    sessions,
+    clinicalNotes: [],
+    skippedNotes: [],
+    invoices: [
+      { id: 'inv-old', patient_id: 'pat-1', session_id: 'ses-1', invoice_status: 'review_required', issued_at: null, invoice_date: '2026-12-20', draft_created_at: '2026-12-20T10:00:00.000Z', invoice_number: null, draft_reference: 'DR-1' },
+      { id: 'inv-new', patient_id: 'pat-1', session_id: 'ses-1', invoice_status: 'draft', issued_at: null, invoice_date: '2026-12-20', draft_created_at: '2026-12-20T11:00:00.000Z', invoice_number: null, draft_reference: 'DR-1b' },
+      { id: 'inv-issued', patient_id: 'pat-2', session_id: 'ses-2', invoice_status: 'awaiting_payment', issued_at: '2026-12-21T12:00:00.000Z', invoice_date: '2026-12-21', draft_created_at: '2026-12-21T10:00:00.000Z', invoice_number: 'INV-2', draft_reference: 'DR-2' },
+    ],
+    scope: { ...financeScope, canWrapUp: true },
+    now,
+  })
+
+  assert.deepEqual(items.map((item) => item.id), ['wrap-up:ses-1'])
+  assert.equal(items[0]?.invoiceId, 'inv-new')
 })
 
 test('future appointments and cancelled sessions are not process-note todos', () => {
@@ -155,7 +176,7 @@ test('todos are sorted oldest first', () => {
     clinicalNotes: [],
     skippedNotes: [],
     invoices: [],
-    scope: adminScope,
+    scope: { ...adminScope, canWrapUp: true },
     now,
   })
 
