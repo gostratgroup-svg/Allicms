@@ -5,7 +5,8 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
-import { Button, ButtonLink, Card, ModalCloseButton, SearchBar, StatusBadge, Tabs } from '../components/ui'
+import { CloseButton } from '../components/CloseButton'
+import { Button, ButtonLink, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
@@ -809,6 +810,34 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
   useEffect(() => {
     if (successMessage) showSuccessNotice(successMessage)
   }, [successMessage])
+
+  useEffect(() => {
+    if (!voidDialogOpen && !confirmReviewOpen && !invoicePaymentOpen && !showPaymentForm) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      if (voidDialogOpen) {
+        setVoidDialogOpen(false)
+        return
+      }
+      if (confirmReviewOpen) {
+        setConfirmReviewOpen(false)
+        return
+      }
+      if (invoicePaymentOpen) {
+        if (saving) return
+        setInvoicePaymentOpen(false)
+        setPaymentProofFile(null)
+        setPaymentForm(getEmptyPaymentForm(null))
+        return
+      }
+      if (showPaymentForm && !saving) setShowPaymentForm(false)
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [confirmReviewOpen, invoicePaymentOpen, saving, showPaymentForm, voidDialogOpen])
 
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients])
   const responsiblePartyById = useMemo(() => new Map(responsibleParties.map((party) => [party.id, party])), [responsibleParties])
@@ -2649,7 +2678,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
               {voidDialogOpen && selectedInvoice && (
                 <div className="modal-backdrop" role="presentation" onClick={() => setVoidDialogOpen(false)}>
                   <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-void-title" onClick={(event) => event.stopPropagation()}>
-                    <ModalCloseButton label="Close invoice void confirmation" onClick={() => setVoidDialogOpen(false)} />
+                    <CloseButton label="Close invoice void confirmation" onClick={() => setVoidDialogOpen(false)} />
                     <p>Void invoice</p>
                     <h2 id="invoice-void-title">{getInvoiceDisplay(selectedInvoice)}</h2>
                     <p className="quiet">Voiding cancels this invoice. Reverse any payments first. This cannot be undone from the invoice workspace.</p>
@@ -2674,7 +2703,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
               {confirmReviewOpen && (
                 <div className="modal-backdrop" role="presentation" onClick={() => setConfirmReviewOpen(false)}>
                   <section className="modal-card invoice-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-confirm-title" onClick={(event) => event.stopPropagation()}>
-                    <ModalCloseButton label="Close invoice confirmation" onClick={() => setConfirmReviewOpen(false)} />
+                    <CloseButton label="Close invoice confirmation" onClick={() => setConfirmReviewOpen(false)} />
                     <p>Confirm invoice</p>
                     <h2 id="invoice-confirm-title">{getInvoiceDisplay(selectedInvoice)}</h2>
                     <div className="invoice-confirm-summary">
@@ -2914,7 +2943,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                     <p>Payment recording</p>
                     <h3>Capture payment and allocations</h3>
                   </div>
-                  <Button variant="ghost" onClick={() => setShowPaymentForm(false)} disabled={saving}>Close</Button>
+                  <CloseButton label="Close payment recording" onClick={() => setShowPaymentForm(false)} disabled={saving} />
                 </div>
                 <div className="invoice-edit-grid">
                   <label><span>Payer</span><input value={paymentForm.payer_name} onChange={(event) => setPaymentForm((current) => ({ ...current, payer_name: event.target.value }))} /></label>
@@ -3418,7 +3447,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 <p>Invoice payment</p>
                 <h2 id="invoice-payment-heading">Add Payment</h2>
               </div>
-              <ModalCloseButton label="Close payment panel" onClick={closeInvoicePayment} disabled={saving} />
+              <CloseButton label="Close payment panel" onClick={closeInvoicePayment} disabled={saving} />
             </header>
             <div className="finance-payment-panel-body">
               <div className="finance-payment-invoice-summary">

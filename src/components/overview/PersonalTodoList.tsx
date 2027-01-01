@@ -8,7 +8,8 @@ import {
   shouldSubmitPersonalTodoOnEnter,
   sortPersonalTodos,
 } from '../../lib/personalTodos'
-import { CalendarIcon, CloseIcon, PatientIcon, PlusIcon } from '../icons'
+import { CalendarIcon, PatientIcon, PlusIcon } from '../icons'
+import { CloseButton } from '../CloseButton'
 import { Button, StatusBadge } from '../ui'
 
 export type PersonalTodoPatient = {
@@ -202,24 +203,20 @@ export function PersonalTodoList({
           {dueDate && (
             <span className="overview-personal-chip">
               {formatPersonalTodoDueChip(dueDate)}
-              <button type="button" aria-label="Clear due date" onClick={() => setDueDate('')}>
-                <CloseIcon size={12} />
-              </button>
+              <CloseButton size="sm" label="Clear due date" onClick={() => setDueDate('')} />
             </span>
           )}
           {selectedPatient && (
             <span className="overview-personal-chip">
               {formatPersonalTodoPatientName(selectedPatient)}
-              <button
-                type="button"
-                aria-label="Clear linked patient"
+              <CloseButton
+                size="sm"
+                label="Clear linked patient"
                 onClick={() => {
                   setPatientId('')
                   setPatientQuery('')
                 }}
-              >
-                <CloseIcon size={12} />
-              </button>
+              />
             </span>
           )}
           <div className="overview-personal-date-picker">

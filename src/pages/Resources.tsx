@@ -3,7 +3,9 @@ import { useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
+import { CloseButton } from '../components/CloseButton'
 import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
+import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { BrandedDocument } from '../components/resources/BrandedDocument'
 import { DocumentEditor } from '../components/resources/DocumentEditor'
 import { ResourcePicker } from '../components/resources/ResourcePicker'
@@ -102,7 +104,7 @@ function ResourceModal({
             <p>{eyebrow}</p>
             <h2 id="resource-modal-title">{title}</h2>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+          <CloseButton onClick={onClose} />
         </header>
         {children}
       </section>
@@ -226,6 +228,9 @@ export function ResourcesPage() {
     if (saving) return
     setEditorOpen(false)
   }
+
+  useEscapeToClose(closeEditor, editorOpen && draft.resource_type === 'document' && !saving)
+  useEscapeToClose(() => setPreview(null), Boolean(preview && preview.resource_type === 'document'))
 
   const saveResource = async (event: FormEvent) => {
     event.preventDefault()
@@ -582,7 +587,7 @@ export function ResourcesPage() {
               <h2 id="document-preview-title">{preview.title}</h2>
             </div>
             <div className="resource-form-actions">
-              <Button variant="secondary" onClick={() => setPreview(null)}>Close</Button>
+              <CloseButton label="Close document preview" onClick={() => setPreview(null)} />
               <Button variant="secondary" onClick={() => void copyShareLink(preview)}>Copy share link</Button>
               <Button onClick={() => window.print()}>Print</Button>
             </div>

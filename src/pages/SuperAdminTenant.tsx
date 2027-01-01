@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, ButtonLink, Card, ModalCloseButton, StatusBadge, Tabs } from '../components/ui'
+import { CloseButton } from '../components/CloseButton'
+import { Button, ButtonLink, Card, StatusBadge, Tabs } from '../components/ui'
+import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { onboardingStatusLabel } from '../lib/onboardingClient'
 import {
@@ -12,6 +14,7 @@ import {
   inviteSuperAdminUser,
   listPracticeOnboarding,
   resendPracticeInvite,
+  PENDING_QUEUE_EXPLANATION,
   planOptions,
   sendSuperAdminPasswordReset,
   staffRoleOptions,
@@ -223,7 +226,11 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
           <div><dt>Active staff</dt><dd>{detail.health.staff_active_count} / {detail.health.staff_total_count}</dd></div>
           <div><dt>Active patients</dt><dd>{detail.health.active_patients_count} count only</dd></div>
           <div><dt>Bookings</dt><dd>{detail.health.bookings_count} count only</dd></div>
-          <div><dt>Pending queue</dt><dd>{detail.health.pending_queue_count}</dd></div>
+          <div>
+            <dt title={PENDING_QUEUE_EXPLANATION}>Pending queue</dt>
+            <dd title={PENDING_QUEUE_EXPLANATION}>{detail.health.pending_queue_count}</dd>
+          </div>
+          <p className="super-admin-checklist-note">{PENDING_QUEUE_EXPLANATION}.</p>
           <div><dt>Failed queue</dt><dd>{detail.health.failed_queue_count}</dd></div>
         </dl>
       </Card>
@@ -358,6 +365,7 @@ function InviteUserModal({
   onClose: () => void
   onInvited: () => Promise<void>
 }) {
+  useEscapeToClose(onClose)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState('admin')
@@ -390,7 +398,7 @@ function InviteUserModal({
             <p>Users and access</p>
             <h2>Add / Invite User</h2>
           </div>
-          <ModalCloseButton label="Close invite user" onClick={onClose} />
+          <CloseButton label="Close invite user" onClick={onClose} />
         </div>
         <form onSubmit={(event) => void handleSubmit(event)}>
           <div className="modal-body super-admin-form-grid">

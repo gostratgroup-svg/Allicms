@@ -101,5 +101,13 @@
     "title": "See unfinished onboarding and collect practice forms",
     "description": "Staff can see when Patient Link onboarding is still outstanding, copy or send the link, and ask patients to complete practice forms during onboarding or a booking.",
     "area": "Patient Link"
+  },
+  "36": {
+    "title": "Dialogs use the same close button",
+    "description": "Pop-up windows now share one close button, and pressing Escape closes the ones that support it.",
+    "area": "Practice"
+  },
+  "39": {
+    "hidden": true
   }
 }

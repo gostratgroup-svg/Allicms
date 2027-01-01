@@ -1,7 +1,14 @@
 {
-  "generatedAt": "2027-01-01T18:58:02.929Z",
+  "generatedAt": "2027-01-01T19:02:20.841Z",
   "source": "git",
   "entries": [
+    {
+      "pr": 36,
+      "mergedAt": "2027-01-01T18:46:06.000Z",
+      "title": "Dialogs use the same close button",
+      "description": "Pop-up windows now share one close button, and pressing Escape closes the ones that support it.",
+      "area": "Practice"
+    },
     {
       "pr": 35,
       "mergedAt": "2027-01-01T18:40:46.000Z",

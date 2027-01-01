@@ -4,7 +4,8 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { FeedbackCommunicationComposer } from './patients/FeedbackCommunicationComposer'
 import { RichTextComposer } from './RichTextComposer'
-import { Button, ModalCloseButton } from './ui'
+import { CloseButton } from './CloseButton'
+import { Button } from './ui'
 import { OnboardingOutstandingNotice } from './OnboardingOutstandingNotice'
 import type { Database, Json } from '../lib/database.types'
 import {
@@ -690,7 +691,7 @@ export function SessionWrapUpWizard({
                 <span key={item} className={step === item ? 'is-active' : index < stepNumber - (step === 'summary' ? 0 : 1) || step === 'summary' ? 'is-done' : ''} />
               ))}
             </div>
-            <ModalCloseButton label="Close session wrap-up" disabled={saving} onClick={requestClose} />
+            <CloseButton label="Close session wrap-up" disabled={saving} onClick={requestClose} />
           </div>
         </header>
 

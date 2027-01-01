@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../auth/AuthContext'
 import { SessionWrapUpWizard } from './SessionWrapUpWizard'
-import { Button, ModalCloseButton } from './ui'
+import { CloseButton } from './CloseButton'
+import { Button } from './ui'
+import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { formatDateInTimeZone, formatPatientPreferredName, formatTimeInTimeZone, getPracticeTimeZone } from '../lib/overview'
 import { isCompletedProcessNoteStatus, isSkippedProcessNote } from '../lib/processNotes'
 import { selectTodayWrapUpSessions, type WrapUpQueueItem } from '../lib/sessionWrapUp'
@@ -24,6 +26,7 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
   const [error, setError] = useState('')
   const [items, setItems] = useState<WrapUpQueueItem[]>(previewItems ?? [])
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
+  useEscapeToClose(onClose, activeIndex === null)
 
   useEffect(() => {
     if (previewMode) {
@@ -142,7 +145,7 @@ export function WrapUpTodayQueue({ previewItems, onClose, onQueueChange }: WrapU
             <p>End of day</p>
             <h2 id="wrapup-today-title">Wrap up today</h2>
           </div>
-          <ModalCloseButton label="Close wrap up today" onClick={onClose} />
+          <CloseButton label="Close wrap up today" onClick={onClose} />
         </header>
         <div className="session-wrapup-body">
           {loading ? (

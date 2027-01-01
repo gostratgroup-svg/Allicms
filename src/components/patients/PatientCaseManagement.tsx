@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EmptyState, LoadingState } from '../UiState'
 import { RichTextComposer } from '../RichTextComposer'
-import { Button, ButtonLink, Card, ModalCloseButton, Tabs } from '../ui'
+import { CloseButton } from '../CloseButton'
+import { Button, ButtonLink, Card, Tabs } from '../ui'
 import { showErrorNotice, showSuccessNotice } from '../../lib/appNotice'
 import type { Database } from '../../lib/database.types'
 import {
@@ -302,7 +303,7 @@ export function PatientCaseManagement({
                   <h3>{activeNote ? (activeNote.note_title || 'Process note') : 'New process note'}</h3>
                   <span className="patients-composer-pill">Internal · only staff can see this</span>
                 </div>
-                <ModalCloseButton label="Close process note" disabled={composerSaving} onClick={closeComposer} />
+                <CloseButton label="Close process note" disabled={composerSaving} onClick={closeComposer} />
               </div>
               {composerError && <p className="patients-case-error" role="alert">{composerError}</p>}
               {composerLoading ? <LoadingState title="Loading process note" /> : (

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { CloseButton } from '../components/CloseButton'
 import { Button } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { onboardingClient } from '../lib/onboardingClient'
@@ -147,6 +148,7 @@ export function PriceListImportPanel({ onImported, defaultListName = 'Imported r
           <div ref={dialogRef} className="modal-window price-import-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
             <header className="modal-header">
               <h3 id={titleId}>Import Excel or CSV</h3>
+              <CloseButton label="Close price list import" onClick={close} />
             </header>
             <div className="price-import-modal-body">
               <p>Choose a file, check any flagged rows, then save the valid services.</p>

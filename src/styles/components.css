@@ -2637,20 +2637,65 @@ a.ui-button:focus-visible {
   text-transform: uppercase;
 }
 
+.close-button,
 .modal-close {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: var(--cloud);
-  color: var(--indigo);
+  color: var(--ink);
   line-height: 1;
+  box-shadow: none;
 }
 
+.close-button-sm {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 6px;
+}
+
+.close-button:hover:not(:disabled),
+.modal-close:hover:not(:disabled) {
+  background: #e7e7f1;
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.close-button:active:not(:disabled),
+.modal-close:active:not(:disabled) {
+  background: #dcdcea;
+  color: var(--ink);
+}
+
+.close-button:focus-visible,
+.modal-close:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.close-button:disabled,
+.modal-close:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.close-button svg,
 .modal-close svg {
   display: block;
+}
+
+.invoice-confirm-modal > .close-button,
+.invoice-confirm-modal > .modal-close {
+  justify-self: end;
 }
 
 .modal-body {

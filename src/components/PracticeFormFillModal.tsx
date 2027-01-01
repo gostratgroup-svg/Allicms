@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { CloseButton } from './CloseButton'
 import { Button } from './ui'
+import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import type { PracticeFormQuestionDraft } from '../lib/practiceForms'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -28,6 +30,7 @@ export function PracticeFormFillModal({ patientId, formId, bookingId, preview, o
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  useEscapeToClose(onClose, !saving)
 
   useEffect(() => {
     if (preview || !isSupabaseConfigured || !supabase) return
@@ -89,8 +92,13 @@ export function PracticeFormFillModal({ patientId, formId, bookingId, preview, o
   return (
     <div className="practice-form-fill-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose() }}>
       <section className="practice-form-fill-card" role="dialog" aria-modal="true" aria-label={formName}>
-        <p>Captured by staff</p>
-        <h2>{formName}</h2>
+        <div className="practice-form-fill-header">
+          <div>
+            <p>Captured by staff</p>
+            <h2>{formName}</h2>
+          </div>
+          <CloseButton label="Close form" disabled={saving} onClick={onClose} />
+        </div>
         <p>Fill this in with the patient in clinic. Profile details already captured during onboarding are shown instead of asked again.</p>
         {error && <p className="external-patient-link-alert">{error}</p>}
         <form className="external-patient-link-intake-form practice-form-fill-form" onSubmit={(event) => void handleSubmit(event)}>

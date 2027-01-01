@@ -881,16 +881,11 @@
   padding-right: 8px;
 }
 
-.overview-personal-chip button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
+.overview-personal-chip .close-button {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
 }
 
 .overview-personal-date-picker,

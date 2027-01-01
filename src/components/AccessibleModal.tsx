@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { ModalCloseButton } from './ui'
+import { CloseButton } from './CloseButton'
 
 type AccessibleModalProps = {
   title: string
@@ -79,7 +79,7 @@ export function AccessibleModal({ title, eyebrow, onClose, children, className =
             {eyebrow && <p>{eyebrow}</p>}
             <h2 id={titleId}>{title}</h2>
           </div>
-          <ModalCloseButton label="Close to-do" disabled={closeDisabled} onClick={onClose} />
+          <CloseButton label="Close to-do" disabled={closeDisabled} onClick={onClose} />
         </header>
         <div className="overview-todo-modal-body">{children}</div>
       </section>
