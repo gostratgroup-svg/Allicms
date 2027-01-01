@@ -73,10 +73,6 @@ export function formatPatientLinkUntil(value?: string | null) {
   return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium' }).format(parsed)
 }
 
-export function patientLinkStaffLabel(status: PatientLinkStaffStatus) {
-  return status.active ? 'Patient Link: active' : 'Patient Link: switched off'
-}
-
 export function coarseUserAgent(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent) {
   const ua = userAgent.toLowerCase()
   if (!ua) return 'Unknown device'

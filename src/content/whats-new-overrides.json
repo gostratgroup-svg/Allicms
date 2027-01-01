@@ -270,6 +270,17 @@
     ],
     "area": "Patient Link"
   },
+  "50": {
+    "title": "You can now manage Patient Link from the patient file menu",
+    "description": "The Patient Link status bar is gone. Resend, copy and switch off sit in the patient file menu, and a switched-off link shows a warning at the top of the page.",
+    "steps": [
+      "Open Patients and choose a patient.",
+      "Click the three-dot menu on the Patient File.",
+      "Choose Resend Patient Link, Copy Patient Link, or Switch off Patient Link.",
+      "If the link is switched off, use Switch on Patient Link or Send new link."
+    ],
+    "area": "Patient Link"
+  },
   "45": {
     "title": "You can now see how many sessions still need wrap-up today",
     "description": "The orange Wrap up today button shows the remaining count, and Practice actions no longer repeats today’s wrap-up sessions.",

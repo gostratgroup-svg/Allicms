@@ -1531,6 +1531,9 @@ export function PatientsPage() {
                     {selectedPatient && canManagePatientLink && <CopyPatientLinkButton patientId={selectedPatient.id} showLabel />}
                   </small>
                 </div>
+                {selectedPatient && (
+                  <PatientLinkAccessControls patientId={selectedPatient.id} canManage={canManagePatientLink} />
+                )}
               </div>
               {selectedPatient && <OnboardingOutstandingNotice patient={selectedPatient} compact />}
               <Tabs
@@ -1542,9 +1545,6 @@ export function PatientsPage() {
                   .filter((section) => section.id !== 'accounts' || canViewFinance)}
               />
             </div>
-            {selectedPatient && (
-              <PatientLinkAccessControls patientId={selectedPatient.id} canManage={canManagePatientLink} />
-            )}
             {selectedSection === 'details' && (
               <Tabs
                 className="patients-detail-tabs"
