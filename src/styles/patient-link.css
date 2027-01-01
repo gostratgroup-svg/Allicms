@@ -16,10 +16,40 @@
   --patient-link-primary-ink: #ffffff;
   --patient-link-border: #d4d4d8;
   --patient-link-focus: #3f3f46;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.06);
+  --shadow-md: 0 4px 12px rgba(24, 24, 27, 0.06);
+  --shadow-lg: 0 8px 20px rgba(24, 24, 27, 0.08);
+  --font-family-base: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-size-root: 14px;
+  --font-size-label: 12px;
+  --font-size-small: 12px;
+  --font-size-badge: 11px;
+  --font-size-body: 13px;
+  --font-size-card-title: 1.02rem;
+  --font-weight-body: 500;
+  --font-weight-strong: 700;
+  --line-height-body: 1.45;
+  --focus-ring: 3px solid var(--patient-link-focus);
   min-height: 100vh;
-  padding: 24px;
+  padding: var(--space-4) var(--space-4) var(--space-6);
   background: var(--patient-link-page);
   color: var(--patient-link-text);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-root);
+  line-height: var(--line-height-body);
 }
 
 .external-patient-link-shell {
@@ -28,73 +58,97 @@
 }
 
 .external-patient-link-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 28px;
-  border-radius: 24px;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
   background: var(--patient-link-primary);
   color: var(--patient-link-header-ink);
-  box-shadow: 0 12px 28px rgba(24, 24, 27, 0.12);
 }
 
-.external-patient-link-header span,
-.external-patient-link-card > span,
-.external-patient-link-verification > span {
-  display: block;
-  color: var(--patient-link-muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+.external-patient-link-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.external-patient-link-header span {
-  color: var(--patient-link-header-accent);
-}
-
-.external-patient-link-header p {
+.external-patient-link-brand span {
   color: var(--patient-link-header-muted);
+  font-size: var(--font-size-body);
+  font-weight: 600;
 }
 
 .external-patient-link-header h1 {
-  margin: 6px 0;
+  margin: 0;
   color: var(--patient-link-header-ink);
-  font-size: clamp(1.65rem, 5vw, 3rem);
-  line-height: 1;
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  line-height: 1.1;
+  font-weight: 650;
 }
 
-.external-patient-link-header p {
+.external-patient-link-patient-number {
   margin: 0;
+  color: var(--patient-link-header-muted);
+  font-size: var(--font-size-label);
   font-weight: 500;
 }
 
-.external-patient-link-header img {
-  max-width: 170px;
-  max-height: 74px;
+@media (min-width: 800px) {
+  .external-patient-link-header {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+
+  .external-patient-link-brand {
+    grid-column: 1 / -1;
+  }
+
+  .external-patient-link-patient-number {
+    justify-self: end;
+    align-self: end;
+    padding-bottom: var(--space-2);
+  }
+}
+
+.external-patient-link-logo {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 88px;
+  height: 56px;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--patient-link-header-ink) 10%, transparent);
+}
+
+.external-patient-link-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
+  object-position: center;
 }
 
 .external-patient-link-logo-fallback {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--patient-link-header-ink) 16%, transparent);
+  width: 100%;
+  height: 100%;
   color: var(--patient-link-header-ink);
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   font-weight: 700;
 }
 
 .external-patient-link-footer {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: flex-end;
-  margin-top: 24px;
-  padding: 18px 8px 8px;
+  margin-top: var(--space-6);
+  padding: var(--space-5) var(--space-2) var(--space-2);
   color: var(--patient-link-muted);
 }
 
@@ -104,21 +158,28 @@
 }
 
 .external-patient-link-footer p {
-  margin-top: 4px;
-  font-size: 0.9rem;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-body);
 }
 
 .external-patient-link-footer a {
   color: var(--patient-link-muted);
-  font-size: 0.85rem;
+  font-size: var(--font-size-label);
   font-weight: 600;
   text-decoration: none;
 }
 
+.external-patient-link-footer-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
 .external-patient-link-alert {
-  margin: 16px 0 0;
-  padding: 12px 14px;
-  border-radius: 14px;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--patient-link-surface);
   color: var(--patient-link-text);
   border: 1px solid var(--patient-link-border);
@@ -126,48 +187,50 @@
 }
 
 .external-patient-link-card {
-  border: 1px solid color-mix(in srgb, var(--patient-link-border) 28%, #ffffff);
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
+  border-radius: var(--radius-lg);
   background: var(--patient-link-surface);
-  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.06);
+  box-shadow: var(--shadow-sm);
 }
 
 .external-patient-link-card h2 {
-  margin: 8px 0;
-  font-size: 1.15rem;
-  line-height: 1.18;
+  margin: var(--space-2) 0;
+  font-size: var(--font-size-card-title);
+  line-height: var(--line-height-body);
 }
 
 .external-patient-link-card p {
   margin: 0;
   color: var(--patient-link-muted);
-  font-weight: 650;
-  line-height: 1.45);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
 }
 
 .external-patient-link-verification {
   width: min(680px, 100%);
-  margin: 20px auto 0;
+  margin: var(--space-5) auto 0;
 }
 
 .external-patient-link-intake {
   width: min(760px, 100%);
-  margin: 20px auto 0;
+  margin: var(--space-5) auto 0;
 }
 
 .external-patient-link-intake-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 18px;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
 }
 
 .external-patient-link-intake-form label {
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
   color: var(--patient-link-muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
-  text-transform: uppercase;
 }
 
 .external-patient-link-intake-form input[type="text"],
@@ -176,13 +239,13 @@
 .external-patient-link-intake-form input:not([type]) {
   width: 100%;
   min-height: 44px;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: #fff;
   color: var(--patient-link-text);
   font: inherit;
-  font-size: 0.98rem;
+  font-size: var(--font-size-root);
   font-weight: 500;
 }
 
@@ -190,9 +253,9 @@
   grid-column: 1 / -1;
   display: flex !important;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--space-3);
   text-transform: none !important;
-  font-size: 0.95rem !important;
+  font-size: var(--font-size-root) !important;
 }
 
 .external-patient-link-intake-form button {
@@ -210,19 +273,18 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 12px;
-  margin-top: 18px;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
 }
 
 .external-patient-link-methods label,
 .external-patient-link-verify-form label,
 .external-patient-selector {
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
   color: var(--patient-link-muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 500;
-  text-transform: uppercase;
 }
 
 .external-patient-link-methods select,
@@ -230,56 +292,173 @@
 .external-patient-selector select {
   width: 100%;
   min-height: 44px;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: #fff;
   color: var(--patient-link-text);
   font: inherit;
-  font-size: 0.98rem;
+  font-size: var(--font-size-root);
   font-weight: 500;
 }
 
 .external-patient-link-muted {
-  margin-top: 14px !important;
+  margin-top: var(--space-4) !important;
   color: var(--patient-link-muted);
-  font-size: 0.9rem;
+  font-size: var(--font-size-body);
 }
 
 .external-patient-link-nav {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  gap: 8px;
+  display: none;
+  gap: var(--space-1);
   align-items: center;
-  overflow-x: auto;
-  margin: 14px 0;
-  padding: 10px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--patient-link-secondary) 55%, #ffffff);
-  backdrop-filter: blur(14px);
-  border: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
+  margin: var(--space-4) 0 var(--space-2);
+  padding: var(--space-1);
 }
 
 .external-patient-link-nav a,
-.external-patient-link-nav button {
-  flex: 0 0 auto;
-  padding: 10px 13px;
+.external-patient-link-tabbar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--patient-link-text) !important;
   font: inherit;
-  font-size: 0.9rem;
-  font-weight: 850;
+  font-size: var(--font-size-root);
+  font-weight: 600;
   text-decoration: none;
-  cursor: pointer;
 }
 
 .external-patient-link-nav a.active {
-  background: var(--patient-link-accent);
-  color: var(--patient-link-accent-ink) !important;
+  background: color-mix(in srgb, var(--patient-link-secondary) 70%, #ffffff);
+  color: var(--patient-link-text) !important;
+  box-shadow: inset 0 -2px 0 var(--patient-link-accent);
+}
+
+.external-patient-link-tabbar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--patient-link-surface) 94%, var(--patient-link-secondary));
+  border-top: 1px solid color-mix(in srgb, var(--patient-link-border) 28%, #ffffff);
+}
+
+.external-patient-link-tabbar a {
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-badge);
+  text-align: center;
+}
+
+.external-patient-link-tabbar a.active {
+  color: var(--patient-link-accent-text) !important;
+  background: color-mix(in srgb, var(--patient-link-accent) 18%, #ffffff);
+}
+
+.external-patient-link-page:has(.external-patient-link-tabbar) {
+  padding-bottom: calc(var(--space-9) + var(--space-8));
+}
+
+.external-patient-link-home,
+.external-patient-link-list {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.external-patient-link-page-title,
+.external-patient-link-card h2,
+.external-patient-link-card h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--patient-link-text);
+  font-weight: 650;
+}
+
+.external-patient-link-card h3 {
+  font-size: var(--font-size-card-title);
+}
+
+.external-patient-link-balance {
+  margin: 0 0 var(--space-2) !important;
+  color: var(--patient-link-text) !important;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.external-patient-link-when {
+  color: var(--patient-link-text) !important;
+  font-weight: 600;
+}
+
+.external-patient-link-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--patient-link-secondary) 75%, #ffffff);
+  color: var(--patient-link-text);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.external-patient-link-chip.is-paid {
+  background: color-mix(in srgb, var(--patient-link-accent) 28%, #ffffff);
+}
+
+.external-patient-link-contact,
+.external-patient-link-empty-copy,
+.external-patient-link-contact-links {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.external-patient-link-contact-links a,
+.external-patient-link-card .ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  width: fit-content;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+.external-patient-link-card .ui-button {
+  margin-top: var(--space-3);
+}
+
+@media (min-width: 800px) {
+  .external-patient-link-page {
+    padding: var(--space-6);
+  }
+
+  .external-patient-link-nav {
+    display: flex;
+  }
+
+  .external-patient-link-tabbar {
+    display: none;
+  }
+
+  .external-patient-link-page:has(.external-patient-link-tabbar) {
+    padding-bottom: var(--space-7);
+  }
+
+  .external-patient-link-home {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .external-patient-link-nav button {
@@ -289,12 +468,12 @@
 .external-patient-link-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .external-patient-link-list {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .external-patient-link-appointment {
@@ -304,14 +483,14 @@
 .external-patient-link-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: var(--space-2);
   align-items: center;
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 
 .external-patient-link-meta span {
-  padding: 6px 9px;
-  border-radius: 999px;
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--patient-link-secondary) 70%, #ffffff);
   color: var(--patient-link-text);
   font-size: 12px;
@@ -321,14 +500,14 @@
 .external-patient-link-row {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: flex-start;
 }
 
 .external-patient-link-row > div:last-child {
   display: grid;
   justify-items: end;
-  gap: 8px;
+  gap: var(--space-2);
   text-align: right;
 }
 
@@ -339,9 +518,9 @@
 
 .external-patient-link-lines {
   display: grid;
-  gap: 8px;
-  margin-top: 14px;
-  padding-top: 14px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
   border-top: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
 }
 
@@ -349,7 +528,7 @@
 .external-patient-link-totals {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--space-4);
   align-items: baseline;
 }
 
@@ -366,9 +545,9 @@
 }
 
 .external-patient-link-totals {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--patient-link-secondary) 72%, #ffffff);
 }
 
@@ -390,14 +569,22 @@
 }
 
 .external-patient-link-page :focus-visible {
-  outline: 3px solid var(--patient-link-focus);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
 .external-patient-link-page input[type="checkbox"],
 .external-patient-link-page input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
   border-color: color-mix(in srgb, var(--patient-link-border) 45%, #ffffff);
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background-color: #fff;
+  background-image: none;
   accent-color: var(--patient-link-accent);
 }
 
@@ -410,6 +597,10 @@
 
 .external-patient-link-page input[type="checkbox"]:checked {
   background-color: var(--patient-link-accent);
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2.3 6.1 4.8 8.4 9.7 3.6' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
 }
 
 .external-patient-link-page.is-accent-light input[type="checkbox"]:checked {
@@ -422,49 +613,99 @@
   background: var(--patient-link-surface);
 }
 
-.external-patient-link-onboarding-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 14px 0 0;
-}
-
-.external-patient-link-onboarding-bar p {
-  margin: 0;
-  color: var(--patient-link-muted);
-  font-size: 0.92rem;
-}
-
 .external-patient-link-logout-link {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--patient-link-accent-text);
+  color: var(--patient-link-muted);
   font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: 500;
+  text-decoration: underline;
   cursor: pointer;
+}
+
+.external-patient-link-logout-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.external-patient-link-signature-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.external-patient-link-signature-field > span {
+  color: var(--patient-link-muted);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.external-patient-link-signature-pad {
+  position: relative;
+  height: 180px;
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 40%, #ffffff);
+  border-radius: var(--radius-md);
+  background: #fff;
+  overflow: hidden;
+}
+
+.external-patient-link-signature-pad canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.external-patient-link-signature-line {
+  position: absolute;
+  right: 18px;
+  bottom: 36px;
+  left: 18px;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--patient-link-primary) 45%, #ffffff);
+  pointer-events: none;
+}
+
+.external-patient-link-signature-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+}
+
+.external-patient-link-signature-actions button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--patient-link-border) 40%, #ffffff);
+  border-radius: var(--radius-md);
+  background: #fff;
+  color: var(--patient-link-text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.external-patient-link-signature-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .external-patient-link-progress {
   display: grid;
-  gap: 6px;
-  margin: 14px 0 0;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
 }
 
 .external-patient-link-progress > span {
   color: var(--patient-link-muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .external-patient-link-progress-track {
   height: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--patient-link-secondary) 80%, #ffffff);
 }
 
@@ -476,19 +717,19 @@
 
 .external-patient-link-thanks {
   width: min(680px, 100%);
-  margin: 20px auto 0;
+  margin: var(--space-5) auto 0;
 }
 
 .external-patient-link-thanks .ui-button {
-  margin-top: 16px;
+  margin-top: var(--space-4);
   min-width: 220px;
   white-space: nowrap;
 }
 
 .external-patient-link-flow {
   width: min(680px, 100%);
-  margin: 16px auto 0;
-  padding: 22px 20px 20px;
+  margin: var(--space-4) auto 0;
+  padding: var(--space-6) var(--space-5) var(--space-5);
 }
 
 .external-patient-link-flow h2:focus,
@@ -499,8 +740,8 @@
 .external-patient-link-welcome {
   display: grid;
   justify-items: start;
-  gap: 12px;
-  padding: 8px 0 4px;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-1);
 }
 
 .external-patient-link-welcome img {
@@ -510,7 +751,7 @@
 }
 
 .external-patient-link-welcome h2 {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   font-size: clamp(1.6rem, 5vw, 2.2rem);
 }
 
@@ -518,21 +759,21 @@
 .external-patient-link-flow-actions .ui-button {
   min-height: 48px;
   min-width: 120px;
-  padding: 0 18px;
+  padding: 0 var(--space-5);
   font-size: 1rem;
 }
 
 .external-patient-link-flow-fields {
   display: grid;
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .external-patient-link-flow-fields label {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--patient-link-muted);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   font-weight: 600;
 }
 
@@ -541,9 +782,9 @@
 .external-patient-link-flow-fields textarea {
   width: 100%;
   min-height: 48px;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: #fff;
   color: var(--patient-link-text);
   font: inherit;
@@ -555,19 +796,21 @@
   height: 20px;
   min-width: 20px;
   min-height: 20px;
-  margin-top: 2px;
+  max-width: 20px;
+  max-height: 20px;
+  margin-top: var(--space-1);
 }
 
 .external-patient-link-choice-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .external-patient-link-choice-row button {
   min-height: 52px;
   border: 1px solid color-mix(in srgb, var(--patient-link-border) 35%, #ffffff);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: #fff;
   color: var(--patient-link-text);
   font: inherit;
@@ -582,7 +825,7 @@
 }
 
 .external-patient-link-flow-error {
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
   color: #9f2f1f;
   font-weight: 600;
 }
@@ -590,8 +833,8 @@
 .external-patient-link-flow-actions {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 18px;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
 }
 
 .external-patient-link-flow-actions .ui-button-secondary {
@@ -602,22 +845,22 @@
 
 .external-patient-link-review {
   display: grid;
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 .external-patient-link-review-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
   border-bottom: 1px solid color-mix(in srgb, var(--patient-link-border) 22%, #ffffff);
 }
 
 .external-patient-link-review-row div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .external-patient-link-review-row span {
@@ -627,7 +870,7 @@
 
 .external-patient-link-review-row button {
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 0;
   background: transparent;
   color: var(--patient-link-accent-text);
@@ -662,12 +905,12 @@
 
 @media (max-width: 720px) {
 .external-patient-link-page {
-    padding: 12px;
+    padding: var(--space-3);
   }
 
 .external-patient-link-header {
     align-items: flex-start;
-    padding: 22px;
+    padding: var(--space-6);
   }
 
 .external-patient-link-header img {
@@ -699,27 +942,27 @@
 .patient-link-finance-list article:hover {
   border-color: rgba(153, 153, 237, 0.62);
   background: white;
-  box-shadow: 0 6px 16px rgba(34, 22, 114, 0.06);
+  box-shadow: var(--shadow-sm);
 }
 
 .patient-link-finance-dashboard {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .patient-link-finance-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-link-finance-list article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
@@ -730,7 +973,7 @@
 
 .patient-link-finance-list article > div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .patient-link-finance-list article > div:last-child {
@@ -756,7 +999,7 @@
 
 .patient-link-page {
   min-height: 100vh;
-  padding: 24px;
+  padding: var(--space-6);
   background: var(--cloud);
 }
 
@@ -764,20 +1007,20 @@
   width: min(760px, 100%);
   margin: 0 auto;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: white;
-  box-shadow: 0 18px 44px rgba(21, 18, 51, 0.13);
+  box-shadow: var(--shadow-sm);
 }
 
 .patient-link-header {
-  padding: 18px;
+  padding: var(--space-5);
   background:
     linear-gradient(135deg, #05072d 0%, #11154c 42%, #221672 100%);
   color: white;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .patient-link-header p,
@@ -798,23 +1041,23 @@
 
 .patient-link-body {
   display: grid;
-  gap: 12px;
-  padding: 14px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   background: #fbfbfe;
 }
 
 .patient-link-intro,
 .patient-link-notice-board,
 .patient-link-section {
-  padding: 12px;
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
 .patient-link-intro {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .patient-link-intro strong,
@@ -826,13 +1069,13 @@
 .patient-link-intro div {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
 .patient-intake-form .patient-link-section-header p,
 .intake-consent-section p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
@@ -845,7 +1088,7 @@
 
 .patient-link-notice-board {
   display: grid;
-  gap: 9px;
+  gap: var(--space-2);
 }
 
 .patient-link-notice-board h3 {
@@ -855,16 +1098,16 @@
 
 .patient-link-notice-board > div {
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .patient-link-notice-board article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: 8px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   background: #fbfbfe;
 }
 
@@ -881,12 +1124,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .notice-countdown-pill {
-  padding: 2px 7px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: #e8f0ff;
   color: var(--indigo);
   font-size: 12px;
@@ -897,7 +1140,7 @@
 
 .patient-link-notice-board article div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .patient-link-notice-board article span {
@@ -929,17 +1172,17 @@
 .patient-link-quick-nav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  padding: 8px;
+  gap: var(--space-2);
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
 .patient-link-quick-nav button {
   min-height: 30px;
-  padding: 0 7px;
-  border-radius: 7px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--lilac);
   color: var(--indigo);
   font-size: 12px;
@@ -953,8 +1196,8 @@
 
 .patient-link-section {
   display: grid;
-  gap: 10px;
-  scroll-margin-top: 12px;
+  gap: var(--space-3);
+  scroll-margin-top: var(--space-3);
 }
 
 .patient-link-section h3 {
@@ -966,25 +1209,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .patient-link-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-link-session-groups {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .patient-link-session-group {
   display: grid;
-  gap: 8px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: #fbfbfe;
 }
 
@@ -996,18 +1239,18 @@
 
 .patient-link-list article {
   display: grid;
-  gap: 3px;
-  padding: 9px 10px;
-  border-radius: 8px;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   background: #fbfbfe;
 }
 
 .patient-link-list button.patient-link-session-card {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   width: 100%;
-  padding: 9px 10px;
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   background: #fbfbfe;
   color: inherit;
   text-align: left;
@@ -1024,12 +1267,12 @@
 
 .patient-link-list .patient-link-session-card.planned {
   position: relative;
-  gap: 2px;
-  padding: 10px 12px 10px 18px;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
   border: 0;
   color: inherit;
   text-align: left;
-  box-shadow: 0 1px 0 rgba(21, 18, 51, 0.05);
+  box-shadow: var(--shadow-sm);
 }
 
 .patient-link-list .patient-link-session-card.planned::before {
@@ -1038,7 +1281,7 @@
   bottom: 9px;
   left: 7px;
   width: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: currentColor;
   content: '';
 }
@@ -1083,9 +1326,9 @@
 }
 
 .patient-link-history-list {
-  padding: 10px 10px 0 24px;
+  padding: var(--space-3) var(--space-3) 0 var(--space-6);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
@@ -1095,10 +1338,10 @@
 
 .patient-link-feedback-list {
   display: grid;
-  gap: 10px;
-  padding: 10px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border: 1px solid rgba(47, 111, 237, 0.18);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background:
     linear-gradient(135deg, rgba(226, 236, 255, 0.92), rgba(236, 242, 255, 0.74) 48%, rgba(221, 247, 232, 0.62)),
     linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(47, 111, 237, 0.08));
@@ -1107,13 +1350,13 @@
 .patient-link-feedback-bubble {
   position: relative;
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
   width: min(100%, 520px);
-  padding: 10px 44px 12px 12px;
+  padding: var(--space-3) 44px var(--space-3) var(--space-3);
   border: 1px solid rgba(39, 30, 112, 0.08);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: white;
-  box-shadow: 0 1px 3px rgba(39, 30, 112, 0.08);
+  box-shadow: var(--shadow-sm);
 }
 
 .patient-link-feedback-bubble::before {
@@ -1133,7 +1376,7 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--indigo);
   font-size: 12px;
 }
@@ -1160,7 +1403,7 @@
 
 .patient-link-feedback-bubble.compact {
   width: 100%;
-  box-shadow: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .patient-link-session-modal {
@@ -1169,21 +1412,21 @@
 
 .patient-link-session-modal-body {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .patient-link-completed-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-sm);
 }
 
 .patient-link-completed-banner div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .patient-link-completed-banner strong,
@@ -1205,10 +1448,10 @@
 
 .patient-link-modal-card {
   display: grid;
-  gap: 8px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
 }
 
@@ -1228,13 +1471,13 @@
 .selected-patient-card,
 .patient-link-box {
   min-height: 0;
-  padding: 9px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid rgba(153, 153, 237, 0.45);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: white;
   display: grid;
   align-content: start;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .selected-patient-card span,
@@ -1252,13 +1495,13 @@
 @media (max-width: 760px) {
 .patient-link-quick-nav {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
-    padding: 6px;
+    gap: var(--space-1);
+    padding: var(--space-2);
   }
 
 .patient-link-quick-nav button {
     min-height: 28px;
-    padding: 0 3px;
+    padding: 0 var(--space-1);
     font-size: 12px;
   }
 }

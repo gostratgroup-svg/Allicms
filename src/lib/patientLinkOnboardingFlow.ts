@@ -1,3 +1,5 @@
+import { isSignaturePngDataUrl } from './patientLinkSignature.ts'
+
 export const SOUTH_AFRICAN_PROVINCES = [
   'Eastern Cape',
   'Free State',
@@ -49,6 +51,7 @@ export type PatientLinkOnboardingAnswers = {
   guardian_phone: string
   popia_accepted: boolean
   signed_by_name: string
+  signature_png: string
   formAnswers: Record<string, Record<string, string | string[]>>
 }
 
@@ -88,6 +91,7 @@ export function emptyOnboardingAnswers(): PatientLinkOnboardingAnswers {
     guardian_phone: '',
     popia_accepted: false,
     signed_by_name: '',
+    signature_png: '',
     formAnswers: {},
   }
 }
@@ -158,8 +162,9 @@ export function validateOnboardingStep(
     }
   }
   if (step === 'consent') {
-    if (!answers.popia_accepted) return 'Please acknowledge the POPIA notice to continue.'
-    if (!answers.signed_by_name.trim()) return 'Please type your full name to sign.'
+    if (!answers.popia_accepted) return 'Please tick the consent box to continue.'
+    if (!answers.signed_by_name.trim()) return 'Please type your full name.'
+    if (!isSignaturePngDataUrl(answers.signature_png)) return 'Please sign in the signature box.'
   }
   return ''
 }
@@ -189,6 +194,7 @@ export function intakeSubmitPayload(answers: PatientLinkOnboardingAnswers, patie
     guardian_phone: myself ? answers.phone : answers.guardian_phone,
     popia_accepted: answers.popia_accepted,
     signed_by_name: answers.signed_by_name,
+    signature_png: answers.signature_png,
   }
 }
 

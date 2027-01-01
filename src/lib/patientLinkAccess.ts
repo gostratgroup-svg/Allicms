@@ -27,6 +27,15 @@ export function patientLinkOnboardingOutstanding(intake: {
   return Boolean(intake.requires_forms && (intake.forms?.length ?? 0) > 0)
 }
 
+export function capitalizeDisplayName(value?: string | null) {
+  return (value ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
 export function patientLinkPatientDisplayName(source: {
   preferred_name?: string | null
   first_name?: string | null
@@ -36,7 +45,16 @@ export function patientLinkPatientDisplayName(source: {
   const given = source?.preferred_name?.trim() || source?.first_name?.trim() || ''
   const family = source?.last_name?.trim() || ''
   const composed = [given, family].filter(Boolean).join(' ')
-  return composed || source?.display_name?.trim() || ''
+  return capitalizeDisplayName(composed || source?.display_name?.trim() || '')
+}
+
+export function patientLinkGreetingName(source: {
+  preferred_name?: string | null
+  first_name?: string | null
+  display_name?: string | null
+} | null | undefined) {
+  const given = source?.preferred_name?.trim() || source?.first_name?.trim() || source?.display_name?.trim().split(/\s+/)[0] || ''
+  return capitalizeDisplayName(given)
 }
 
 export function currentPatientLinkUrl(accessToken: string | null | undefined) {

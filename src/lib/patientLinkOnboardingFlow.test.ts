@@ -26,7 +26,24 @@ test('medical aid and consent steps ask for the missing answers', () => {
   answers.medical_aid_name = 'Example Medical Aid'
   answers.medical_aid_number = '123456'
   assert.equal(validateOnboardingStep('medical', answers), '')
-  assert.equal(validateOnboardingStep('consent', answers), 'Please acknowledge the POPIA notice to continue.')
+  assert.equal(validateOnboardingStep('consent', answers), 'Please tick the consent box to continue.')
+  answers.popia_accepted = true
+  assert.equal(validateOnboardingStep('consent', answers), 'Please type your full name.')
+  answers.signed_by_name = 'Charl Spurgon'
+  assert.equal(validateOnboardingStep('consent', answers), 'Please sign in the signature box.')
+})
+
+test('the single consent tick still submits the POPIA acknowledgement', () => {
+  const answers = {
+    ...emptyOnboardingAnswers(),
+    popia_accepted: true,
+    signed_by_name: 'Charl Spurgon',
+    signature_png: `data:image/png;base64,${'A'.repeat(140)}`,
+  }
+  const payload = intakeSubmitPayload(answers, 'Charl Spurgon')
+  assert.equal(payload.popia_accepted, true)
+  assert.equal(payload.signed_by_name, 'Charl Spurgon')
+  assert.equal(payload.signature_png, answers.signature_png)
 })
 
 test('choosing Myself submits the patient as the responsible person', () => {

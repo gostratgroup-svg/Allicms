@@ -22,6 +22,7 @@ test('Patient Link display names prefer the preferred name then first name', () 
   assert.equal(patientLinkPatientDisplayName({ preferred_name: 'Ami', first_name: 'Amina', last_name: 'Cole' }), 'Ami Cole')
   assert.equal(patientLinkPatientDisplayName({ first_name: 'Charl', last_name: 'Spurgon' }), 'Charl Spurgon')
   assert.equal(patientLinkPatientDisplayName({ display_name: 'Amina Cole' }), 'Amina Cole')
+  assert.equal(patientLinkPatientDisplayName({ preferred_name: 'chante', last_name: 'mokoena' }), 'Chante Mokoena')
 })
 
 test('Patient Link sections stay gated until intake and onboarding forms are complete', () => {

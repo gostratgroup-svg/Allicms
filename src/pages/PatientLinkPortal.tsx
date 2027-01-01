@@ -1,8 +1,10 @@
 import { FormEvent, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { EmptyState } from '../components/UiState'
-import { Button, Card, StatusBadge } from '../components/ui'
-import { coarseUserAgent, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName } from '../lib/patientLinkAccess'
+import { Button, Card } from '../components/ui'
+import { capitalizeDisplayName, coarseUserAgent, patientLinkGreetingName, patientLinkOnboardingOutstanding, patientLinkPatientDisplayName } from '../lib/patientLinkAccess'
+import { buildInvoicePdfDefinition, safePdfFilename } from '../lib/invoicePdf'
+import { buildFinancialPdfFile } from '../lib/financePdf'
 import { patientLinkThemeStyle, resolvePatientLinkTheme } from '../lib/patientLinkBranding'
 import { resolvePracticeLogoSrc } from '../lib/storageDocuments'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -486,6 +488,13 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
       display_name: portalData?.selected_patient?.display_name,
     })
     : ''
+  const greetingName = sessionOpened
+    ? patientLinkGreetingName({
+      preferred_name: intake?.patient?.preferred_name,
+      first_name: intake?.patient?.first_name,
+      display_name: portalData?.selected_patient?.display_name,
+    })
+    : ''
 
   const chrome = {
     practiceName,
@@ -493,7 +502,10 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
     theme,
     practice: portalData?.practice ?? context?.practice,
     patientName,
+    greetingName,
+    patientNumber: portalData?.selected_patient?.patient_number ?? '',
     sessionOpened,
+    onLogout: sessionOpened ? () => void handleLogout() : undefined,
   }
 
   if (loadingContext) {
@@ -553,10 +565,6 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
           )
         ) : onboardingOutstanding ? (
           <>
-            <div className="external-patient-link-onboarding-bar">
-              <p>Please finish onboarding before viewing appointments, invoices and other sections.</p>
-              <button type="button" className="external-patient-link-logout-link" onClick={() => void handleLogout()}>Log out</button>
-            </div>
             {loadingPortal && !intake ? (
               <PatientLinkMessage title="Loading Patient Link" description="Preparing your onboarding." />
             ) : showOnboardingThanks ? (
@@ -594,7 +602,7 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
                     const saved = parseJsonObject<{ ok?: boolean; error?: string }>(result.data)
                     if (result.error || !saved?.ok) {
                       setIntakeSaving(false)
-                      setError(saved?.error === 'consent_required' ? 'Please acknowledge POPIA and sign with your name.' : 'Your details could not be saved. Please try again.')
+                      setError(saved?.error === 'signature_required' ? 'Please sign in the signature box.' : saved?.error === 'consent_required' ? 'Please tick the consent box and type your full name.' : 'Your details could not be saved. Please try again.')
                       return
                     }
                   }
@@ -632,14 +640,14 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
           </>
         ) : (
           <>
-            <nav className="external-patient-link-nav" aria-label="Patient Link sections">
-              <NavLink to={preview ? '#overview' : `/p/${accessToken}/overview`} className={({ isActive }) => (preview || isActive ? 'active' : undefined)}>Overview</NavLink>
-              <NavLink to={preview ? '#appointments' : `/p/${accessToken}/appointments`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)} onClick={() => void logAccess('appointment_viewed', 'appointment_list')}>Appointments</NavLink>
-              <NavLink to={preview ? '#invoices' : `/p/${accessToken}/invoices`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)} onClick={() => void logAccess('invoice_viewed', 'invoice_list')}>Invoices</NavLink>
-              <NavLink to={preview ? '#receipts' : `/p/${accessToken}/receipts`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)} onClick={() => void logAccess('receipt_viewed', 'receipt_list')}>Receipts</NavLink>
-              <NavLink to={preview ? '#privacy' : `/p/${accessToken}/privacy`} className={({ isActive }) => (!preview && isActive ? 'active' : undefined)}>Privacy</NavLink>
-              <button type="button" onClick={() => void handleLogout()}>Logout</button>
-            </nav>
+            <PatientLinkNav
+              preview={Boolean(preview)}
+              previewView={preview?.view}
+              accessToken={accessToken}
+              onAppointments={() => void logAccess('appointment_viewed', 'appointment_list')}
+              onInvoices={() => void logAccess('invoice_viewed', 'invoice_list')}
+              onReceipts={() => void logAccess('receipt_viewed', 'receipt_list')}
+            />
 
             {portalData?.accessible_patients && portalData.accessible_patients.length > 1 && (
               <label className="external-patient-selector">
@@ -655,15 +663,18 @@ export function PatientLinkPortal({ preview }: { preview?: PatientLinkPreviewSta
             {loadingPortal ? (
               <PatientLinkMessage title="Loading Patient Link" description="Refreshing your practice page." />
             ) : (
-              preview?.view === 'appointments' ? <AppointmentsView appointments={portalData?.appointments ?? []} />
-              : preview?.view === 'overview' || preview?.view === 'complete' ? <OverviewView portalData={portalData} />
+              preview?.view === 'appointments' ? <AppointmentsView appointments={portalData?.appointments ?? []} practice={portalData?.practice} />
+              : preview?.view === 'invoices' ? <InvoicesView invoices={portalData?.invoices ?? []} portalData={portalData} />
+              : preview?.view === 'receipts' ? <ReceiptsView receipts={portalData?.receipts ?? []} />
+              : preview?.view === 'privacy' ? <PrivacyView portalData={portalData} />
+              : preview?.view === 'overview' || preview?.view === 'complete' ? <OverviewView portalData={portalData} preview={Boolean(preview)} accessToken={accessToken} />
               : (
               <Routes>
                 <Route path="/" element={<Navigate to="overview" replace />} />
                 <Route path="verify" element={<Navigate to={`/p/${accessToken}/overview`} replace />} />
-                <Route path="overview" element={<OverviewView portalData={portalData} />} />
-                <Route path="appointments" element={<AppointmentsView appointments={portalData?.appointments ?? []} />} />
-                <Route path="invoices" element={<InvoicesView invoices={portalData?.invoices ?? []} />} />
+                <Route path="overview" element={<OverviewView portalData={portalData} accessToken={accessToken} />} />
+                <Route path="appointments" element={<AppointmentsView appointments={portalData?.appointments ?? []} practice={portalData?.practice} />} />
+                <Route path="invoices" element={<InvoicesView invoices={portalData?.invoices ?? []} portalData={portalData} />} />
                 <Route path="receipts" element={<ReceiptsView receipts={portalData?.receipts ?? []} />} />
                 <Route path="privacy" element={<PrivacyView portalData={portalData} />} />
                 <Route path="*" element={<Navigate to="overview" replace />} />
@@ -683,7 +694,7 @@ export type PatientLinkPreviewState = {
   sessionToken?: string
   publicIdentifier?: string
   logoSrc?: string
-  view?: 'overview' | 'intake' | 'appointments' | 'complete'
+  view?: 'overview' | 'intake' | 'appointments' | 'invoices' | 'receipts' | 'privacy' | 'complete'
   startStep?: string
 }
 
@@ -694,7 +705,10 @@ function PatientLinkChrome({
   theme,
   practice,
   patientName,
+  greetingName,
+  patientNumber,
   sessionOpened,
+  onLogout,
 }: {
   children: ReactNode
   practiceName: string
@@ -702,7 +716,10 @@ function PatientLinkChrome({
   theme: ReturnType<typeof resolvePatientLinkTheme>
   practice?: PracticeSummary
   patientName?: string
+  greetingName?: string
+  patientNumber?: string
   sessionOpened?: boolean
+  onLogout?: () => void
 }) {
   const location = practice?.location
   const contact = [practice?.phone || location?.phone, practice?.email || location?.email, practice?.website].filter(Boolean)
@@ -716,22 +733,20 @@ function PatientLinkChrome({
     >
       <section className="external-patient-link-shell">
         <header className="external-patient-link-header">
-          <div>
-            {showPatientName ? (
-              <>
-                <span>{practiceName}</span>
-                <h1>{patientName}</h1>
-                <p>Patient Link</p>
-              </>
-            ) : (
-              <>
-                <span>Patient Link</span>
-                <h1>{practiceName}</h1>
-                <p>Your practice page</p>
-              </>
-            )}
+          <div className="external-patient-link-brand">
+            <div className="external-patient-link-logo">
+              {logoSrc ? <img src={logoSrc} alt="" /> : <div className="external-patient-link-logo-fallback">{practiceName.slice(0, 1)}</div>}
+            </div>
+            <span>{practiceName}</span>
           </div>
-          {logoSrc ? <img src={logoSrc} alt={practiceName} /> : <div className="external-patient-link-logo-fallback">{practiceName.slice(0, 1)}</div>}
+          {showPatientName ? (
+            <>
+              <h1>Hi {greetingName || patientName}</h1>
+              {patientNumber ? <p className="external-patient-link-patient-number">{patientNumber}</p> : null}
+            </>
+          ) : (
+            <h1>{practiceName}</h1>
+          )}
         </header>
         {children}
         <footer className="external-patient-link-footer">
@@ -739,8 +754,14 @@ function PatientLinkChrome({
             <strong>{practiceName}</strong>
             {address && <p>{address}</p>}
             {contact.length > 0 && <p>{contact.join(' · ')}</p>}
+            <p className="external-patient-link-footer-note">You can view your appointments, invoices and receipts here. Contact the practice if something needs updating.</p>
           </div>
-          <a href="https://allidesk.co.za" target="_blank" rel="noreferrer">Powered by AlliDesk</a>
+          <div className="external-patient-link-footer-actions">
+            {sessionOpened && onLogout && (
+              <button type="button" className="external-patient-link-logout-link" onClick={onLogout}>Log out</button>
+            )}
+            <a href="https://allidesk.co.za" target="_blank" rel="noreferrer">Powered by AlliDesk</a>
+          </div>
         </footer>
       </section>
     </main>
@@ -750,7 +771,6 @@ function PatientLinkChrome({
 function PatientLinkMessage({ title, description }: { title: string; description: string }) {
   return (
     <Card className="external-patient-link-card external-patient-link-verification">
-      <span>Patient Link</span>
       <h2>{title}</h2>
       <p>{description}</p>
     </Card>
@@ -865,10 +885,9 @@ function VerificationPanel({ publicIdentifier, context, onVerified }: { publicId
 
   return (
     <Card className="external-patient-link-card external-patient-link-verification">
-      <span>Secure access</span>
-      <h2>Verify access</h2>
+      <h2>Check your email</h2>
       <p>
-        This practice asks for a verification code before any patient-facing information is shown.
+        The practice asks for a short code before showing your details.
       </p>
 
       <div className="external-patient-link-methods">
@@ -899,42 +918,109 @@ function VerificationPanel({ publicIdentifier, context, onVerified }: { publicId
   )
 }
 
-function OverviewView({ portalData }: { portalData: PatientLinkPortalData | null }) {
-  const nextAppointment = portalData?.overview?.next_appointment
+function PatientLinkNav({
+  preview,
+  previewView,
+  accessToken,
+  onAppointments,
+  onInvoices,
+  onReceipts,
+}: {
+  preview: boolean
+  previewView?: PatientLinkPreviewState['view']
+  accessToken?: string
+  onAppointments: () => void
+  onInvoices: () => void
+  onReceipts: () => void
+}) {
+  const items = [
+    { id: 'overview', label: 'Home', href: preview ? '/patient-link-preview' : `/p/${accessToken}/overview` },
+    { id: 'appointments', label: 'Appointments', href: preview ? '/patient-link-preview?state=appointments' : `/p/${accessToken}/appointments`, onClick: onAppointments },
+    { id: 'invoices', label: 'Invoices', href: preview ? '/patient-link-preview?state=invoices' : `/p/${accessToken}/invoices`, onClick: onInvoices },
+    { id: 'receipts', label: 'Receipts', href: preview ? '/patient-link-preview?state=receipts' : `/p/${accessToken}/receipts`, onClick: onReceipts },
+    { id: 'privacy', label: 'Privacy', href: preview ? '/patient-link-preview?state=privacy' : `/p/${accessToken}/privacy` },
+  ]
+
+  const linkClass = (id: string, isActive: boolean) => {
+    const previewActive = preview && ((previewView === 'complete' ? 'overview' : previewView) ?? 'overview') === id
+    return (!preview && isActive) || previewActive ? 'active' : undefined
+  }
+
   return (
-    <div className="external-patient-link-grid">
+    <>
+      <nav className="external-patient-link-nav" aria-label="Your pages">
+        {items.map((item) => (
+          preview ? (
+            <a key={item.id} href={item.href} className={linkClass(item.id, false)} onClick={'onClick' in item ? item.onClick : undefined}>{item.label}</a>
+          ) : (
+            <NavLink key={item.id} to={item.href} className={({ isActive }) => linkClass(item.id, isActive)} onClick={'onClick' in item ? item.onClick : undefined}>{item.label}</NavLink>
+          )
+        ))}
+      </nav>
+      <nav className="external-patient-link-tabbar" aria-label="Your pages">
+        {items.map((item) => (
+          preview ? (
+            <a key={item.id} href={item.href} className={linkClass(item.id, false)} onClick={'onClick' in item ? item.onClick : undefined}>{item.label}</a>
+          ) : (
+            <NavLink key={item.id} to={item.href} className={({ isActive }) => linkClass(item.id, isActive)} onClick={'onClick' in item ? item.onClick : undefined}>{item.label}</NavLink>
+          )
+        ))}
+      </nav>
+    </>
+  )
+}
+
+function OverviewView({ portalData, preview, accessToken }: { portalData: PatientLinkPortalData | null; preview?: boolean; accessToken?: string }) {
+  const nextAppointment = portalData?.overview?.next_appointment
+  const balance = portalData?.overview?.outstanding_balance ?? 0
+  const invoicesHref = preview ? '/patient-link-preview?state=invoices' : `/p/${accessToken}/invoices`
+  return (
+    <div className="external-patient-link-home">
       <Card className="external-patient-link-card">
-        <span>Patient</span>
-        <h2>{portalData?.selected_patient?.display_name ?? 'Patient'}</h2>
-        <p>{[portalData?.selected_patient?.patient_number, formatLabel(portalData?.selected_patient?.patient_type)].filter(Boolean).join(' · ') || 'Secure read-only profile access.'}</p>
+        <h2>Your next appointment</h2>
+        {nextAppointment ? <AppointmentContent appointment={nextAppointment} /> : (
+          <div className="external-patient-link-empty-copy">
+            <p>No upcoming appointments. Contact the practice to book.</p>
+            <PracticeContactLinks practice={portalData?.practice} />
+          </div>
+        )}
       </Card>
       <Card className="external-patient-link-card">
-        <span>Next appointment</span>
-        {nextAppointment ? <AppointmentContent appointment={nextAppointment} /> : <p>No upcoming appointment is currently visible.</p>}
+        <h2>Balance</h2>
+        <p className="external-patient-link-balance">{formatMoney(balance)}</p>
+        {balance > 0 ? (
+          <>
+            <p>This is the amount still due.</p>
+            <a className="ui-button ui-button-primary" href={invoicesHref}>View invoices</a>
+          </>
+        ) : (
+          <p>You're all paid up.</p>
+        )}
       </Card>
       <Card className="external-patient-link-card">
-        <span>Outstanding balance</span>
-        <h2>{formatMoney(portalData?.overview?.outstanding_balance ?? 0)}</h2>
-        <p>Only approved patient-facing invoice balances are included.</p>
-      </Card>
-      <Card className="external-patient-link-card">
-        <span>Access notice</span>
-        <h2>Read-only view</h2>
-        <p>This portal displays approved practice information only. Contact the practice to update booking, invoice or personal access details.</p>
+        <h2>Contact the practice</h2>
+        <PracticeContactCard practice={portalData?.practice} />
       </Card>
     </div>
   )
 }
 
-function AppointmentsView({ appointments }: { appointments: AppointmentSummary[] }) {
+function AppointmentsView({ appointments, practice }: { appointments: AppointmentSummary[]; practice?: PracticeSummary }) {
   if (appointments.length === 0) {
-    return <EmptyState title="No appointments visible" description="There are no patient-facing appointments available on this Patient Link yet." />
+    return (
+      <Card className="external-patient-link-card">
+        <h2>Appointments</h2>
+        <p>No upcoming appointments. Contact the practice to book.</p>
+        <PracticeContactLinks practice={practice} />
+      </Card>
+    )
   }
 
   return (
     <div className="external-patient-link-list">
+      <h2 className="external-patient-link-page-title">Appointments</h2>
       {appointments.map((appointment) => (
-        <Card className="external-patient-link-card external-patient-link-appointment" key={appointment.id ?? `${appointment.start_at}-${appointment.title}`}>
+        <Card className="external-patient-link-card" key={appointment.id ?? `${appointment.start_at}-${appointment.title}`}>
           <AppointmentContent appointment={appointment} />
         </Card>
       ))}
@@ -943,53 +1029,62 @@ function AppointmentsView({ appointments }: { appointments: AppointmentSummary[]
 }
 
 function AppointmentContent({ appointment }: { appointment: AppointmentSummary }) {
+  const title = appointment.title || appointment.patient_facing_title || friendlyLabel(appointment.appointment_type) || 'Appointment'
+  const when = formatDateTimeRange(appointment.start_at ?? appointment.date, appointment.end_at)
+  const details = [appointment.therapist_name, appointment.location_name, friendlyLabel(appointment.mode)].filter(Boolean)
   return (
     <>
-      <h2>{appointment.title || appointment.patient_facing_title || formatLabel(appointment.appointment_type) || 'Appointment'}</h2>
-      <p>{formatDateTimeRange(appointment.start_at ?? appointment.date, appointment.end_at)}</p>
-      <div className="external-patient-link-meta">
-        {appointment.therapist_name && <span>{appointment.therapist_name}</span>}
-        {appointment.location_name && <span>{appointment.location_name}</span>}
-        {appointment.mode && <span>{formatLabel(appointment.mode)}</span>}
-        {appointment.status && <StatusBadge tone="info">{formatLabel(appointment.status)}</StatusBadge>}
-      </div>
+      <h3>{title}</h3>
+      {when && <p className="external-patient-link-when">{when}</p>}
+      {details.length > 0 && <p>{details.join(' · ')}</p>}
+      {friendlyLabel(appointment.status) && <span className="external-patient-link-chip">{friendlyLabel(appointment.status)}</span>}
       {(appointment.notes || appointment.patient_facing_notes) && <p>{appointment.notes || appointment.patient_facing_notes}</p>}
     </>
   )
 }
 
-function InvoicesView({ invoices }: { invoices: InvoiceSummary[] }) {
+function InvoicesView({ invoices, portalData }: { invoices: InvoiceSummary[]; portalData: PatientLinkPortalData | null }) {
   if (invoices.length === 0) {
-    return <EmptyState title="No invoices visible" description="There are no issued patient-facing invoices available on this Patient Link yet." />
+    return (
+      <Card className="external-patient-link-card">
+        <h2>Invoices</h2>
+        <p>You have no invoices to view right now.</p>
+      </Card>
+    )
   }
 
   return (
     <div className="external-patient-link-list">
+      <h2 className="external-patient-link-page-title">Invoices</h2>
       {invoices.map((invoice, invoiceIndex) => (
         <Card className="external-patient-link-card" key={`${invoice.invoice_number ?? 'invoice'}-${invoice.invoice_date ?? invoice.issued_at ?? invoiceIndex}`}>
           <div className="external-patient-link-row">
             <div>
-              <span>Invoice</span>
-              <h2>{invoice.invoice_number ?? 'Invoice'}</h2>
-              <p>{formatDate(invoice.invoice_date ?? invoice.issued_at)} · Due {formatDate(invoice.due_date)}</p>
+              <h3>{invoice.invoice_number ?? 'Invoice'}</h3>
+              <p>{[formatDate(invoice.invoice_date ?? invoice.issued_at), invoice.due_date ? `Due ${formatDate(invoice.due_date)}` : ''].filter(Boolean).join(' · ')}</p>
             </div>
             <div>
-              <StatusBadge tone={invoice.payment_status === 'paid' ? 'success' : 'warning'}>{formatLabel(invoice.payment_status ?? invoice.invoice_status)}</StatusBadge>
+              {friendlyLabel(invoice.payment_status ?? invoice.invoice_status) && (
+                <span className={`external-patient-link-chip${invoice.payment_status === 'paid' ? ' is-paid' : ''}`}>{friendlyLabel(invoice.payment_status ?? invoice.invoice_status)}</span>
+              )}
               <strong>{formatMoney(invoice.balance_due ?? invoice.total_amount ?? 0, invoice.currency_code)}</strong>
             </div>
           </div>
-          <div className="external-patient-link-lines">
-            {(invoice.lines ?? []).map((line, index) => (
-              <div key={`${line.procedure_code}-${index}`}>
-                <span>{[line.procedure_code, line.procedure_name].filter(Boolean).join(' · ') || 'Service'}</span>
-                <strong>{formatMoney(line.line_total ?? 0, line.currency_code ?? invoice.currency_code)}</strong>
-              </div>
-            ))}
-          </div>
+          {(invoice.lines ?? []).length > 0 && (
+            <div className="external-patient-link-lines">
+              {(invoice.lines ?? []).map((line, index) => (
+                <div key={`${line.procedure_code}-${index}`}>
+                  <span>{line.procedure_name || line.description || 'Visit'}</span>
+                  <strong>{formatMoney(line.line_total ?? 0, line.currency_code ?? invoice.currency_code)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="external-patient-link-totals">
             <span>Total {formatMoney(invoice.total_amount ?? 0, invoice.currency_code)}</span>
             <span>Paid {formatMoney(invoice.amount_paid ?? 0, invoice.currency_code)}</span>
           </div>
+          <button type="button" className="ui-button ui-button-primary" onClick={() => downloadInvoicePdf(invoice, portalData)}>Download PDF</button>
         </Card>
       ))}
     </div>
@@ -998,28 +1093,32 @@ function InvoicesView({ invoices }: { invoices: InvoiceSummary[] }) {
 
 function ReceiptsView({ receipts }: { receipts: ReceiptSummary[] }) {
   if (receipts.length === 0) {
-    return <EmptyState title="No receipts visible" description="Receipts will appear here after the practice has issued them for patient-facing access." />
+    return (
+      <Card className="external-patient-link-card">
+        <h2>Receipts</h2>
+        <p>Receipts will appear here after the practice records a payment.</p>
+      </Card>
+    )
   }
 
   return (
     <div className="external-patient-link-list">
+      <h2 className="external-patient-link-page-title">Receipts</h2>
       {receipts.map((receipt, receiptIndex) => (
         <Card className="external-patient-link-card" key={`${receipt.receipt_number ?? 'receipt'}-${receipt.receipt_date ?? receipt.issued_at ?? receiptIndex}`}>
           <div className="external-patient-link-row">
             <div>
-              <span>Receipt</span>
-              <h2>{receipt.receipt_number ?? 'Receipt'}</h2>
+              <h3>{receipt.receipt_number ?? 'Receipt'}</h3>
               <p>{formatDate(receipt.receipt_date ?? receipt.issued_at)}</p>
             </div>
             <div>
-              <StatusBadge tone="success">{formatLabel(receipt.receipt_status ?? 'issued')}</StatusBadge>
+              {friendlyLabel(receipt.receipt_status ?? 'issued') && <span className="external-patient-link-chip is-paid">{friendlyLabel(receipt.receipt_status ?? 'issued')}</span>}
               <strong>{formatMoney(receipt.payment_amount ?? 0, receipt.currency_code)}</strong>
             </div>
           </div>
-          <div className="external-patient-link-meta">
-            {receipt.payment_method && <span>{formatLabel(receipt.payment_method)}</span>}
-            {receipt.payment_reference && <span>{receipt.payment_reference}</span>}
-          </div>
+          {(receipt.payment_method || receipt.payment_reference) && (
+            <p>{[friendlyLabel(receipt.payment_method), receipt.payment_reference].filter(Boolean).join(' · ')}</p>
+          )}
         </Card>
       ))}
     </div>
@@ -1027,35 +1126,27 @@ function ReceiptsView({ receipts }: { receipts: ReceiptSummary[] }) {
 }
 
 function PrivacyView({ portalData }: { portalData: PatientLinkPortalData | null }) {
-  const practice = portalData?.practice
-  const location = practice?.location
+  const consents = portalData?.consents ?? []
   return (
-    <div className="external-patient-link-grid">
+    <div className="external-patient-link-home">
       <Card className="external-patient-link-card">
-        <span>Practice details</span>
-        <h2>{practice?.display_name ?? 'Practice'}</h2>
-        <p>{[location?.address_line_1, location?.suburb, location?.city, location?.postal_code].filter(Boolean).join(', ') || 'Address not supplied for Patient Link display.'}</p>
-        <div className="external-patient-link-meta">
-          {practice?.phone && <span>{practice.phone}</span>}
-          {practice?.email && <span>{practice.email}</span>}
-          {practice?.website && <span>{practice.website}</span>}
-        </div>
+        <h2>Your privacy</h2>
+        <p>This page shows the appointments, invoices and receipts the practice has chosen to share with you. If you want access changed or closed, contact the practice.</p>
       </Card>
       <Card className="external-patient-link-card">
-        <span>Privacy</span>
-        <h2>Patient Link terms</h2>
-        <p>This is a read-only access point for approved appointment, invoice, receipt and practice information. Contact the practice if access should be revoked or updated.</p>
+        <h2>Contact the practice</h2>
+        <PracticeContactCard practice={portalData?.practice} />
       </Card>
       <Card className="external-patient-link-card">
-        <span>Consent status</span>
-        {(portalData?.consents ?? []).length === 0 ? (
-          <p>No patient-facing consent record is visible on this Patient Link yet.</p>
+        <h2>Consent</h2>
+        {consents.length === 0 ? (
+          <p>No consent record is showing here yet.</p>
         ) : (
           <div className="external-patient-link-lines">
-            {(portalData?.consents ?? []).map((consent, index) => (
+            {consents.map((consent, index) => (
               <div key={`${consent.consent_type}-${index}`}>
-                <span>{formatLabel(consent.consent_type)} {consent.consent_version ? `· ${consent.consent_version}` : ''}</span>
-                <strong>{formatLabel(consent.consent_status)}</strong>
+                <span>{friendlyLabel(consent.consent_type) || 'Consent'}</span>
+                <strong>{friendlyLabel(consent.consent_status) || 'Recorded'}</strong>
               </div>
             ))}
           </div>
@@ -1065,9 +1156,108 @@ function PrivacyView({ portalData }: { portalData: PatientLinkPortalData | null 
   )
 }
 
-function formatLabel(value?: string | null) {
+function PracticeContactCard({ practice }: { practice?: PracticeSummary }) {
+  const location = practice?.location
+  const address = [location?.address_line_1, location?.suburb, location?.city, location?.postal_code].filter(Boolean).join(', ')
+  return (
+    <div className="external-patient-link-contact">
+      {practice?.display_name && <p>{practice.display_name}</p>}
+      {address && <p>{address}</p>}
+      <PracticeContactLinks practice={practice} />
+    </div>
+  )
+}
+
+function PracticeContactLinks({ practice }: { practice?: PracticeSummary }) {
+  const phone = practice?.phone || practice?.location?.phone
+  const email = practice?.email || practice?.location?.email
+  const location = practice?.location
+  const address = [location?.address_line_1, location?.suburb, location?.city, location?.postal_code].filter(Boolean).join(', ')
+  const mapHref = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : ''
+  if (!phone && !email && !mapHref) return null
+  return (
+    <div className="external-patient-link-contact-links">
+      {phone && <a href={`tel:${phone.replace(/\s+/g, '')}`}>Call {phone}</a>}
+      {email && <a href={`mailto:${email}`}>Email {email}</a>}
+      {mapHref && <a href={mapHref} target="_blank" rel="noreferrer">Open map</a>}
+    </div>
+  )
+}
+
+function downloadInvoicePdf(invoice: InvoiceSummary, portalData: PatientLinkPortalData | null) {
+  const invoiceName = invoice.invoice_number || 'invoice'
+  const file = buildFinancialPdfFile(buildInvoicePdfDefinition({
+    invoice: {
+      invoice_number: invoice.invoice_number ?? null,
+      invoice_date: invoice.invoice_date || invoice.issued_at || new Date().toISOString(),
+      due_date: invoice.due_date ?? null,
+      invoice_status: invoice.invoice_status || 'issued',
+      payment_status: invoice.payment_status || 'unpaid',
+      currency_code: invoice.currency_code || 'ZAR',
+      subtotal_amount: invoice.total_amount ?? 0,
+      tax_total: 0,
+      total_amount: invoice.total_amount ?? 0,
+      amount_paid: invoice.amount_paid ?? 0,
+      balance_due: invoice.balance_due ?? 0,
+    },
+    issuer: {
+      practice_trading_name: portalData?.practice?.display_name ?? null,
+      practice_legal_name: portalData?.practice?.legal_name ?? null,
+      practice_email: portalData?.practice?.email ?? null,
+      practice_phone: portalData?.practice?.phone ?? null,
+      practice_website: portalData?.practice?.website ?? null,
+      practice_registration_number: null,
+      practice_vat_number: null,
+      practice_address: portalData?.practice?.location ?? null,
+      location_name: portalData?.practice?.location?.name ?? null,
+      location_address: portalData?.practice?.location ?? null,
+      therapist_name: null,
+      therapist_practice_number: null,
+      bank_account_holder: null,
+      bank_name: null,
+      bank_account_number: null,
+      bank_branch_code: null,
+      bank_account_type: null,
+      invoice_footer: null,
+      payment_instructions: null,
+      branding: null,
+      snapshot: null,
+    },
+    party: {
+      responsible_party_name: null,
+      patient_full_name: capitalizeDisplayName(portalData?.selected_patient?.display_name) || 'Patient',
+      billing_email: null,
+      billing_phone: null,
+      billing_address: null,
+      patient_number: portalData?.selected_patient?.patient_number ?? null,
+      patient_date_of_birth: null,
+      patient_icd10_code: null,
+    },
+    lines: (invoice.lines ?? []).map((line) => ({
+      procedure_name: line.procedure_name || line.description || 'Visit',
+      procedure_code: line.procedure_code ?? null,
+      description: line.description ?? null,
+      service_date: line.service_date ?? null,
+      quantity: line.quantity ?? 1,
+      unit_price: line.unit_price ?? line.line_total ?? 0,
+      line_total: line.line_total ?? 0,
+      currency_code: line.currency_code || invoice.currency_code || 'ZAR',
+      icd10_code: null,
+    })),
+  }), safePdfFilename(`invoice-${invoiceName}`))
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.name
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function friendlyLabel(value?: string | null) {
   if (!value) return ''
-  return value.replaceAll('_', ' ').replace(/\b\w/g, (character) => character.toUpperCase())
+  const cleaned = value.replaceAll('_', ' ').trim()
+  if (!cleaned || cleaned.toLowerCase() === 'unspecified' || cleaned.toLowerCase() === 'unknown') return ''
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
 }
 
 function getAccessStateMessage(accessState: string) {
@@ -1090,17 +1280,17 @@ function getAccessStateMessage(accessState: string) {
 }
 
 function formatDate(value?: string | null) {
-  if (!value) return 'Not set'
+  if (!value) return ''
   return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium' }).format(new Date(value))
 }
 
 function formatDateTimeRange(start?: string | null, end?: string | null) {
-  if (!start) return 'Time not set'
+  if (!start) return ''
   const startDate = new Date(start)
   const startText = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(startDate)
   if (!end) return startText
   const endText = new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(end))
-  return `${startText} - ${endText}`
+  return `${startText} – ${endText}`
 }
 
 function formatMoney(value: number, currency?: string | null) {
