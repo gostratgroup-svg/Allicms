@@ -1,6 +1,6 @@
 .practice-report {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .practice-report-toolbar,
@@ -9,13 +9,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
 .practice-report-filters label {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 132px;
 }
 
@@ -27,17 +27,17 @@
 .practice-report-rank small,
 .practice-report-mix span {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--font-size-badge);
+  font-weight: var(--font-weight-strong);
 }
 
 .practice-report-filters select,
 .practice-report-filters input {
   min-height: 32px;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
   color: var(--ink);
   font: inherit;
 }
@@ -45,18 +45,18 @@
 .practice-report-range,
 .practice-report-footnote {
   margin: 0;
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .practice-report-stack {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .practice-report-kpis {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .practice-report-kpis.is-compact {
@@ -65,41 +65,41 @@
 
 .practice-report-kpi {
   display: grid;
-  gap: 4px;
-  padding: 10px;
+  gap: var(--space-1);
+  padding: var(--space-3);
 }
 
 .practice-report-kpi strong,
 .practice-report-ageing strong,
 .practice-report-mix strong,
 .practice-report-rank strong {
-  color: #23176F;
-  font-size: 1.05rem;
+  color: var(--indigo);
+  font-size: var(--font-size-lg);
   line-height: 1.15;
 }
 
 .practice-report-kpi small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-badge);
 }
 
 .practice-report-charts,
 .practice-report-split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .practice-report-panel {
   display: grid;
-  gap: 8px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-3);
 }
 
 .practice-report-panel h3 {
   margin: 2px 0 0;
-  color: #23176F;
-  font-size: 0.98rem;
+  color: var(--indigo);
+  font-size: var(--font-size-md);
 }
 
 .practice-report-chart {
@@ -111,22 +111,22 @@
 .practice-report-mix {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .practice-report-ageing div,
 .practice-report-mix div {
   display: grid;
-  gap: 3px;
-  padding: 8px;
+  gap: var(--space-1);
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
 }
 
 .practice-report-rank {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -135,27 +135,27 @@
 .practice-report-rank li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 8px;
-  padding: 6px 0;
+  gap: 2px var(--space-2);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
 }
 
 .practice-report-rank small {
   grid-column: 1 / -1;
-  font-weight: 500;
+  font-weight: var(--font-weight-body);
 }
 
 .practice-report-heatmap {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   overflow-x: auto;
 }
 
 .practice-report-heatmap > span,
 .practice-report-heatmap-row > span:first-child {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--font-size-badge);
+  font-weight: var(--font-weight-strong);
 }
 
 .practice-report-heatmap-row {
@@ -166,29 +166,29 @@
   display: grid;
   place-items: center;
   min-height: 26px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--ink);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--font-size-badge);
+  font-weight: var(--font-weight-strong);
 }
 
 .practice-report-empty {
   display: grid;
-  gap: 4px;
-  padding: 12px;
+  gap: var(--space-1);
+  padding: var(--space-3);
   border: 1px dashed var(--line);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
 }
 
 .practice-report-empty strong {
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--font-size-body);
 }
 
 .practice-report-empty span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-label);
 }
 
 .practice-report-tabs {

@@ -3,12 +3,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: var(--space-2) var(--space-3);
   min-height: 38px;
-  margin: 8px 0;
-  padding: 4px 6px 4px 10px;
+  margin: var(--space-2) 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   border: 1px solid #f0c48a;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
 }
@@ -17,7 +17,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: var(--space-2) var(--space-2);
   min-width: 0;
 }
 
@@ -25,26 +25,26 @@
   width: 8px;
   height: 8px;
   flex: 0 0 auto;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: #d97706;
 }
 
 .onboarding-outstanding-notice strong {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
   line-height: 1.2;
 }
 
 .onboarding-outstanding-notice .ui-status-badge {
   min-height: 18px;
-  padding: 0 7px;
-  font-size: 11px;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-badge);
 }
 
 .onboarding-outstanding-detail {
   color: var(--color-warning-text);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-body);
 }
 
 .onboarding-outstanding-actions {
@@ -52,18 +52,18 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--space-1);
   margin-left: auto;
 }
 
 .onboarding-outstanding-action.ui-button {
   min-height: 28px;
   height: 28px;
-  padding: 0 8px;
-  gap: 4px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
 }
 
 .onboarding-outstanding-action.ui-button svg {
@@ -74,7 +74,7 @@
 @media (max-width: 720px) {
   .onboarding-outstanding-notice {
     align-items: flex-start;
-    padding: 8px 8px 8px 10px;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   }
 
   .onboarding-outstanding-actions {
@@ -87,23 +87,23 @@
 .practice-forms-layout {
   display: grid;
   grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .practice-forms-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .practice-forms-list button {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: #fff;
+  background: var(--panel);
 }
 
 .practice-forms-list button.active {
@@ -112,24 +112,24 @@
 
 .practice-form-question {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: #fff;
+  background: var(--panel);
 }
 
 .practice-form-question label:not(.practice-number-toggle),
 .practice-form-fill-card label,
 .external-patient-link-intake-form label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .practice-form-question .practice-number-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .practice-form-question input,
@@ -143,8 +143,8 @@
 
 .practice-form-question-warning {
   display: grid;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
@@ -156,7 +156,7 @@
   z-index: 40;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: var(--space-6);
   background: rgba(20, 16, 48, 0.45);
 }
 
@@ -164,16 +164,16 @@
   width: min(920px, 100%);
   max-height: calc(100vh - 32px);
   overflow: auto;
-  padding: 28px;
-  border-radius: 20px;
-  background: #fff;
+  padding: var(--space-7);
+  border-radius: var(--radius-md);
+  background: var(--panel);
 }
 
 .practice-form-fill-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .practice-form-fill-form {
@@ -182,37 +182,37 @@
 
 .practice-form-fill-card .external-patient-link-intake-form {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .practice-form-profile-ref {
   display: grid;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3);
   border-radius: var(--radius-md);
   background: #f4f2fb;
 }
 
 .booking-forms-picker {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .patient-form-answers-card {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .patient-form-submission {
   display: grid;
-  gap: 6px;
-  padding: 10px 0;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--line);
 }
 
 .consent-placeholder-slot {
-  margin-top: 12px;
-  padding: 12px;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
   border: 1px dashed var(--line);
   border-radius: var(--radius-md);
   color: var(--muted);

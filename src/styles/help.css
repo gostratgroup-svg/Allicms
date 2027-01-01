@@ -1,25 +1,25 @@
 .help-centre {
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
   max-width: 980px;
 }
 
 .help-centre-tabs {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .help-centre-tabs a {
   display: inline-flex;
   align-items: center;
   min-height: 34px;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
   color: var(--indigo);
   background: rgba(34, 22, 114, 0.06);
   text-decoration: none;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-strong);
 }
 
 .help-centre-tabs a.active,
@@ -34,46 +34,46 @@
 
 .help-whats-new-card {
   display: grid;
-  gap: 4px;
-  padding: 14px 16px;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-4);
 }
 
 .help-whats-new-area {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
 .help-whats-new-card strong {
   color: var(--ink);
-  font-size: 0.98rem;
+  font-size: var(--font-size-md);
 }
 
 .help-whats-new-card p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }
 
 .help-whats-new-howto {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .help-whats-new-steps {
-  margin: 4px 0 0;
-  padding-left: 1.2rem;
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }
 
 .help-whats-new-steps li + li {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .main-nav a {
@@ -84,22 +84,22 @@
   width: 8px;
   height: 8px;
   margin-left: auto;
-  border-radius: 50%;
-  background: #fc844c;
-  box-shadow: 0 0 0 2px rgba(252, 132, 76, 0.28);
+  border-radius: var(--radius-pill);
+  background: var(--coral);
+  box-shadow: var(--focus-ring);
   flex: 0 0 auto;
 }
 
 .help-centre-intro,
 .help-centre-empty,
 .help-guide-card {
-  padding: 14px 16px;
+  padding: var(--space-4) var(--space-4);
 }
 
 .help-centre-intro {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.8fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-items: end;
 }
 
@@ -117,17 +117,17 @@
 .help-topic h3 {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
 .help-centre-intro h2,
 .help-centre-empty strong {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--ink);
-  font-size: 1.18rem;
+  font-size: var(--font-size-lg);
 }
 
 .help-centre-intro p,
@@ -135,20 +135,20 @@
 .help-guide-toggle small,
 .help-guide-steps,
 .help-guide-screenshots figcaption {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
 }
 
 .help-topic {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .help-guide-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .help-guide-toggle {
@@ -156,7 +156,7 @@
   width: 100%;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 0;
   border: 0;
   background: transparent;
@@ -168,7 +168,7 @@
 .help-guide-toggle strong {
   display: block;
   color: var(--ink);
-  font-size: 0.98rem;
+  font-size: var(--font-size-md);
 }
 
 .help-guide-chevron {
@@ -186,20 +186,20 @@
 
 .help-guide-body {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .help-guide-video,
 .help-guide-screenshots img {
   width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: #0d1028;
 }
 
 .help-guide-screenshots {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .help-guide-screenshots figure {
@@ -207,12 +207,12 @@
 }
 
 .help-guide-steps {
-  padding-left: 1.2rem;
+  padding-left: var(--space-5);
   color: var(--ink);
 }
 
 .help-guide-steps li + li {
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 
 @media (max-width: 1080px) {
