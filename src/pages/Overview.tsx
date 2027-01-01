@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
@@ -58,6 +58,7 @@ type TherapistBookingScope = 'mine' | 'practice'
 const hiddenBookingStatuses = ['cancelled', 'rescheduled']
 
 export function OverviewPage() {
+  const navigate = useNavigate()
   const { activeTenant, identityLoading, user } = useAuth()
   const authorization = useAuthorization()
   const canViewBookings = authorization.canAccess('bookings')
@@ -334,8 +335,30 @@ export function OverviewPage() {
                   now,
                   timeZone,
                 })
+                const bookingHref = `/bookings?booking=${booking.id}&date=${bookingDate}`
+                const openBooking = () => {
+                  if (canViewBookings) navigate(bookingHref)
+                }
                 return (
-                  <article className={`overview-list-item ${isTherapist && isOwn ? 'is-own' : ''}`.trim()} key={booking.id}>
+                  <article
+                    className={`overview-list-item ${isTherapist && isOwn ? 'is-own' : ''} ${canViewBookings ? 'is-clickable' : ''}`.trim()}
+                    key={booking.id}
+                    role={canViewBookings ? 'link' : undefined}
+                    tabIndex={canViewBookings ? 0 : undefined}
+                    aria-label={canViewBookings ? `Open booking for ${formatPatientPreferredName(patient)}` : undefined}
+                    onClick={(event) => {
+                      if (!canViewBookings) return
+                      if ((event.target as HTMLElement).closest('a, button')) return
+                      openBooking()
+                    }}
+                    onKeyDown={(event) => {
+                      if (!canViewBookings) return
+                      if (event.key !== 'Enter' && event.key !== ' ') return
+                      if ((event.target as HTMLElement).closest('a, button')) return
+                      event.preventDefault()
+                      openBooking()
+                    }}
+                  >
                     <time>{formatTimeInTimeZone(booking.start_at, timeZone)}</time>
                     <div>
                       <strong>{formatPatientPreferredName(patient)}</strong>
@@ -349,9 +372,6 @@ export function OverviewPage() {
                     </div>
                     <div className="overview-list-meta">
                       <StatusBadge tone={displayedStatus.tone}>{displayedStatus.label}</StatusBadge>
-                      {canViewBookings && (
-                        <Link className="overview-inline-link" to={`/bookings?booking=${booking.id}&date=${bookingDate}`}>Open</Link>
-                      )}
                     </div>
                   </article>
                 )

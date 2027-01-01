@@ -10562,6 +10562,90 @@ export type Database = {
           },
         ]
       }
+      patient_statement_invoices: {
+        Row: {
+          created_at: string
+          created_by_profile_id: string | null
+          deleted_at: string | null
+          id: string
+          invoice_id: string
+          statement_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          deleted_at?: string | null
+          id?: string
+          invoice_id: string
+          statement_id: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          deleted_at?: string | null
+          id?: string
+          invoice_id?: string
+          statement_id?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      patient_statements: {
+        Row: {
+          created_at: string
+          created_by_profile_id: string | null
+          deleted_at: string | null
+          id: string
+          metadata: Json
+          patient_id: string
+          period_month: number
+          period_year: number
+          responsible_party_id: string | null
+          statement_number: string | null
+          statement_status: string
+          tenant_id: string
+          updated_at: string
+          updated_by_profile_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          deleted_at?: string | null
+          id?: string
+          metadata?: Json
+          patient_id: string
+          period_month: number
+          period_year: number
+          responsible_party_id?: string | null
+          statement_number?: string | null
+          statement_status?: string
+          tenant_id: string
+          updated_at?: string
+          updated_by_profile_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          deleted_at?: string | null
+          id?: string
+          metadata?: Json
+          patient_id?: string
+          period_month?: number
+          period_year?: number
+          responsible_party_id?: string | null
+          statement_number?: string | null
+          statement_status?: string
+          tenant_id?: string
+          updated_at?: string
+          updated_by_profile_id?: string | null
+        }
+        Relationships: []
+      }
       patients: {
         Row: {
           active_icd10_code: string | null
@@ -14913,6 +14997,19 @@ export type Database = {
         Args: { target_todo_id: string }
         Returns: undefined
       }
+
+      confirm_and_issue_wrap_up_invoice: {
+        Args: { target_invoice_id: string }
+        Returns: {
+          confirmed_at: string | null
+          confirmed_by_profile_id: string | null
+          delivery: Json
+          invoice_id: string
+          invoice_number: string | null
+          invoice_status: string
+          issued_at: string | null
+        }[]
+      }
       confirm_invoice: {
         Args: { target_invoice_id: string }
         Returns: {
@@ -15352,6 +15449,17 @@ export type Database = {
         }
         Returns: Json
       }
+
+      prepare_wrap_up_invoice: {
+        Args: { target_session_id: string }
+        Returns: {
+          billing_complete: boolean
+          billing_notice: string | null
+          invoice_id: string
+          invoice_status: string
+          patient_name: string
+        }[]
+      }
       publish_assessment_definition_version: {
         Args: { target_definition_version_id: string }
         Returns: string
@@ -15449,6 +15557,24 @@ export type Database = {
           challenge_id: string
           challenge_status: string
           expires_at: string
+        }[]
+      }
+
+      save_wrap_up_responsible_party: {
+        Args: {
+          email_input?: string | null
+          full_name_input?: string | null
+          phone_input?: string | null
+          relationship_input?: string | null
+          responsible_party_id_input?: string | null
+          target_invoice_id: string
+          use_patient_input?: boolean
+        }
+        Returns: {
+          billing_complete: boolean
+          billing_notice: string | null
+          invoice_id: string
+          responsible_party_id: string
         }[]
       }
       reset_patient_link_credentials: {

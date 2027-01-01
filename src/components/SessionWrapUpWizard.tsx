@@ -7,14 +7,11 @@ import { RichTextComposer } from './RichTextComposer'
 import { CloseButton } from './CloseButton'
 import { Button } from './ui'
 import { OnboardingOutstandingNotice } from './OnboardingOutstandingNotice'
+import { dismissAppNotice, showWarningNotice } from '../lib/appNotice'
 import type { Database, Json } from '../lib/database.types'
 import {
-  confirmableInvoiceStatuses,
   editableInvoiceStatuses,
   getFriendlyInvoiceError,
-  getInvoiceDraftForm,
-  getInvoiceLineDraft,
-  validateInvoiceReadyToConfirm,
   type InvoiceConfirmDetail,
 } from '../lib/invoiceConfirm'
 import { resolveFeedbackRecipient } from '../lib/feedbackCommunication'
@@ -30,8 +27,10 @@ import {
   WRAP_UP_STEP_LABELS,
   fromDateTimeLocal,
   invoiceDestinationLabel,
+  invoiceIssuedSummary,
   isInvoiceConfirmed,
   toDateTimeLocal,
+  wrapUpBillingNotice,
   wrapUpStepNumber,
   type WrapUpStep,
 } from '../lib/sessionWrapUp'
@@ -48,6 +47,8 @@ type ClinicalNoteVersionRow = Database['public']['Tables']['clinical_note_versio
 
 const attendanceOutcomes = ['attended', 'partial_attendance']
 const sessionOutcomes = ['completed_as_planned', 'completed_with_changes', 'follow_up_required', 'report_required', 'feedback_required', 'referred_on']
+const wrapUpBillingNoticeId = 'wrap-up-billing'
+const wrapUpRoles = ['admin', 'finance', 'therapist', 'receptionist'] as const
 
 export type WrapUpTodoDraft = {
   id: string
@@ -71,6 +72,10 @@ export type SessionWrapUpPreview = {
   invoiceTotal: number
   processNote?: string
   startStep?: WrapUpStep
+  billingIncomplete?: boolean
+  invoiceConfirmed?: boolean
+  issuedSummary?: string
+  billingContacts?: Array<{ id: string; full_name: string; email: string | null; phone: string | null; relationship_to_patient: string | null }>
 }
 
 type SessionWrapUpWizardProps = {
@@ -121,8 +126,8 @@ export function SessionWrapUpWizard({
   const { activeTenant, profile, user } = useAuth()
   const authorization = useAuthorization()
   const previewMode = Boolean(preview)
-  const canCompleteSession = previewMode || authorization.hasRole('admin', 'therapist')
-  const canConfirmInvoice = previewMode || authorization.hasRole('admin', 'finance')
+  const canCompleteSession = previewMode || authorization.hasRole('admin', 'therapist', 'receptionist')
+  const canConfirmInvoice = previewMode || authorization.hasRole(...wrapUpRoles)
   const canManageFinance = previewMode || authorization.hasPermission('tenant.finance.manage')
   const canWriteProcessNote = previewMode || (authorization.hasPermission('tenant.clinical.view') && !authorization.isSuperAdmin)
   const canCreateFeedback = previewMode || (authorization.hasRole('admin', 'therapist', 'receptionist') && !authorization.isSuperAdmin)
@@ -154,8 +159,14 @@ export function SessionWrapUpWizard({
   const [todoDueDate, setTodoDueDate] = useState('')
   const [todos, setTodos] = useState<WrapUpTodoDraft[]>([])
   const [sessionCompleted, setSessionCompleted] = useState(Boolean(previewMode))
-  const [invoiceConfirmed, setInvoiceConfirmed] = useState(false)
-  const [invoiceWaitingFinance, setInvoiceWaitingFinance] = useState(false)
+  const [invoiceConfirmed, setInvoiceConfirmed] = useState(Boolean(preview?.invoiceConfirmed || (preview?.startStep && preview.startStep !== 'invoice')))
+  const [billingIncomplete, setBillingIncomplete] = useState(Boolean(preview?.billingIncomplete))
+  const [issuedSummary, setIssuedSummary] = useState(preview?.issuedSummary ?? '')
+  const [billingChoice, setBillingChoice] = useState('patient')
+  const [billingName, setBillingName] = useState(preview?.patientName ?? '')
+  const [billingEmail, setBillingEmail] = useState('')
+  const [billingPhone, setBillingPhone] = useState('')
+  const [billingRelationship, setBillingRelationship] = useState('guardian')
   const [noteResult, setNoteResult] = useState<'saved' | 'skipped' | ''>('')
   const [emailResult, setEmailResult] = useState<'sent' | 'skipped' | 'saved' | ''>('')
   const [savedTodoCount, setSavedTodoCount] = useState(0)
@@ -218,31 +229,43 @@ export function SessionWrapUpWizard({
       quantity: String(line.quantity),
       unitPrice: String(line.unit_price),
     })))
-    if (isInvoiceConfirmed(detail.invoice.invoice_status)) setInvoiceConfirmed(true)
+    if (isInvoiceConfirmed(detail.invoice.invoice_status) || Boolean(detail.invoice.issued_at)) setInvoiceConfirmed(true)
+    const delivery = detail.invoice.metadata && typeof detail.invoice.metadata === 'object' && !Array.isArray(detail.invoice.metadata)
+      ? detail.invoice.metadata.delivery
+      : null
+    if (detail.invoice.issued_at) {
+      setIssuedSummary(invoiceIssuedSummary({
+        invoiceNumber: detail.invoice.invoice_number,
+        delivery: delivery ?? null,
+        fallbackDestination: invoiceDestinationLabel({
+          billingMetadata,
+          recipientEmail: detail.partySnapshot?.billing_email,
+        }),
+      }))
+    }
     onInvoiceChange?.(detail.invoice)
     return detail
   }
 
-  const ensureDraftInvoice = async (targetSessionId: string, tenantId: string) => {
-    if (!supabase) throw new Error('Finance records are unavailable.')
-    const existing = await supabase
-      .from('invoices')
-      .select('id, invoice_status')
-      .eq('tenant_id', tenantId)
-      .eq('session_id', targetSessionId)
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (existing.error) throw existing.error
-    if (existing.data?.id && !['cancelled', 'voided'].includes(existing.data.invoice_status)) {
-      return loadInvoiceDetail(existing.data.id, tenantId)
+  const showBillingNotice = (name: string, incomplete: boolean) => {
+    if (incomplete) {
+      setBillingIncomplete(true)
+      showWarningNotice(wrapUpBillingNotice(name), wrapUpBillingNoticeId)
+      return
     }
-    const draftResult = await supabase.rpc('create_draft_invoice_from_session', { target_session_id: targetSessionId })
-    if (draftResult.error) throw draftResult.error
-    const draftRow = draftResult.data?.[0]
-    if (!draftRow?.invoice_id) throw new Error('The invoice could not be created from the delivered services.')
-    return loadInvoiceDetail(draftRow.invoice_id, tenantId)
+    setBillingIncomplete(false)
+    dismissAppNotice(wrapUpBillingNoticeId)
+  }
+
+  const ensureDraftInvoice = async (targetSessionId: string, tenantId: string, displayName: string) => {
+    if (!supabase) throw new Error('Finance records are unavailable.')
+    const prepared = await supabase.rpc('prepare_wrap_up_invoice', { target_session_id: targetSessionId })
+    if (prepared.error) throw prepared.error
+    const preparedRow = prepared.data?.[0]
+    if (!preparedRow?.invoice_id) throw new Error('The invoice could not be created from the delivered services.')
+    const detail = await loadInvoiceDetail(preparedRow.invoice_id, tenantId)
+    showBillingNotice(preparedRow.patient_name || displayName, preparedRow.billing_complete === false && !isInvoiceConfirmed(detail.invoice.invoice_status))
+    return detail
   }
 
   const completeSessionIfNeeded = async (
@@ -291,8 +314,9 @@ export function SessionWrapUpWizard({
     if (previewMode) {
       setLoading(false)
       setSessionCompleted(true)
-      setInvoiceConfirmed(preview?.startStep !== 'invoice' && preview?.startStep !== undefined)
-      return
+      setInvoiceConfirmed(Boolean(preview?.invoiceConfirmed || (preview?.startStep && preview.startStep !== 'invoice')))
+      if (preview?.billingIncomplete) showWarningNotice(wrapUpBillingNotice(preview.patientName), wrapUpBillingNoticeId)
+      return () => dismissAppNotice(wrapUpBillingNoticeId)
     }
     if (startedRef.current) return
     startedRef.current = true
@@ -346,6 +370,9 @@ export function SessionWrapUpWizard({
         setPatient(nextPatient)
         setContacts((contactsResult.data ?? []) as ResponsiblePartyRow[])
         setBillingMetadata((billingResult.data as { metadata: Json } | null)?.metadata ?? null)
+        setBillingName(`${nextPatient.preferred_name?.trim() || nextPatient.first_name} ${nextPatient.last_name}`.trim())
+        setBillingEmail(nextPatient.email ?? '')
+        setBillingPhone(nextPatient.phone ?? '')
         const startAt = toDateTimeLocal(nextSession.actual_start_at) || toDateTimeLocal(nextBooking?.start_at ?? nextSession.scheduled_start_at)
         const endAt = toDateTimeLocal(nextSession.actual_end_at) || toDateTimeLocal(nextBooking?.end_at ?? nextSession.scheduled_end_at)
         const attendance = nextSession.attendance_outcome === 'not_recorded' || !nextSession.attendance_outcome ? 'attended' : nextSession.attendance_outcome
@@ -361,14 +388,12 @@ export function SessionWrapUpWizard({
           attendance,
           outcome,
         })
-        if (canConfirmInvoice || canManageFinance || authorization.hasPermission('tenant.finance.view')) {
+        if (canConfirmInvoice) {
           try {
-            await ensureDraftInvoice(completedSession.id, tenantId)
+            await ensureDraftInvoice(completedSession.id, tenantId, `${nextPatient.preferred_name?.trim() || nextPatient.first_name} ${nextPatient.last_name}`.trim())
           } catch (invoiceError) {
             setError(friendlySessionError(invoiceError, 'The draft invoice could not be prepared.'))
           }
-        } else {
-          setInvoiceWaitingFinance(true)
         }
 
         if (canWriteProcessNote) {
@@ -389,6 +414,7 @@ export function SessionWrapUpWizard({
     void start()
     return () => {
       cancelled = true
+      dismissAppNotice(wrapUpBillingNoticeId)
     }
   }, [activeTenant?.id, bookingId, previewMode, sessionId])
 
@@ -423,12 +449,62 @@ export function SessionWrapUpWizard({
     await loadInvoiceDetail(invoiceDetail.invoice.id, activeTenant.id)
   }
 
+  const saveBillingDetails = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      if (previewMode) {
+        if (!billingName.trim() || (!billingEmail.trim() && !billingPhone.trim())) {
+          throw new Error('Add a name and an email or cell number for the responsible party.')
+        }
+        showBillingNotice(patientName, false)
+        return
+      }
+      if (!invoiceDetail || !supabase || !activeTenant?.id) throw new Error('The invoice is not ready yet.')
+      const usePatient = billingChoice === 'patient'
+      const selectedContact = contacts.find((contact) => contact.id === billingChoice)
+      const result = await supabase.rpc('save_wrap_up_responsible_party', {
+        target_invoice_id: invoiceDetail.invoice.id,
+        responsible_party_id_input: selectedContact?.id ?? null,
+        full_name_input: billingName.trim(),
+        email_input: billingEmail.trim() || null,
+        phone_input: billingPhone.trim() || null,
+        relationship_input: usePatient ? 'self' : (selectedContact?.relationship_to_patient || billingRelationship),
+        use_patient_input: usePatient,
+      })
+      if (result.error) throw new Error(result.error.message)
+      const row = result.data?.[0]
+      const contactsResult = await supabase
+        .from('responsible_parties')
+        .select('*')
+        .eq('tenant_id', activeTenant.id)
+        .eq('patient_id', invoiceDetail.invoice.patient_id)
+        .is('deleted_at', null)
+      if (contactsResult.error) throw new Error(contactsResult.error.message)
+      setContacts((contactsResult.data ?? []) as ResponsiblePartyRow[])
+      await loadInvoiceDetail(invoiceDetail.invoice.id, activeTenant.id)
+      showBillingNotice(patientName, row?.billing_complete === false)
+    } catch (billingError) {
+      setError(friendlySessionError(billingError, 'Billing details could not be saved.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const confirmInvoice = async () => {
     setSaving(true)
     setError('')
     try {
       if (previewMode) {
+        if (billingIncomplete) {
+          showBillingNotice(patientName, true)
+          throw new Error(wrapUpBillingNotice(patientName))
+        }
         setInvoiceConfirmed(true)
+        setIssuedSummary(preview?.issuedSummary || invoiceIssuedSummary({
+          invoiceNumber: 'INV-0012',
+          delivery: { emailed: true, recipient_email: preview?.recipientEmail ?? 'charl.spurgon@example.test', added_to_statement: true, statement_month: 'January' },
+        }))
         setStep('note')
         return
       }
@@ -444,39 +520,27 @@ export function SessionWrapUpWizard({
         }).eq('id', session.id)
         if (updateResult.error) throw new Error(updateResult.error.message)
       }
-      if (!canConfirmInvoice) {
-        setInvoiceWaitingFinance(true)
-        setStep('note')
-        return
-      }
+      if (!canConfirmInvoice) throw new Error('Your current role cannot confirm this invoice.')
       if (!activeTenant?.id) throw new Error('Finance records are unavailable.')
       await saveLineEdits()
-      const detail = invoiceDetail ?? await ensureDraftInvoice(session.id, activeTenant.id)
-      if (isInvoiceConfirmed(detail.invoice.invoice_status)) {
+      const detail = invoiceDetail ?? await ensureDraftInvoice(session.id, activeTenant.id, patientName)
+      if (isInvoiceConfirmed(detail.invoice.invoice_status) || detail.invoice.issued_at) {
         setInvoiceConfirmed(true)
         setStep('note')
         return
       }
-      if (detail.invoice.invoice_status === 'review_required') {
-        throw new Error('This invoice requires review in Finance before it can be confirmed.')
-      }
-      const form = getInvoiceDraftForm(detail)
-      const drafts = detail.lines.map((line, index) => {
-        const draft = getInvoiceLineDraft(line, index + 1)
-        return { ...draft, change_reason: draft.change_reason.trim() || 'Saved invoice line' }
-      })
-      const blocker = validateInvoiceReadyToConfirm(detail, form, drafts)
-      if (blocker) throw new Error(blocker)
-      if (!confirmableInvoiceStatuses.includes(detail.invoice.invoice_status)) {
-        throw new Error('Only draft or ready-to-confirm invoices can be confirmed.')
+      if (billingIncomplete) {
+        showBillingNotice(patientName, true)
+        throw new Error(wrapUpBillingNotice(patientName))
       }
       if (!supabase) throw new Error('Finance records are unavailable.')
-      const confirmResult = await supabase.rpc('confirm_invoice', { target_invoice_id: detail.invoice.id })
+      const confirmResult = await supabase.rpc('confirm_and_issue_wrap_up_invoice', { target_invoice_id: detail.invoice.id })
       if (confirmResult.error) throw new Error(confirmResult.error.message)
-      const confirmed = await loadInvoiceDetail(detail.invoice.id, activeTenant.id)
-      if (!isInvoiceConfirmed(confirmed.invoice.invoice_status)) {
-        throw new Error('The invoice was not confirmed. Open Finance to review its current status.')
+      const issued = await loadInvoiceDetail(detail.invoice.id, activeTenant.id)
+      if (!issued.invoice.issued_at && !isInvoiceConfirmed(issued.invoice.invoice_status)) {
+        throw new Error('The invoice was not issued.')
       }
+      showBillingNotice(patientName, false)
       setInvoiceConfirmed(true)
       setStep('note')
     } catch (confirmError) {
@@ -653,7 +717,7 @@ export function SessionWrapUpWizard({
   const primaryLabel = saving
     ? 'Saving'
     : step === 'invoice'
-      ? (invoiceConfirmed ? 'Next' : canConfirmInvoice ? 'Confirm invoice' : 'Continue')
+      ? (invoiceConfirmed ? 'Next' : 'Confirm invoice')
       : step === 'note'
         ? 'Next'
         : step === 'feedback'
@@ -765,8 +829,57 @@ export function SessionWrapUpWizard({
                   {!invoiceLines.length && <p>No invoice lines yet. Confirming will create the draft from the delivered services.</p>}
                   <div className="session-wrapup-total"><span>Total</span><span>{formatMoney(invoiceTotal)}</span></div>
                   <p className="session-wrapup-destination">{destination}</p>
-                  {!canConfirmInvoice && <p>Finance will confirm this invoice. You can continue wrap-up.</p>}
-                  {invoiceConfirmed && <p className="session-wrapup-required">Invoice confirmed.</p>}
+                  {billingIncomplete && !invoiceConfirmed && (
+                    <div className="session-wrapup-billing">
+                      <strong>Fix billing details</strong>
+                      <p>Choose who is responsible for this invoice. The patient is used by default.</p>
+                      <label>
+                        <span>Responsible party</span>
+                        <select
+                          value={billingChoice}
+                          disabled={saving}
+                          onChange={(event) => {
+                            const next = event.target.value
+                            setBillingChoice(next)
+                            if (next === 'patient') {
+                              setBillingName(patientName)
+                              setBillingEmail(patient?.email ?? '')
+                              setBillingPhone(patient?.phone ?? '')
+                              return
+                            }
+                            if (next === 'new') {
+                              setBillingName('')
+                              setBillingEmail('')
+                              setBillingPhone('')
+                              setBillingRelationship('guardian')
+                              return
+                            }
+                            const contact = (preview?.billingContacts ?? contacts).find((item) => item.id === next)
+                            setBillingName(contact?.full_name ?? '')
+                            setBillingEmail(contact?.email ?? '')
+                            setBillingPhone(contact?.phone ?? '')
+                            setBillingRelationship(contact?.relationship_to_patient || 'guardian')
+                          }}
+                        >
+                          <option value="patient">Patient · {patientName}</option>
+                          {(preview?.billingContacts ?? contacts).map((contact) => (
+                            <option value={contact.id} key={contact.id}>{contact.full_name}{contact.relationship_to_patient ? ` · ${contact.relationship_to_patient}` : ''}</option>
+                          ))}
+                          <option value="new">Add a guardian</option>
+                        </select>
+                      </label>
+                      <div className="session-wrapup-fields">
+                        <label><span>Name</span><input value={billingName} disabled={saving} onChange={(event) => setBillingName(event.target.value)} /></label>
+                        <label><span>Email</span><input type="email" value={billingEmail} disabled={saving} onChange={(event) => setBillingEmail(event.target.value)} /></label>
+                        <label><span>Cell</span><input value={billingPhone} disabled={saving} onChange={(event) => setBillingPhone(event.target.value)} /></label>
+                        {billingChoice === 'new' && (
+                          <label><span>Relationship</span><input value={billingRelationship} disabled={saving} onChange={(event) => setBillingRelationship(event.target.value)} /></label>
+                        )}
+                      </div>
+                      <Button variant="secondary" disabled={saving} onClick={() => void saveBillingDetails()}>Save billing details</Button>
+                    </div>
+                  )}
+                  {invoiceConfirmed && <p className="session-wrapup-required">{issuedSummary || 'Invoice issued.'}</p>}
                 </>
               )}
 
@@ -864,7 +977,7 @@ export function SessionWrapUpWizard({
                   <h3>Session wrapped up</h3>
                   <ul className="session-wrapup-summary">
                     <li><span>Session</span><strong>{sessionCompleted ? 'Completed' : 'Not completed'}</strong></li>
-                    <li><span>Invoice</span><strong>{invoiceConfirmed ? 'Confirmed' : invoiceWaitingFinance || !canConfirmInvoice ? 'Waiting for finance' : 'Not confirmed'}</strong></li>
+                    <li><span>Invoice</span><strong>{invoiceConfirmed ? (issuedSummary || 'Issued') : 'Not confirmed'}</strong></li>
                     <li><span>Process note</span><strong>{noteResult === 'saved' ? 'Saved' : 'Skipped'}</strong></li>
                     <li><span>Email</span><strong>{emailResult === 'sent' ? 'Sent' : emailResult === 'saved' ? 'Saved, not emailed' : 'Skipped'}</strong></li>
                     <li><span>To-dos</span><strong>{savedTodoCount}</strong></li>

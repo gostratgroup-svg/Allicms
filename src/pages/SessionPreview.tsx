@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AppNoticeStack } from '../components/AppNoticeStack'
 import { SessionWrapUpWizard, type SessionWrapUpPreview } from '../components/SessionWrapUpWizard'
+import { appNoticeEventName, createAppNoticeId, type AppNotice } from '../lib/appNotice'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
 import { CloseButton } from '../components/CloseButton'
 import { Button, ButtonLink, Card, StatusBadge } from '../components/ui'
@@ -70,12 +71,14 @@ const previewQueue: WrapUpQueueItem[] = [
   },
 ]
 
-function previewFixture(step: WrapUpStep): SessionWrapUpPreview {
+function previewFixture(step: WrapUpStep, billingMissing: boolean, confirmed: boolean): SessionWrapUpPreview {
   return {
-    patientName: 'Cara Nguyen',
+    patientName: billingMissing ? 'Charl Spurgon' : 'Cara Nguyen',
     practiceName: 'Harbour Kids Therapy',
-    recipientEmail: 'jordan.nguyen@example.test',
-    destination: 'Added to the monthly statement',
+    recipientEmail: billingMissing ? 'charl.spurgon@example.test' : 'jordan.nguyen@example.test',
+    destination: billingMissing
+      ? 'Emailed to charl.spurgon@example.test and added to the monthly statement'
+      : 'Added to the monthly statement',
     invoiceLines: [
       {
         id: 'line-1',
@@ -89,6 +92,12 @@ function previewFixture(step: WrapUpStep): SessionWrapUpPreview {
     invoiceTotal: 850,
     processNote: step === 'note' ? 'Cara used the visual schedule with one prompt and stayed with the home programme.' : '',
     startStep: step,
+    billingIncomplete: billingMissing && !confirmed,
+    invoiceConfirmed: confirmed,
+    issuedSummary: confirmed
+      ? 'Invoice INV-0012 issued, emailed to charl.spurgon@example.test, added to January statement'
+      : undefined,
+    billingContacts: billingMissing ? [] : undefined,
   }
 }
 
@@ -98,11 +107,38 @@ export function SessionPreviewPage() {
   const startStep: WrapUpStep = requestedStep === 'note' || requestedStep === 'feedback' || requestedStep === 'todos' || requestedStep === 'summary'
     ? requestedStep
     : 'invoice'
+  const billingMissing = params.get('billing') === 'missing'
+  const confirmed = params.get('confirmed') === '1' || startStep === 'summary'
   const showDialog = params.get('dialog') !== '0'
   const showQueue = params.get('queue') === '1'
   const [dialogOpen, setDialogOpen] = useState(showDialog && !showQueue)
   const [queueOpen, setQueueOpen] = useState(showQueue)
+  const [notices, setNotices] = useState<AppNotice[]>(
+    billingMissing && !confirmed
+      ? [{ id: 'wrap-up-billing', message: "Charl Spurgon's billing details are incomplete. Add them to confirm this invoice.", tone: 'warning' }]
+      : [],
+  )
   const [drawerOpen, setDrawerOpen] = useState(true)
+
+  useEffect(() => {
+    const handleNotice = (event: Event) => {
+      const notice = (event as CustomEvent<AppNotice>).detail
+      if (!notice?.message) return
+      const id = notice.id ?? createAppNoticeId()
+      setNotices((current) => [...current.filter((item) => item.id !== id), { ...notice, id }].slice(-4))
+    }
+    const handleDismiss = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id
+      if (!id) return
+      setNotices((current) => current.filter((item) => item.id !== id))
+    }
+    window.addEventListener(appNoticeEventName, handleNotice)
+    window.addEventListener('allidesk:notice-dismiss', handleDismiss)
+    return () => {
+      window.removeEventListener(appNoticeEventName, handleNotice)
+      window.removeEventListener('allidesk:notice-dismiss', handleDismiss)
+    }
+  }, [])
   const current = previewSessions[2]
   const displayed = useMemo(() => getDisplayedSessionStatus({
     sessionStatus: current.sessionStatus,
@@ -137,11 +173,11 @@ export function SessionPreviewPage() {
           actions={(
             <div className="topbar-actions">
               <AppNoticeStack
-                notices={[]}
+                notices={notices}
                 firstName="Lebo"
                 timeZone="Africa/Johannesburg"
                 showGreeting
-                onDismissNotice={() => undefined}
+                onDismissNotice={(id) => setNotices((current) => current.filter((notice) => notice.id !== id))}
               />
             </div>
           )}
@@ -219,7 +255,7 @@ export function SessionPreviewPage() {
 
       {dialogOpen && (
         <SessionWrapUpWizard
-          preview={previewFixture(startStep)}
+          preview={previewFixture(startStep, billingMissing, confirmed)}
           onClose={() => setDialogOpen(false)}
         />
       )}
