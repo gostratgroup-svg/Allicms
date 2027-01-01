@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CloseIcon } from './icons'
+import { CloseButton } from './CloseButton'
 import {
   STAFF_GREETING_DISMISS_KEY,
   formatStaffGreeting,
@@ -34,9 +34,9 @@ export function StaffGreeting({ firstName, timeZone }: StaffGreetingProps) {
         <strong>{greeting}</strong>
         <p>{motivation}</p>
       </div>
-      <button
-        type="button"
-        aria-label="Dismiss greeting"
+      <CloseButton
+        size="sm"
+        label="Dismiss greeting"
         title="Dismiss"
         onClick={() => {
           try {
@@ -46,9 +46,7 @@ export function StaffGreeting({ firstName, timeZone }: StaffGreetingProps) {
           }
           setDismissed(true)
         }}
-      >
-        <CloseIcon size={14} />
-      </button>
+      />
     </aside>
   )
 }

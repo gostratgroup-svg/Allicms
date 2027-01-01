@@ -768,7 +768,13 @@
   font-weight: 500;
 }
 
-.patients-feedback-chip button,
+.patients-feedback-chip .close-button {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+}
+
 .patients-feedback-add-contact,
 .patients-history-expand {
   border: 0;

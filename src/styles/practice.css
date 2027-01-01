@@ -712,9 +712,8 @@
   font-size: var(--font-size-card-title);
 }
 
-.practice-brand-preview-modal-header .ui-icon-action {
-  font-size: 1.3rem;
-  line-height: 1;
+.practice-brand-preview-modal-header .close-button {
+  flex: 0 0 auto;
 }
 
 .practice-brand-preview-modal-body {

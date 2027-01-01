@@ -5,7 +5,8 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon, TrashIcon } from '../components/icons'
-import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
+import { CloseButton } from '../components/CloseButton'
+import { Button, Card, StatusBadge } from '../components/ui'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { PATIENT_EMAIL_HELPER_TEXT, isValidEmailAddress } from '../lib/notifications/bookingContact'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -2352,7 +2353,7 @@ export function BookingsPage() {
           <section className="practice-side-panel practice-booking-panel" role="dialog" aria-modal="true" aria-label={selectedBooking ? 'Edit booking' : 'New booking'}>
             <div className="modal-header">
               <div><h2>{selectedBooking ? 'Edit Booking' : 'New Booking'}</h2></div>
-              <ModalCloseButton label="Close booking editor" onClick={closeBookingEditor} disabled={saving || savingInlinePatient} />
+              <CloseButton label="Close booking editor" onClick={closeBookingEditor} disabled={saving || savingInlinePatient} />
             </div>
             <div className="modal-body booking-editor-stack">
           <Card className="practice-profile-form-card">
@@ -2680,7 +2681,7 @@ export function BookingsPage() {
           <section className="practice-side-panel practice-session-panel" role="dialog" aria-modal="true" aria-label="Session workspace">
             <div className="modal-header">
               <div><p>Session</p><h2>Session Workspace</h2></div>
-              <ModalCloseButton
+              <CloseButton
                 className="session-panel-close"
                 label="Close session workspace"
                 onClick={() => closeSessionPanel()}

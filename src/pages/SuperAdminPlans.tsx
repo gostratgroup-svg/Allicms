@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
-import { Button, Card, ModalCloseButton, StatusBadge } from '../components/ui'
+import { CloseButton } from '../components/CloseButton'
+import { Button, Card, StatusBadge } from '../components/ui'
+import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import {
   assignSuperAdminPracticePlan,
@@ -176,6 +178,7 @@ function EditPlanModal({
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
+  useEscapeToClose(onClose)
   const [planName, setPlanName] = useState(plan.plan_name)
   const [description, setDescription] = useState(plan.description ?? '')
   const [priceMonthly, setPriceMonthly] = useState(plan.price_monthly == null ? '' : String(plan.price_monthly))
@@ -219,7 +222,7 @@ function EditPlanModal({
             <p>Plans</p>
             <h2>Edit {plan.plan_name}</h2>
           </div>
-          <ModalCloseButton label="Close edit plan" onClick={onClose} />
+          <CloseButton label="Close edit plan" onClick={onClose} />
         </div>
         <form onSubmit={(event) => void handleSubmit(event)}>
           <div className="modal-body super-admin-form-grid">
