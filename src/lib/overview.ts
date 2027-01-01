@@ -1,4 +1,4 @@
-import type { Database } from './database.types'
+import type { Database } from './database.types.ts'
 
 type PatientNameFields = Pick<Database['public']['Tables']['patients']['Row'], 'first_name' | 'last_name' | 'preferred_name'>
 type InvoiceLike = Pick<
@@ -101,6 +101,27 @@ export function isReceivableInvoice(invoice: InvoiceLike) {
 
 export function isOverdueInvoice(invoice: InvoiceLike, todayKey: string) {
   return isReceivableInvoice(invoice) && Boolean(invoice.due_date) && invoice.due_date! < todayKey
+}
+
+export function daysPastDue(dueDate: string | null | undefined, todayKey: string) {
+  if (!dueDate || dueDate >= todayKey) return 0
+  const due = Date.parse(`${dueDate}T12:00:00Z`)
+  const today = Date.parse(`${todayKey}T12:00:00Z`)
+  if (!Number.isFinite(due) || !Number.isFinite(today)) return 0
+  return Math.max(0, Math.round((today - due) / 86_400_000))
+}
+
+export function sortUnpaidInvoices<T extends { due_date: string | null }>(invoices: T[], todayKey: string) {
+  return [...invoices].sort((left, right) => {
+    const leftDays = daysPastDue(left.due_date, todayKey)
+    const rightDays = daysPastDue(right.due_date, todayKey)
+    if (leftDays !== rightDays) return rightDays - leftDays
+    return (left.due_date ?? '9999').localeCompare(right.due_date ?? '9999')
+  })
+}
+
+export function overdueBadgeTone(days: number): 'warning' | 'danger' {
+  return days >= 14 ? 'danger' : 'warning'
 }
 
 export function getBookingStatusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {

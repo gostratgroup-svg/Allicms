@@ -9,6 +9,7 @@ import { FinanceIcon, PencilIcon, TrashIcon } from '../components/icons'
 import { RichTextComposer } from '../components/RichTextComposer'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
+import { loadClinicalNoteForSession, saveClinicalNoteComposer, skipProcessNoteForSession } from '../lib/processNotes'
 import type { Database, Json } from '../lib/database.types'
 import { supabase } from '../lib/supabase'
 
@@ -35,7 +36,6 @@ type SessionNoteUpdate = Database['public']['Tables']['session_notes']['Update']
 type PatientHistoryEventInsert = Database['public']['Tables']['patient_history_events']['Insert']
 type PatientHistoryEventRow = Database['public']['Tables']['patient_history_events']['Row']
 type InvoiceRow = Database['public']['Tables']['invoices']['Row']
-type ClinicalEncounterRow = Database['public']['Tables']['clinical_encounters']['Row']
 type ClinicalNoteRow = Database['public']['Tables']['clinical_notes']['Row']
 type ClinicalNoteVersionRow = Database['public']['Tables']['clinical_note_versions']['Row']
 
@@ -1618,38 +1618,12 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     setIsEditingNoteComposer(true)
     setActionError('')
     try {
-      const noteResult = await supabase
-        .from('clinical_notes')
-        .select('*')
-        .eq('tenant_id', activeTenant.id)
-        .eq('session_id', selectedSession.id)
-        .eq('note_type', kind)
-        .is('deleted_at', null)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (noteResult.error) throw new Error(noteResult.error.message)
-
-      const note = noteResult.data as ClinicalNoteRow | null
-      if (!note) return
-      setClinicalNote(note)
+      const loaded = await loadClinicalNoteForSession(supabase, activeTenant.id, selectedSession.id, kind)
+      if (!loaded.note) return
+      setClinicalNote(loaded.note)
       setIsEditingNoteComposer(false)
-
-      const versionQuery = supabase
-        .from('clinical_note_versions')
-        .select('*')
-        .eq('tenant_id', activeTenant.id)
-        .eq('clinical_note_id', note.id)
-        .is('deleted_at', null)
-        .order('version_number', { ascending: false })
-        .limit(1)
-      const versionResult = note.latest_version_id
-        ? await versionQuery.eq('id', note.latest_version_id).maybeSingle()
-        : await versionQuery.maybeSingle()
-      if (versionResult.error) throw new Error(versionResult.error.message)
-      const version = versionResult.data as ClinicalNoteVersionRow | null
-      setClinicalNoteVersion(version)
-      setClinicalNoteBody(version?.free_text_content ?? '')
+      setClinicalNoteVersion(loaded.version)
+      setClinicalNoteBody(loaded.body)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Clinical note could not be loaded.')
     } finally {
@@ -1672,98 +1646,23 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     setActionError('')
     setSuccessMessage('')
     try {
-      let noteId = clinicalNote?.id ?? null
-      let versionId = clinicalNoteVersion?.id ?? null
-
-      if (!noteId || !versionId) {
-        const encounterResult = await supabase
-          .from('clinical_encounters')
-          .select('*')
-          .eq('tenant_id', activeTenant.id)
-          .eq('session_id', selectedSession.id)
-          .is('deleted_at', null)
-          .order('created_at', { ascending: true })
-          .limit(1)
-          .maybeSingle()
-        if (encounterResult.error) throw new Error(encounterResult.error.message)
-
-        let encounter = encounterResult.data as ClinicalEncounterRow | null
-        if (!encounter) {
-          const createdEncounter = await supabase
-            .from('clinical_encounters')
-            .insert({
-              tenant_id: activeTenant.id,
-              patient_id: selectedPatient.id,
-              booking_id: selectedBooking.id,
-              session_id: selectedSession.id,
-              responsible_therapist_profile_id: selectedSession.therapist_profile_id,
-              practice_location_id: selectedSession.practice_location_id,
-              encounter_type: 'session',
-              encounter_status: selectedSession.session_status === 'completed' ? 'completed' : 'in_progress',
-              clinical_visibility: 'internal',
-              occurred_at: selectedSession.actual_start_at ?? selectedSession.scheduled_start_at,
-              started_at: selectedSession.actual_start_at,
-              ended_at: selectedSession.actual_end_at,
-              metadata: {},
-              created_by_profile_id: profile?.id ?? null,
-              updated_by_profile_id: profile?.id ?? null,
-            })
-            .select()
-            .single()
-          if (createdEncounter.error) throw new Error(createdEncounter.error.message)
-          encounter = createdEncounter.data as ClinicalEncounterRow
-        }
-
-        const createResult = await supabase.rpc('create_clinical_note_draft', {
-          target_tenant_id: activeTenant.id,
-          target_patient_id: selectedPatient.id,
-          clinical_encounter_id_input: encounter.id,
-          note_type_input: activeNoteComposer,
-          note_title_input: activeNoteComposer === 'session_feedback' ? 'Session Feedback' : 'Process Note',
-          free_text_content_input: clinicalNoteBody.trim(),
-          structured_content_input: {},
-          clinical_visibility_input: activeNoteComposer === 'session_feedback' ? 'patient_facing' : 'internal',
-          patient_visible_allowed_input: activeNoteComposer === 'session_feedback',
-          is_restricted_input: false,
-          idempotency_key_input: `session-note-${selectedSession.id}-${activeNoteComposer}`,
-        })
-        if (createResult.error) throw new Error(createResult.error.message)
-        noteId = createResult.data?.[0]?.clinical_note_id ?? null
-        versionId = createResult.data?.[0]?.clinical_note_version_id ?? null
-      } else {
-        const saveResult = await supabase.rpc('save_clinical_note_free_text_draft', {
-          target_note_version_id: versionId,
-          free_text_content_input: clinicalNoteBody.trim(),
-          idempotency_key_input: `session-note-save-${versionId}-${Date.now()}`,
-        })
-        if (saveResult.error) throw new Error(saveResult.error.message)
-      }
-
-      if (!noteId || !versionId) throw new Error('The clinical note could not be verified after saving.')
-      if (finalise) {
-        const finaliseResult = await supabase.rpc('finalise_clinical_note_version', { target_note_version_id: versionId })
-        if (finaliseResult.error) throw new Error(finaliseResult.error.message)
-      }
-
-      const refreshedResult = await supabase
-        .from('clinical_notes')
-        .select('*')
-        .eq('id', noteId)
-        .eq('tenant_id', activeTenant.id)
-        .single()
-      if (refreshedResult.error) throw new Error(refreshedResult.error.message)
-      const refreshedNote = refreshedResult.data as ClinicalNoteRow
-      setClinicalNote(refreshedNote)
+      const saved = await saveClinicalNoteComposer({
+        supabase,
+        tenantId: activeTenant.id,
+        session: selectedSession,
+        booking: selectedBooking,
+        patient: selectedPatient,
+        noteType: activeNoteComposer,
+        body: clinicalNoteBody,
+        existingNote: clinicalNote,
+        existingVersion: clinicalNoteVersion,
+        profileId: profile?.id ?? null,
+        finalise,
+      })
+      setClinicalNote(saved.note)
       if (activeNoteComposer === 'process_note') setHasSavedProcessNote(true)
-      const refreshedVersionResult = await supabase
-        .from('clinical_note_versions')
-        .select('*')
-        .eq('id', versionId)
-        .eq('tenant_id', activeTenant.id)
-        .single()
-      if (refreshedVersionResult.error) throw new Error(refreshedVersionResult.error.message)
-      setClinicalNoteVersion(refreshedVersionResult.data as ClinicalNoteVersionRow)
-      onClinicalNoteChange?.(refreshedNote)
+      setClinicalNoteVersion(saved.version)
+      onClinicalNoteChange?.(saved.note)
       setIsEditingNoteComposer(false)
       setSuccessMessage(finalise
         ? 'Clinical note completed.'
@@ -1784,47 +1683,16 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
     setActionError('')
     setSuccessMessage('')
     try {
-      const savedNoteResult = await supabase
-        .from('clinical_notes')
-        .select('id')
-        .eq('tenant_id', activeTenant.id)
-        .eq('session_id', selectedSession.id)
-        .eq('note_type', 'process_note')
-        .is('deleted_at', null)
-        .limit(1)
-        .maybeSingle()
-      if (savedNoteResult.error) throw new Error(savedNoteResult.error.message)
-      if (savedNoteResult.data) {
+      const skipResult = await skipProcessNoteForSession({
+        supabase,
+        tenantId: activeTenant.id,
+        session: selectedSession,
+        profileId: profile?.id ?? null,
+      })
+      if (skipResult === 'saved') {
         setHasSavedProcessNote(true)
         setSuccessMessage('Process Note is already saved.')
         return
-      }
-
-      const existingSkipResult = await supabase
-        .from('session_notes')
-        .select('id')
-        .eq('tenant_id', activeTenant.id)
-        .eq('session_id', selectedSession.id)
-        .eq('note_type', 'other')
-        .is('deleted_at', null)
-        .contains('metadata', { task_type: 'process_note', disposition: 'skipped' })
-        .limit(1)
-        .maybeSingle()
-      if (existingSkipResult.error) throw new Error(existingSkipResult.error.message)
-
-      if (!existingSkipResult.data) {
-        const insertResult = await supabase.from('session_notes').insert({
-          tenant_id: activeTenant.id,
-          session_id: selectedSession.id,
-          note_type: 'other',
-          visibility: 'internal',
-          title: 'Process Note',
-          body: 'Process Note explicitly skipped.',
-          metadata: { task_type: 'process_note', disposition: 'skipped' },
-          created_by_profile_id: profile?.id ?? null,
-          updated_by_profile_id: profile?.id ?? null,
-        } satisfies SessionNoteInsert)
-        if (insertResult.error) throw new Error(insertResult.error.message)
       }
 
       await createPatientHistory(selectedSession, 'process_note_skipped', selectedSession.id)

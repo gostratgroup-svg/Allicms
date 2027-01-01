@@ -8,6 +8,14 @@ import { CloseIcon, FinanceIcon } from '../components/icons'
 import { Button, Card, ModalCloseButton, SearchBar, StatusBadge } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
+import {
+  confirmableInvoiceStatuses,
+  editableInvoiceStatuses,
+  getInvoiceDraftForm,
+  getInvoiceLineDraft,
+  validateInvoiceLineDraft,
+  validateInvoiceReadyToConfirm,
+} from '../lib/invoiceConfirm'
 import { buildFinancialPdfFile } from '../lib/financePdf'
 import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename } from '../lib/invoicePdf'
 import { createSignedDocumentUrl, uploadDocumentFile } from '../lib/storageDocuments'
@@ -138,8 +146,8 @@ type PaymentForm = {
   allocations: AllocationDraft[]
 }
 
-const editableStatuses = ['draft', 'review_required', 'ready_to_confirm']
-const confirmableStatuses = ['draft', 'ready_to_confirm']
+const editableStatuses = editableInvoiceStatuses
+const confirmableStatuses = confirmableInvoiceStatuses
 const voidableStatuses = ['draft', 'review_required', 'ready_to_confirm', 'confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'overdue']
 const immutableStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'cancelled', 'voided', 'written_off']
 const officialInvoiceStatuses = ['confirmed', 'issued', 'awaiting_payment', 'partially_paid', 'paid', 'overdue', 'written_off']
@@ -687,61 +695,15 @@ function getDraftContextWarnings(item: DraftQueueItem) {
 }
 
 function validateLineDraft(draft: LineDraft) {
-  if (!draft.procedure_name.trim()) return 'Procedure name is required.'
-  const quantity = toNumber(draft.quantity)
-  const unitPrice = toMoneyNumber(draft.unit_price)
-  const discount = toMoneyNumber(draft.discount_amount)
-  const adjustment = toMoneyNumber(draft.adjustment_amount)
-  const taxRate = toNumber(draft.tax_rate)
-  const order = Math.round(toNumber(draft.line_order))
-  if (quantity <= 0) return 'Quantity must be greater than zero.'
-  if (unitPrice < 0) return 'Unit price cannot be negative.'
-  if (discount < 0) return 'Discount cannot be negative.'
-  if (adjustment < 0) return 'Adjustment cannot be negative.'
-  if (taxRate < 0 || taxRate > 100) return 'Tax rate must be between 0 and 100.'
-  if (order <= 0) return 'Line order must be greater than zero.'
-  if (discount > quantity * unitPrice + adjustment) return 'Discount cannot be larger than the line amount.'
-  if (draft.id && !draft.change_reason.trim()) return 'Change reason is required when editing a draft invoice line.'
-  return ''
+  return validateInvoiceLineDraft(draft)
 }
 
 function validateReadyToConfirm(detail: InvoiceDetail | null, form: InvoiceDraftForm, drafts: LineDraft[]) {
-  if (!detail) return 'Invoice details are still loading.'
-  const invoice = detail.invoice
-  if (!editableStatuses.includes(invoice.invoice_status)) return 'Only draft invoices can be prepared for confirmation.'
-  if (invoice.reconciliation_required) return 'Resolve reconciliation before confirming this invoice.'
-  if (!form.due_date) return 'Due date is required.'
-  if (toNumber(form.payment_terms_days, -1) < 0) return 'Payment terms must be zero or more days.'
-  if (!invoice.currency_code || invoice.currency_code.length !== 3) return 'Invoice currency is required.'
-  if (!form.patient_full_name.trim()) return 'Recipient patient name is required.'
-  if (!form.responsible_party_name.trim() && !form.billing_email.trim()) return 'Responsible party or billing email is required.'
-  if (!form.practice_name.trim() && !form.therapist_name.trim()) return 'Issuer practice or therapist name is required.'
-  if (!form.practice_email.trim() && !form.practice_phone.trim()) return 'Issuer contact details are required.'
-  if (!detail.issuerSnapshot?.bank_name || !detail.issuerSnapshot.bank_account_number) return 'Invoice banking snapshot requires review before confirmation.'
-  if (!drafts.length) return 'At least one invoice line is required.'
-  const invalidLine = drafts.find((draft) => validateLineDraft(draft))
-  if (invalidLine) return validateLineDraft(invalidLine)
-  if (invoice.total_amount < 0 || invoice.balance_due < 0) return 'Invoice totals require review before confirmation.'
-  return ''
+  return validateInvoiceReadyToConfirm(detail, form, drafts)
 }
 
 function getInitialLineDraft(line?: InvoiceLineRow, order = 1): LineDraft {
-  return {
-    id: line?.id,
-    procedure_name: line?.procedure_name ?? '',
-    procedure_code: line?.procedure_code ?? '',
-    description: line?.description ?? '',
-    service_date: line?.service_date ?? '',
-    icd10_code: line?.icd10_code ?? '',
-    quantity: String(line?.quantity ?? 1),
-    unit_price: String(line?.unit_price ?? 0),
-    discount_amount: String(line?.discount_amount ?? 0),
-    adjustment_amount: String(line?.adjustment_amount ?? 0),
-    tax_rate: String(line?.tax_rate ?? 0),
-    line_order: String(line?.line_order ?? order),
-    change_reason: line?.change_reason ?? '',
-    deleted_at: line?.deleted_at,
-  }
+  return getInvoiceLineDraft(line, order)
 }
 
 function hasMeaningfulLineChanges(line: InvoiceLineRow | undefined, draft: LineDraft) {
@@ -761,29 +723,7 @@ function hasMeaningfulLineChanges(line: InvoiceLineRow | undefined, draft: LineD
 }
 
 function getEmptyInvoiceForm(detail: InvoiceDetail | null): InvoiceDraftForm {
-  const invoice = detail?.invoice
-  const party = detail?.partySnapshot
-  const issuer = detail?.issuerSnapshot
-  return {
-    due_date: invoice?.due_date ?? '',
-    payment_terms_days: String(invoice?.payment_terms_days ?? 7),
-    invoice_notes: getMetadataText(invoice?.metadata ?? {}, 'invoice_notes'),
-    manual_edit_reason: invoice?.manual_edit_reason ?? '',
-    patient_full_name: party?.patient_full_name ?? '',
-    responsible_party_name: party?.responsible_party_name ?? '',
-    relationship_to_patient: party?.relationship_to_patient ?? '',
-    billing_email: party?.billing_email ?? '',
-    billing_phone: party?.billing_phone ?? '',
-    billing_address: formatJsonAddress(party?.billing_address ?? {}),
-    organisation_name: party?.organisation_name ?? '',
-    practice_name: issuer?.practice_trading_name || issuer?.practice_legal_name || '',
-    practice_email: issuer?.practice_email ?? '',
-    practice_phone: issuer?.practice_phone ?? '',
-    therapist_name: issuer?.therapist_name ?? '',
-    therapist_practice_number: issuer?.therapist_practice_number ?? '',
-    payment_instructions: issuer?.payment_instructions ?? '',
-    invoice_footer: issuer?.invoice_footer ?? '',
-  }
+  return getInvoiceDraftForm(detail)
 }
 
 type FinancePageProps = {
