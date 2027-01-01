@@ -11,6 +11,9 @@ import { PATIENT_EMAIL_HELPER_TEXT, isValidEmailAddress } from '../lib/notificat
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSkippedProcessNote } from '../lib/processNotes'
+import { getPracticeTimeZone } from '../lib/overview'
+import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus'
+import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
 import { SessionsPage } from './Sessions'
@@ -700,6 +703,8 @@ function formFromBooking(booking: BookingRow | null, note: BookingNoteRow | null
 
 export function BookingsPage() {
   const { activeTenant, profile, user } = useAuth()
+  const now = useNow()
+  const practiceTimeZone = getPracticeTimeZone(activeTenant?.time_zone)
   const authorization = useAuthorization()
   const [searchParams, setSearchParams] = useSearchParams()
   const canManageBookings = authorization.hasPermission('tenant.bookings.manage')
@@ -2180,13 +2185,21 @@ export function BookingsPage() {
                     const isCompletedSession = linkedSession?.session_status === 'completed'
                     const isBillableSession = Boolean(linkedSession && billableSessionIds.has(linkedSession.id))
                     const financeFlag = financeFlagByPatientId.get(booking.patient_id) ?? null
-                    const isElapsedBooking = Boolean(booking.end_at && new Date(booking.end_at).getTime() < Date.now())
+                    const isElapsedBooking = hasSessionEnded(booking.end_at, now, practiceTimeZone)
                     const isPostSessionTime = Boolean(
                       linkedSession
                       && isElapsedBooking
                       && !['cancelled', 'no_show'].includes(linkedSession.session_status)
                       && !['cancelled', 'no_show'].includes(booking.booking_status),
                     )
+                    const displayedStatus = getDisplayedSessionStatus({
+                      sessionStatus: linkedSession?.session_status,
+                      bookingStatus: booking.booking_status,
+                      startAt: booking.start_at,
+                      endAt: booking.end_at,
+                      now,
+                      timeZone: practiceTimeZone,
+                    })
                     const isPastOrCompleted = isCompletedSession
                       || booking.booking_status === 'completed'
                       || (isElapsedBooking && booking.booking_status !== 'cancelled' && booking.booking_status !== 'no_show')
@@ -2210,7 +2223,7 @@ export function BookingsPage() {
                       : booking.booking_status === 'no_show'
                         ? 'No show'
                         : null
-                    const accessibleStatusLabel = isCompletedSession ? 'Completed' : terminalStatusLabel ?? formatLabel(booking.booking_status)
+                    const accessibleStatusLabel = displayedStatus.label
                     const renderedMinutes = Math.round((height / calendarHourHeight) * 60)
                     const density = renderedMinutes < 30
                       ? 'single-line'
@@ -2365,7 +2378,14 @@ export function BookingsPage() {
                 <div><span>Start</span><strong>{formatDateTime(selectedBooking.start_at)}</strong></div>
                 <div><span>End</span><strong>{formatDateTime(selectedBooking.end_at)}</strong></div>
                 <div><span>Duration</span><strong>{selectedBooking.duration_minutes ?? 0} min</strong></div>
-                <div><span>Status</span><strong>{formatLabel(selectedBooking.booking_status)}</strong></div>
+                <div><span>Status</span><strong>{getDisplayedSessionStatus({
+                  sessionStatus: sessionStatuses.find((session) => session.booking_id === selectedBooking.id)?.session_status,
+                  bookingStatus: selectedBooking.booking_status,
+                  startAt: selectedBooking.start_at,
+                  endAt: selectedBooking.end_at,
+                  now,
+                  timeZone: practiceTimeZone,
+                }).label}</strong></div>
                 <div><span>Type</span><strong>{formatLabel(selectedBooking.booking_type)}</strong></div>
                 <div><span>Source</span><strong>{formatLabel(selectedBooking.booking_source)}</strong></div>
                 <div><span>Mode</span><strong>{formatLabel(selectedBooking.appointment_mode)}</strong></div>
