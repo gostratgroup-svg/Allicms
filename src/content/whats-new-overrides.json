@@ -313,5 +313,16 @@
       "Use Edit on a line item only while the invoice is still a draft."
     ],
     "area": "Finance"
+  },
+  "53": {
+    "title": "You can now import existing patients from a spreadsheet",
+    "description": "A practice moving to AlliDesk can add its current patients in one go. Each patient still confirms their details and signs consent on Patient Link.",
+    "steps": [
+      "Open Patients and click Import patients.",
+      "Download the template, fill in the patient details, then upload the file.",
+      "Check any rows with errors or likely duplicates, then import.",
+      "Send Patient Link emails now, or later from each Patient File."
+    ],
+    "area": "Patients"
   }
 }
