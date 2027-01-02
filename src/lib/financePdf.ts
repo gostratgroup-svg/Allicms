@@ -213,18 +213,20 @@ function buildInvoicePages(definition: PdfDefinition) {
         556,
         8,
       )
-      drawColumn(
-        'PATIENT',
-        328,
-        (layout.patientLines ?? []).filter(Boolean).map((text, index) => ({
-          text,
-          size: index === 0 ? 8 : 7,
-          font: index === 0 ? 'F2' : 'F1',
-        })),
-        18,
-        618,
-        5,
-      )
+      if (layout.patientLines?.length) {
+        drawColumn(
+          'PATIENT',
+          328,
+          layout.patientLines.filter(Boolean).map((text, index) => ({
+            text,
+            size: index === 0 ? 8 : 7,
+            font: index === 0 ? 'F2' : 'F1',
+          })),
+          18,
+          618,
+          5,
+        )
+      }
       if (layout.medicalAidLines?.length) {
         drawColumn(
           'MEDICAL AID',
