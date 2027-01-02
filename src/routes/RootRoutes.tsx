@@ -8,6 +8,7 @@ import ResetPassword from '../pages/ResetPassword'
 import { LayoutPreviewPage } from '../pages/LayoutPreview'
 import { OverviewPreviewPage } from '../pages/OverviewPreview'
 import { PatientFilePreviewPage } from '../pages/PatientFilePreview'
+import { PatientImportPreviewPage } from '../pages/PatientImportPreview'
 import { PatientLinkPreviewPage } from '../pages/PatientLinkPreview'
 import { ResourcesPreviewPage } from '../pages/Resources'
 import { OnboardingPreviewPage } from '../pages/OnboardingPreview'
@@ -24,6 +25,7 @@ function AuthenticatedAppRoutes() {
       {import.meta.env.DEV && <Route path="/overview-preview" element={<OverviewPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/layout-preview" element={<LayoutPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/patients-preview" element={<PatientFilePreviewPage />} />}
+      {import.meta.env.DEV && <Route path="/patients-import-preview" element={<PatientImportPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/resources-preview" element={<ResourcesPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/session-preview" element={<SessionPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/onboarding-preview" element={<OnboardingPreviewPage />} />}

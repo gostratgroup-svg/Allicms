@@ -4,6 +4,7 @@ import {
   emptyOnboardingAnswers,
   intakeSubmitPayload,
   onboardingSteps,
+  onboardingWelcomeCopy,
   validateOnboardingStep,
 } from './patientLinkOnboardingFlow.ts'
 
@@ -44,6 +45,19 @@ test('the single consent tick still submits the POPIA acknowledgement', () => {
   assert.equal(payload.popia_accepted, true)
   assert.equal(payload.signed_by_name, 'Charl Spurgon')
   assert.equal(payload.signature_png, answers.signature_png)
+})
+
+test('imported patients still confirm details and keep the consent step', () => {
+  assert.deepEqual(
+    onboardingSteps({ detailsSubmitted: false, forms: [] }),
+    ['welcome', 'about', 'contact', 'address', 'medical', 'guardian', 'consent', 'review'],
+  )
+  assert.equal(onboardingWelcomeCopy(true).startLabel, 'Confirm details')
+  assert.match(onboardingWelcomeCopy(true).body, /already added your information/)
+  const answers = emptyOnboardingAnswers()
+  answers.popia_accepted = true
+  answers.signed_by_name = 'Charl Spurgon'
+  assert.equal(validateOnboardingStep('consent', answers), 'Please sign in the signature box.')
 })
 
 test('choosing Myself submits the patient as the responsible person', () => {

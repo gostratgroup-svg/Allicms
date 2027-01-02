@@ -134,6 +134,11 @@ const intakeForm: PatientLinkIntake = {
   guardian: { full_name: 'Alex Spurgon', relationship_to_patient: 'spouse', email: 'alex.spurgon@example.test', phone: '021 555 0102' },
 }
 
+const confirmIntake: PatientLinkIntake = {
+  ...intakeForm,
+  details_prefilled: true,
+}
+
 const completedIntake: PatientLinkIntake = {
   ...intakeForm,
   requires_intake: false,
@@ -162,7 +167,7 @@ export function PatientLinkPreviewPage() {
         logoSrc,
       }
     }
-    if (state === 'form') {
+    if (state === 'confirm' || state === 'form') {
       return {
         context: {
           access_state: 'active',
@@ -170,7 +175,7 @@ export function PatientLinkPreviewPage() {
           branding,
         },
         portalData,
-        intake: intakeForm,
+        intake: state === 'confirm' ? confirmIntake : intakeForm,
         sessionToken: 'preview-session',
         publicIdentifier: 'preview-patient',
         logoSrc,

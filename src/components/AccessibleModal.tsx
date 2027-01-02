@@ -8,11 +8,12 @@ type AccessibleModalProps = {
   children: ReactNode
   className?: string
   closeDisabled?: boolean
+  closeLabel?: string
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function AccessibleModal({ title, eyebrow, onClose, children, className = '', closeDisabled = false }: AccessibleModalProps) {
+export function AccessibleModal({ title, eyebrow, onClose, children, className = '', closeDisabled = false, closeLabel = 'Close to-do' }: AccessibleModalProps) {
   const titleId = useId()
   const dialogRef = useRef<HTMLElement>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
@@ -79,7 +80,7 @@ export function AccessibleModal({ title, eyebrow, onClose, children, className =
             {eyebrow && <p>{eyebrow}</p>}
             <h2 id={titleId}>{title}</h2>
           </div>
-          <CloseButton label="Close to-do" disabled={closeDisabled} onClick={onClose} />
+          <CloseButton label={closeLabel} disabled={closeDisabled} onClick={onClose} />
         </header>
         <div className="overview-todo-modal-body">{children}</div>
       </section>

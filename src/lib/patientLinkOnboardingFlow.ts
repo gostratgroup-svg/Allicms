@@ -96,6 +96,65 @@ export function emptyOnboardingAnswers(): PatientLinkOnboardingAnswers {
   }
 }
 
+export function onboardingWelcomeCopy(confirmDetails = false) {
+  if (confirmDetails) {
+    return {
+      titleSuffix: 'please confirm your details',
+      body: 'The practice already added your information. Check it, correct anything that is wrong, then sign the consent. It takes about 3 minutes.',
+      startLabel: 'Confirm details',
+    }
+  }
+  return {
+    titleSuffix: '',
+    body: "Let's get all your details ready before we get going. It takes about 3 minutes.",
+    startLabel: 'Start',
+  }
+}
+
+export function onboardingStepTitle(
+  step: PatientLinkOnboardingStepId,
+  forms: PatientLinkOnboardingForm[],
+  confirmDetails = false,
+) {
+  if (step === 'about') return confirmDetails ? 'Please confirm what we should call you' : 'What should we call you?'
+  if (step === 'contact') return confirmDetails ? 'Please confirm how the practice can reach you' : 'How can the practice reach you?'
+  if (step === 'address') return confirmDetails ? 'Please confirm where you live' : 'Where do you live?'
+  if (step === 'medical') return confirmDetails ? 'Please confirm your medical aid details' : 'Do you have medical aid?'
+  if (step === 'guardian') return confirmDetails ? 'Please confirm who is responsible for accounts' : 'Who is responsible for accounts?'
+  if (step === 'consent') return 'A quick consent before we finish'
+  if (step === 'review') return confirmDetails ? 'Please confirm this all looks right' : 'Does this all look right?'
+  if (step.startsWith('form:')) return forms.find((form) => `form:${form.form_id}` === step)?.name ?? 'A few more questions'
+  return 'Welcome'
+}
+
+export function onboardingStepHelp(
+  step: PatientLinkOnboardingStepId,
+  forms: PatientLinkOnboardingForm[],
+  confirmDetails = false,
+) {
+  if (step === 'about') {
+    return confirmDetails
+      ? 'These details were added by the practice. Change anything that is wrong.'
+      : 'We’ll use this name on your file. Your date of birth helps the practice prepare.'
+  }
+  if (step === 'contact') return 'These details are already filled in if the practice has them. Change anything that is out of date.'
+  if (step === 'address') {
+    return confirmDetails
+      ? 'Check the address the practice has on file. This stays with the practice for care and billing.'
+      : 'This stays with the practice for care and billing.'
+  }
+  if (step === 'medical') return 'If you have medical aid, we’ll ask for the scheme details next.'
+  if (step === 'guardian') return 'Choose yourself if you look after your own account.'
+  if (step === 'consent') return 'Tick the consent box, type your full name, then sign in the box.'
+  if (step === 'review') {
+    return confirmDetails
+      ? 'You can edit any section before you sign and submit.'
+      : 'You can edit any section before you submit.'
+  }
+  if (step.startsWith('form:')) return forms.find((form) => `form:${form.form_id}` === step)?.description || 'Please complete these questions so the practice can prepare.'
+  return ''
+}
+
 export function onboardingSteps(options: {
   detailsSubmitted?: boolean
   forms?: PatientLinkOnboardingForm[]

@@ -25,6 +25,7 @@ import {
   type PatientWorkspaceSection,
 } from '../lib/patientCaseManagement'
 import { FinancePage } from './Finance'
+import { PatientImportPanel } from './PatientImportPanel'
 
 type PatientRow = Database['public']['Tables']['patients']['Row']
 type PatientInsert = Database['public']['Tables']['patients']['Insert']
@@ -1482,6 +1483,20 @@ export function PatientsPage() {
             ))}
           </select>
         </label>
+        <PatientImportPanel
+          tenantId={activeTenant?.id}
+          canImport={canEditPatients}
+          existingPatients={patients.map((patient) => ({
+            id: patient.id,
+            first_name: patient.first_name,
+            last_name: patient.last_name,
+            date_of_birth: patient.date_of_birth,
+            id_number: patient.id_number,
+            email: patient.email,
+            patient_number: patient.patient_number,
+          }))}
+          onImported={() => window.location.reload()}
+        />
       </div>
 
       <div className="practice-locations-layout patients-engine-layout">
