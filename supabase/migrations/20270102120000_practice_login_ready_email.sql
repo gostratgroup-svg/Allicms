@@ -2,6 +2,8 @@
 -- admin finishes onboarding step 1 and sets the first password.
 -- File only. Do not apply this migration to a live Supabase project until approved.
 -- Redeploy notifications-worker after this file is applied.
+-- This version is independent of support-ticket migrations and does not
+-- read or write ticket tables.
 
 create or replace function public.seed_practice_onboarding_email_templates(target_tenant_id uuid)
 returns void

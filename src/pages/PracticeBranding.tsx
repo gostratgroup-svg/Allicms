@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EditableField } from '../components/EditableField'
@@ -623,6 +623,45 @@ export function ReportBrandPreview({ displayName, logoUrl, primary, secondary = 
   )
 }
 
+const BRAND_PREVIEW_NATURAL_WIDTH = 420
+
+function ScaledBrandPreview({ children }: { children: ReactNode }) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  const [frameHeight, setFrameHeight] = useState<number>()
+
+  useEffect(() => {
+    const frame = frameRef.current
+    const inner = innerRef.current
+    if (!frame || !inner) return
+
+    const update = () => {
+      const nextScale = Math.min(1, frame.clientWidth / BRAND_PREVIEW_NATURAL_WIDTH)
+      setScale(nextScale)
+      setFrameHeight(inner.scrollHeight * nextScale)
+    }
+
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(frame)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={frameRef} className="practice-brand-preview-thumb" style={frameHeight ? { height: frameHeight } : undefined}>
+      <div
+        ref={innerRef}
+        className="practice-brand-preview-thumb-inner"
+        style={{ width: BRAND_PREVIEW_NATURAL_WIDTH, transform: `scale(${scale})` }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
 function BrandPreviewIdentity({ displayName, logoUrl, inverse = false }: { displayName: string; logoUrl: string; inverse?: boolean }) {
   return (
     <div className={`practice-brand-preview-identity${inverse ? ' inverse' : ''}`}>
@@ -668,9 +707,15 @@ export function PracticeBrandPreviewGallery({
           <h3>Brand previews</h3>
         </div>
         <div className="practice-brand-template-grid">
-          <InvoiceBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} practiceDetails={practiceDetails} bankDetails={bankDetails} onOpen={() => setExpandedPreview('invoice')} />
-          <EmailBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} onOpen={() => setExpandedPreview('email')} />
-          <ReportBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} onOpen={() => setExpandedPreview('report')} />
+          <ScaledBrandPreview>
+            <InvoiceBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} practiceDetails={practiceDetails} bankDetails={bankDetails} onOpen={() => setExpandedPreview('invoice')} />
+          </ScaledBrandPreview>
+          <ScaledBrandPreview>
+            <EmailBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} onOpen={() => setExpandedPreview('email')} />
+          </ScaledBrandPreview>
+          <ScaledBrandPreview>
+            <ReportBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} onOpen={() => setExpandedPreview('report')} />
+          </ScaledBrandPreview>
         </div>
       </section>
       {expandedPreview && (

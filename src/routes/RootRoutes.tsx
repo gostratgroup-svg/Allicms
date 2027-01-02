@@ -4,6 +4,7 @@ import { AuthProvider } from '../auth/AuthContext'
 import { PatientLinkPortal } from '../pages/PatientLinkPortal'
 import { PracticeOnboardingForm } from '../pages/PracticeOnboardingForm'
 import { SetupBrandingPreviewPage } from '../pages/SetupBrandingPreview'
+import { PracticeBrandingPreviewPage } from '../pages/PracticeBrandingPreview'
 import { StaffInviteForm } from '../pages/StaffInviteForm'
 import ResetPassword from '../pages/ResetPassword'
 import { LayoutPreviewPage } from '../pages/LayoutPreview'
@@ -49,6 +50,7 @@ export function RootRoutes() {
       <Route path="/r/:token" element={<SharedResourcePage />} />
       <Route path="/onboarding/:token" element={<PracticeOnboardingForm />} />
       {import.meta.env.DEV && <Route path="/setup-branding-preview" element={<SetupBrandingPreviewPage />} />}
+      {import.meta.env.DEV && <Route path="/practice-branding-preview" element={<PracticeBrandingPreviewPage />} />}
       <Route path="/staff-invite/:token" element={<StaffInviteForm />} />
       <Route path="/platform" element={<Navigate to="/super-admin" replace />} />
       <Route path="/platform/*" element={<Navigate to="/super-admin" replace />} />

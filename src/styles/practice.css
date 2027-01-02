@@ -88,6 +88,17 @@
   gap: var(--space-3);
 }
 
+.practice-branding-preview-shell {
+  min-height: 100vh;
+  padding: var(--space-6);
+  background: var(--color-bg);
+}
+
+.practice-branding-preview-shell .practice-branding-page {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+
 .practice-communication-page {
   display: grid;
   gap: var(--space-3);
@@ -584,6 +595,22 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
+}
+
+.practice-brand-preview-thumb {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.practice-brand-preview-thumb-inner {
+  transform-origin: top left;
+}
+
+.practice-brand-preview-thumb .practice-brand-template {
+  width: 420px;
+  min-width: 420px;
 }
 
 .practice-brand-template {
