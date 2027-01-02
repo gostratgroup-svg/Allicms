@@ -1,7 +1,45 @@
 {
-  "generatedAt": "2027-01-02T08:12:53.069Z",
+  "generatedAt": "2027-01-02T08:58:17.678Z",
   "source": "git",
   "entries": [
+    {
+      "pr": 56,
+      "mergedAt": "2027-01-02T08:55:52.000Z",
+      "title": "You can now ask AlliDesk for help with a short ticket",
+      "description": "Practice staff can send a short ticket from How it works. The AlliDesk team replies in the same place, and you can see whether the ticket is open, in progress, or resolved.",
+      "steps": [
+        "Open How it works, then Ask AlliDesk. You can also use Ask AlliDesk in the account menu.",
+        "Choose what it is about and how urgent it is.",
+        "Add a short description and click Send ticket.",
+        "Open the ticket later to read the reply from the AlliDesk team."
+      ],
+      "area": "Practice"
+    },
+    {
+      "pr": 54,
+      "mergedAt": "2027-01-02T08:31:31.000Z",
+      "title": "You can now include practice number, ICD-10 and medical aid details on invoices",
+      "description": "Invoices keep the usual AlliDesk layout and now show the practice number, ICD-10 codes, medical aid details when the patient has them, and the banking details that apply.",
+      "steps": [
+        "Open Practice Setup, then Practice Profile, and save the practice number.",
+        "Open Billing to save the payment reference instruction and invoice note.",
+        "Open Therapists & Team if a therapist uses their own practice number or bank account.",
+        "When you wrap up a session, add the ICD-10 codes, then confirm the invoice."
+      ],
+      "area": "Finance"
+    },
+    {
+      "pr": 55,
+      "mergedAt": "2027-01-02T08:17:00.000Z",
+      "title": "You can now open a booking from Overview on the week calendar",
+      "description": "Clicking today’s appointment takes you to that week, with the booking highlighted so it is easy to find.",
+      "steps": [
+        "Open Overview.",
+        "Click a booking under Today’s bookings.",
+        "Bookings opens in Week view on that week, with the appointment highlighted."
+      ],
+      "area": "Bookings"
+    },
     {
       "pr": 53,
       "mergedAt": "2027-01-02T07:58:10.000Z",

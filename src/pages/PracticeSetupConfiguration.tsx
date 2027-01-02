@@ -7,13 +7,14 @@ import { PracticeBillingPage } from './PracticeBilling'
 import { PracticeBrandingPage } from './PracticeBranding'
 import { PracticeFormsPage } from './PracticeForms'
 import { PracticeLocationsPage } from './PracticeLocations'
+import { PracticeAllideskBillingPage } from './PracticeAllideskBilling'
 import { PracticeProfilePage } from './PracticeProfile'
 import { PracticeVatSettings } from './PracticeSetupChecklist'
 import { PracticeTherapistsPage } from './PracticeTherapists'
 import { PasswordSecuritySection } from './Settings'
 import { Tabs } from '../components/ui'
 
-type PracticeSetupSection = 'profile' | 'locations' | 'therapists' | 'branding' | 'forms' | 'banking' | 'billing' | 'services' | 'password'
+type PracticeSetupSection = 'profile' | 'locations' | 'therapists' | 'branding' | 'forms' | 'banking' | 'billing' | 'services' | 'allidesk' | 'password'
 
 export function PracticeSetupConfigurationPage() {
   const authorization = useAuthorization()
@@ -27,6 +28,7 @@ export function PracticeSetupConfigurationPage() {
     authorization.canAccess('practice_banking') && { id: 'banking' as const, label: 'Banking' },
     authorization.canAccess('practice_billing') && { id: 'billing' as const, label: 'Billing' },
     authorization.canAccess('practice_billing') && { id: 'services' as const, label: 'Services' },
+    authorization.hasPermission('tenant.practice.configure') && { id: 'allidesk' as const, label: 'AlliDesk plan' },
     authorization.canAccess('overview') && { id: 'password' as const, label: 'Password' },
   ].filter((section): section is { id: PracticeSetupSection; label: string } => Boolean(section)), [authorization])
 
@@ -62,6 +64,7 @@ export function PracticeSetupConfigurationPage() {
         </>
       )}
       {activeSection === 'services' && <FinancePriceListsPage />}
+      {activeSection === 'allidesk' && <PracticeAllideskBillingPage />}
       {activeSection === 'password' && <PasswordSecuritySection />}
     </div>
   )

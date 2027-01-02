@@ -173,13 +173,26 @@ export type SuperAdminTenantDetail = {
     statement_schedule: string
     monthly_statement_day: Json
     has_default_bank_account: boolean
+    vat_configured_at?: string | null
   } | null
   setup: {
     has_practice_email: boolean
     has_price_list: boolean
     has_billing_settings: boolean
     has_main_location: boolean
+    has_price_list_items?: boolean
+    main_location_has_address?: boolean
   }
+  onboarding?: {
+    onboarding_status: string
+    admin_email: string | null
+    invited_at: string | null
+    details_completed_at: string | null
+    banking_saved_at?: string | null
+    vat_saved_at?: string | null
+    prices_ready_at?: string | null
+    setup_completed_at: string | null
+  } | null
   health: {
     staff_active_count: number
     staff_total_count: number
@@ -218,12 +231,8 @@ export const tenantStatusOptions = [
 ] as const
 
 export const planOptions = [
+  { value: 'paid', label: 'AlliDesk' },
   { value: 'free', label: 'Free' },
-  { value: 'starter', label: 'Starter' },
-  { value: 'professional', label: 'Professional' },
-  { value: 'growth', label: 'Growth' },
-  { value: 'business', label: 'Business' },
-  { value: 'enterprise', label: 'Enterprise' },
 ] as const
 
 function requireClient() {
@@ -350,7 +359,7 @@ export async function createSuperAdminTenant(input: CreateTenantInput) {
     p_primary_contact_name: input.primary_contact_name || undefined,
     p_primary_contact_email: input.primary_contact_email || undefined,
     p_primary_contact_phone: input.primary_contact_phone || undefined,
-    p_plan_code: input.plan_code || 'starter',
+    p_plan_code: input.plan_code || 'paid',
     p_tenant_status: input.tenant_status || 'trial',
     p_time_zone: 'Africa/Johannesburg',
     p_country: 'South Africa',
@@ -366,6 +375,9 @@ export type PracticeOnboardingSummary = {
   admin_email: string | null
   invited_at: string | null
   details_completed_at: string | null
+  banking_saved_at?: string | null
+  vat_saved_at?: string | null
+  prices_ready_at?: string | null
   setup_completed_at: string | null
 }
 
@@ -651,6 +663,10 @@ export async function sendSuperAdminPasswordReset(input: {
 
 export function setupReadyCount(tenant: Pick<SuperAdminTenantSummary, 'has_practice_email' | 'has_price_list' | 'has_billing_settings'>) {
   return [tenant.has_practice_email, tenant.has_price_list, tenant.has_billing_settings].filter(Boolean).length
+}
+
+export function practiceListSetupIncomplete(onboardingStatus: string | null | undefined) {
+  return onboardingStatus === 'invited' || onboardingStatus === 'details_done'
 }
 
 export function formatStaffName(member: Pick<SuperAdminStaffMember, 'full_name' | 'email'>) {

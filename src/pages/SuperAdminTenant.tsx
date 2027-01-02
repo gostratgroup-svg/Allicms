@@ -21,9 +21,17 @@ import {
   tenantStatusOptions,
   updateSuperAdminTenantStatus,
   updateSuperAdminUserMembership,
+  type PracticeOnboardingSummary,
   type SuperAdminStaffMember,
   type SuperAdminTenantDetail,
 } from '../lib/superAdmin'
+import { formatPlanCostSummary, type PracticePlanCost } from '../lib/platformBilling'
+import { getSuperAdminPracticePlanCost } from '../lib/platformBillingClient'
+import {
+  practiceOnboardingSupportMessage,
+  practiceSetupReadyCount,
+  resolvePracticeSetupReadiness,
+} from '../lib/practiceSetupReadiness'
 
 type DetailTab = 'setup' | 'users' | 'activity'
 
@@ -34,8 +42,9 @@ export function SuperAdminTenantPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [inviteOpen, setInviteOpen] = useState(false)
-  const [onboardingStatus, setOnboardingStatus] = useState('setup_done')
+  const [onboarding, setOnboarding] = useState<PracticeOnboardingSummary | null>(null)
   const [resending, setResending] = useState(false)
+  const onboardingStatus = onboarding?.onboarding_status ?? detail?.onboarding?.onboarding_status ?? 'setup_done'
 
   const loadDetail = async () => {
     if (!tenantId) return
@@ -44,7 +53,8 @@ export function SuperAdminTenantPage() {
     try {
       const [nextDetail, onboardingRows] = await Promise.all([getSuperAdminTenantDetail(tenantId), listPracticeOnboarding()])
       setDetail(nextDetail)
-      setOnboardingStatus(onboardingRows.find((row) => row.tenant_id === tenantId)?.onboarding_status ?? 'setup_done')
+      const listed = onboardingRows.find((row) => row.tenant_id === tenantId) ?? null
+      setOnboarding(listed ?? (nextDetail.onboarding ? { tenant_id: tenantId, ...nextDetail.onboarding } : null))
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Practice support details could not be loaded.')
     } finally {
@@ -114,7 +124,21 @@ export function SuperAdminTenantPage() {
         ]}
       />
 
-      {tab === 'setup' && <SetupHealthPanel detail={detail} onUpdated={loadDetail} />}
+      {tab === 'setup' && (
+        <SetupHealthPanel
+          detail={detail}
+          onboarding={onboarding}
+          resending={resending}
+          onResend={() => {
+            setResending(true)
+            void resendPracticeInvite(detail.tenant.id)
+              .then(() => showSuccessNotice('A new invite link was queued for the practice admin.'))
+              .catch((resendError: unknown) => showErrorNotice(resendError instanceof Error ? resendError.message : 'The invite could not be resent.'))
+              .finally(() => setResending(false))
+          }}
+          onUpdated={loadDetail}
+        />
+      )}
       {tab === 'users' && (
         <UsersAccessPanel
           detail={detail}
@@ -138,9 +162,49 @@ export function SuperAdminTenantPage() {
   )
 }
 
-function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetail; onUpdated: () => Promise<void> }) {
+export function setupReadinessFromDetail(detail: SuperAdminTenantDetail, onboarding: PracticeOnboardingSummary | SuperAdminTenantDetail['onboarding'] | null) {
+  return resolvePracticeSetupReadiness({
+    onboardingStatus: onboarding?.onboarding_status,
+    detailsCompletedAt: onboarding?.details_completed_at,
+    bankingSavedAt: onboarding && 'banking_saved_at' in onboarding ? onboarding.banking_saved_at : null,
+    vatSavedAt: onboarding && 'vat_saved_at' in onboarding ? onboarding.vat_saved_at : null,
+    pricesReadyAt: onboarding && 'prices_ready_at' in onboarding ? onboarding.prices_ready_at : null,
+    setupCompletedAt: onboarding?.setup_completed_at,
+    profileStatus: detail.practice_profile?.profile_status,
+    mainEmail: detail.practice_profile?.main_email,
+    hasPracticeEmailFlag: detail.setup.has_practice_email,
+    hasPriceListFlag: detail.setup.has_price_list,
+    hasPriceListItems: detail.setup.has_price_list_items,
+    hasBillingSettingsFlag: detail.setup.has_billing_settings,
+    hasMainLocationFlag: detail.setup.has_main_location,
+    mainLocationHasAddress: detail.setup.main_location_has_address,
+    hasDefaultBankAccount: detail.billing_settings?.has_default_bank_account,
+    vatConfiguredAt: detail.billing_settings?.vat_configured_at,
+  })
+}
+
+export function SetupHealthPanel({
+  detail,
+  onboarding,
+  resending,
+  onResend,
+  onUpdated,
+}: {
+  detail: SuperAdminTenantDetail
+  onboarding: PracticeOnboardingSummary | null
+  resending: boolean
+  onResend: () => void
+  onUpdated: () => Promise<void>
+}) {
   const [status, setStatus] = useState(detail.tenant.tenant_status)
-  const [planCode, setPlanCode] = useState(detail.subscription?.plan_code || 'starter')
+  const [planCode, setPlanCode] = useState(detail.subscription?.plan_code === 'free' ? 'free' : 'paid')
+  const [planCost, setPlanCost] = useState<PracticePlanCost | null>(null)
+
+  useEffect(() => {
+    void getSuperAdminPracticePlanCost(detail.tenant.id)
+      .then(setPlanCost)
+      .catch(() => setPlanCost(null))
+  }, [detail.tenant.id, detail.subscription?.plan_code, detail.health.staff_active_count])
   const [saving, setSaving] = useState(false)
   const statementDay = typeof detail.billing_settings?.monthly_statement_day === 'number'
     ? detail.billing_settings.monthly_statement_day
@@ -148,13 +212,24 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
   const billingCycleLabel = detail.billing_settings?.billing_cycle === 'per_statement'
     ? `Per statement · day ${statementDay}`
     : 'Per invoice'
+  const readiness = setupReadinessFromDetail(detail, onboarding ?? detail.onboarding ?? null)
   const setupItems = useMemo(() => ([
-    { label: 'Practice email', ready: detail.setup.has_practice_email, help: 'Add the main practice email in Practice Setup.' },
-    { label: 'Services and price list', ready: detail.setup.has_price_list, help: 'Create at least one price list under Practice Setup.' },
-    { label: 'Billing settings', ready: detail.setup.has_billing_settings, help: 'Default billing settings should exist after the practice is created.' },
-    { label: 'Main location', ready: detail.setup.has_main_location, help: 'A default Johannesburg location is created with the practice.' },
-  ]), [detail.setup])
-  const setupReadyCount = setupItems.filter((item) => item.ready).length
+    { label: 'Practice email', ready: readiness.practiceEmail, help: 'The practice admin still needs to confirm the practice email during onboarding.' },
+    { label: 'Services and price list', ready: readiness.priceList, help: 'Add at least one priced service to the practice price list.' },
+    { label: 'Billing settings', ready: readiness.billing, help: 'Save a practice bank account and the VAT setting.' },
+    { label: 'Main location', ready: readiness.mainLocation, help: 'Add the main location address during onboarding or in Practice Setup.' },
+  ]), [readiness.billing, readiness.mainLocation, readiness.practiceEmail, readiness.priceList])
+  const setupReadyCount = practiceSetupReadyCount(readiness)
+  const onboardingMessage = practiceOnboardingSupportMessage({
+    onboardingStatus: onboarding?.onboarding_status ?? detail.onboarding?.onboarding_status,
+    invitedAt: onboarding?.invited_at ?? detail.onboarding?.invited_at,
+    detailsCompletedAt: onboarding?.details_completed_at ?? detail.onboarding?.details_completed_at,
+    setupCompletedAt: onboarding?.setup_completed_at ?? detail.onboarding?.setup_completed_at,
+    formatWhen,
+  })
+  const confirmedEmail = readiness.practiceEmail
+    ? (detail.practice_profile?.main_email || detail.tenant.primary_contact_email || 'Not set')
+    : 'Not confirmed yet'
 
   const saveStatus = async () => {
     setSaving(true)
@@ -175,9 +250,14 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
         <h3>Practice setup</h3>
         <dl className="super-admin-detail-list">
           <div><dt>Trading name</dt><dd>{detail.practice_profile?.trading_name || detail.tenant.trading_name || 'Not set'}</dd></div>
-          <div><dt>Main email</dt><dd>{detail.practice_profile?.main_email || detail.tenant.primary_contact_email || 'Not set'}</dd></div>
+          <div><dt>Main email</dt><dd>{confirmedEmail}</dd></div>
           <div><dt>Billing cycle</dt><dd>{billingCycleLabel}</dd></div>
-          <div><dt>Plan</dt><dd>{detail.subscription?.plan_name || 'No plan'}</dd></div>
+          <div><dt>Plan</dt><dd>{planCost?.plan_name || detail.subscription?.plan_name || 'No plan'}</dd></div>
+          <div><dt>Active users</dt><dd>{planCost?.active_user_count ?? detail.health.staff_active_count}</dd></div>
+          <div><dt>Monthly cost</dt><dd>{planCost ? formatPlanCostSummary(planCost) : 'Loading...'}</dd></div>
+          {typeof planCost?.pending_invite_count === 'number' && planCost.pending_invite_count > 0 && (
+            <div><dt>Pending invites</dt><dd>{planCost.pending_invite_count} not billed until they join</dd></div>
+          )}
           <div><dt>Subscription</dt><dd>{detail.subscription?.subscription_status || 'None'}</dd></div>
         </dl>
         <div className="super-admin-status-form">
@@ -206,6 +286,16 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
           <h3>Setup completeness</h3>
           <span>{setupReadyCount} of {setupItems.length} complete</span>
         </div>
+        {onboardingMessage && (
+          <div className="super-admin-onboarding-status" role="status">
+            <p>{onboardingMessage}</p>
+            {(onboarding?.onboarding_status ?? detail.onboarding?.onboarding_status) === 'invited' && (
+              <Button variant="secondary" disabled={resending} onClick={onResend}>
+                {resending ? 'Resending…' : 'Resend link'}
+              </Button>
+            )}
+          </div>
+        )}
         <ul className="super-admin-checklist">
           {setupItems.map((item) => (
             <li key={item.label} className={item.ready ? 'ready' : ''}>

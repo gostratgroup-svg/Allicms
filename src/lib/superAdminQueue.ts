@@ -12,6 +12,10 @@ export const CONSUMED_WORKFLOW_EVENT_TYPES = [
   'practice_staff_invited',
   'practice_login_ready',
   'feedback_communication',
+  'support_ticket_created',
+  'support_ticket_replied',
+  'support_ticket_resolved',
+  'platform_invoice_sent',
 ] as const
 
 export const PENDING_COMMUNICATION_STATUSES = ['ready', 'scheduled', 'processing'] as const

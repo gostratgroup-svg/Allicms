@@ -1,4 +1,15 @@
 {
+  "58": {
+    "title": "You can now see your AlliDesk plan and invoices",
+    "description": "Practice admins can check the monthly AlliDesk cost and download AlliDesk invoices. This is separate from invoices to patients.",
+    "steps": [
+      "Open Practice, then Practice Setup.",
+      "Choose AlliDesk plan.",
+      "Check the plan, user count and monthly cost.",
+      "Download an AlliDesk invoice when one has been sent."
+    ],
+    "area": "Practice"
+  },
   "12": {
     "title": "You can now open your account from the sidebar",
     "description": "Your name and sign-out sit at the bottom of every page, so you do not need to hunt for them.",
@@ -345,5 +356,16 @@
       "When you wrap up a session, add the ICD-10 codes, then confirm the invoice."
     ],
     "area": "Finance"
+  },
+  "56": {
+    "title": "You can now ask AlliDesk for help with a short ticket",
+    "description": "Practice staff can send a short ticket from How it works. The AlliDesk team replies in the same place, and you can see whether the ticket is open, in progress, or resolved.",
+    "steps": [
+      "Open How it works, then Ask AlliDesk. You can also use Ask AlliDesk in the account menu.",
+      "Choose what it is about and how urgent it is.",
+      "Add a short description and click Send ticket.",
+      "Open the ticket later to read the reply from the AlliDesk team."
+    ],
+    "area": "Practice"
   }
 }

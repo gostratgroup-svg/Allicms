@@ -27,6 +27,7 @@ type PracticeSidebarProps = {
   hrefForPath?: (path: string) => string
   defaultPracticeOpen?: boolean
   userId?: string | null
+  helpHref?: string
 }
 
 export function PracticeSidebar({
@@ -43,6 +44,7 @@ export function PracticeSidebar({
   hrefForPath,
   defaultPracticeOpen = false,
   userId = null,
+  helpHref = '/help/support',
 }: PracticeSidebarProps) {
   const practiceNavigationActive = practiceItems.some((item) => item.path === pathname) || pathname === '/practice' || pathname.startsWith('/practice/')
   const [practiceNavigationOpen, setPracticeNavigationOpen] = useState(
@@ -162,6 +164,7 @@ export function PracticeSidebar({
           email={email}
           roleLabel={roleLabel}
           workspaceName={workspaceName}
+          helpHref={helpHref}
           onLogout={onLogout}
         />
       </div>

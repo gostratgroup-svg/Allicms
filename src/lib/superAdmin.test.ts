@@ -20,6 +20,8 @@ test('only email-v1 notification events have an outbox consumer', () => {
   assert.equal(workflowOutboxEventHasConsumer('invoice_issued', 'email-v1:invoice_issued:abc'), true)
   assert.equal(workflowOutboxEventHasConsumer('feedback_communication', 'email-v1:feedback_communication:abc'), true)
   assert.equal(workflowOutboxEventHasConsumer('practice_login_ready', 'email-v1:practice_login_ready:abc'), true)
+  assert.equal(workflowOutboxEventHasConsumer('platform_invoice_sent', 'email-v1:platform_invoice_sent:abc'), true)
+  assert.equal(workflowOutboxEventHasConsumer('support_ticket_created', 'email-v1:support_ticket_created:abc'), true)
   assert.equal(workflowOutboxEventHasConsumer('booking_created', 'booking:booking_created:abc'), false)
   assert.equal(workflowOutboxEventHasConsumer('session_completed', 'session:session_completed:abc'), false)
   assert.equal(workflowOutboxEventHasConsumer('booking_confirmed', 'booking:booking_confirmed:abc'), false)

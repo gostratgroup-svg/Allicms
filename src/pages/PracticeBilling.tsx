@@ -348,6 +348,12 @@ export function PracticeBillingPage() {
           <span>Review the sensible defaults below and save to create billing settings for this tenant.</span>
         </Card>
       )}
+      {hasExistingSettings && !formState.default_bank_account_id && (
+        <Card className="practice-profile-notice">
+          <strong>Billing is not ready yet.</strong>
+          <span>Default invoice settings exist, but a practice bank account still needs to be saved before billing is complete.</span>
+        </Card>
+      )}
 
       <Card className="practice-profile-form-card">
         <div className="practice-profile-form-header">

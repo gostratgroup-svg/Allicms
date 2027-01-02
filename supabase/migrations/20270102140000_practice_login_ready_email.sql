@@ -2,8 +2,9 @@
 -- admin finishes onboarding step 1 and sets the first password.
 -- File only. Do not apply this migration to a live Supabase project until approved.
 -- Redeploy notifications-worker after this file is applied.
--- This version is independent of support-ticket migrations and does not
--- read or write ticket tables.
+-- This version is later than the live ticket and platform billing migrations.
+-- It keeps every existing outbox event type and only adds practice_login_ready.
+-- It does not redefine tenant creation or plan mapping.
 
 create or replace function public.seed_practice_onboarding_email_templates(target_tenant_id uuid)
 returns void
@@ -120,9 +121,19 @@ as $$
       'practice_onboarding_invited',
       'practice_staff_invited',
       'practice_login_ready',
-      'feedback_communication'
+      'feedback_communication',
+      'support_ticket_created',
+      'support_ticket_replied',
+      'support_ticket_resolved',
+      'platform_invoice_sent'
     );
 $$;
+
+comment on function public.workflow_outbox_event_has_consumer(text, text) is
+  'True when the notifications worker claims this outbox row. Domain audit copies and other event types have no consumer.';
+
+revoke all on function public.workflow_outbox_event_has_consumer(text, text) from public, anon, authenticated;
+grant execute on function public.workflow_outbox_event_has_consumer(text, text) to service_role;
 
 create or replace function public.claim_notification_outbox_events(worker_id_input text, batch_size integer default 25)
 returns setof public.workflow_event_outbox
@@ -143,7 +154,9 @@ begin
       and idempotency_key like 'email-v1:%'
       and event_type in (
         'booking_confirmed', 'booking_cancelled', 'booking_rescheduled', 'invoice_issued', 'statement_available',
-        'practice_onboarding_invited', 'practice_staff_invited', 'practice_login_ready', 'feedback_communication'
+        'practice_onboarding_invited', 'practice_staff_invited', 'practice_login_ready', 'feedback_communication',
+        'support_ticket_created', 'support_ticket_replied', 'support_ticket_resolved',
+        'platform_invoice_sent'
       )
       and available_at <= now()
       and attempt_count < max_attempts

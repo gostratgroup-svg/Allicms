@@ -332,6 +332,42 @@ test('practice reminder and staff invite emails also use the logo header', () =>
   assert.match(staff.text, /AlliDesk/)
 })
 
+test('support ticket emails use the AlliDesk header and leave ticket text out', () => {
+  const created = renderBrandedEmail({
+    kind: 'support_ticket_created',
+    practiceName: 'Oak & Ivy Therapy',
+    merge: {
+      contact_name: 'AlliDesk team',
+      practice_name: 'Oak & Ivy Therapy',
+      ticket_number: 'AD-1042',
+      topic_label: 'Bookings and calendar',
+      kind_label: "Something isn't working",
+      urgency_label: 'Blocking my work',
+      staff_name: 'Lebo Mokoena',
+      help_url: 'https://allidesk.co.za/super-admin/tickets/ticket-oak-1',
+    },
+  })
+  const replied = renderBrandedEmail({
+    kind: 'support_ticket_replied',
+    practiceName: 'Oak & Ivy Therapy',
+    merge: {
+      contact_name: 'Lebo Mokoena',
+      practice_name: 'Oak & Ivy Therapy',
+      ticket_number: 'AD-1042',
+      help_url: 'https://allidesk.co.za/help/support/ticket-oak-1',
+    },
+  })
+
+  assert.match(created.html, /allidesk-logo\.png/)
+  assert.match(created.html, /AD-1042/)
+  assert.match(created.html, /Lebo Mokoena/)
+  assert.equal(created.html.includes('calendar colour'), false)
+  assert.match(created.text, /^AlliDesk\nNew support ticket/)
+  assert.match(replied.html, /allidesk-logo\.png/)
+  assert.match(replied.html, /Ask AlliDesk/)
+  assert.equal(replied.html.includes('Finish setting up'), false)
+})
+
 test('email logo url defaults to the public AlliDesk asset and accepts an https override', () => {
   const runtime = globalThis as { process?: { env?: Record<string, string | undefined> } }
   const previous = runtime.process?.env?.ALLIDESK_EMAIL_LOGO_URL
