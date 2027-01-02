@@ -12,10 +12,10 @@ import {
   formatSupportTicketWhen,
   getPracticeSupportTicket,
   listPracticeSupportTickets,
-  SUPPORT_TICKET_KINDS,
   SUPPORT_TICKET_TOPICS,
   SUPPORT_TICKET_URGENCIES,
-  supportTicketKindLabel,
+  supportTicketFirstLine,
+  supportTicketRoleLabel,
   supportTicketStatusLabel,
   supportTicketStatusTone,
   supportTicketTopicLabel,
@@ -25,7 +25,6 @@ import {
   validateSupportTicketScreenshot,
   type SupportTicket,
   type SupportTicketDetail,
-  type SupportTicketKind,
   type SupportTicketTopic,
   type SupportTicketUrgency,
 } from '../lib/supportTickets'
@@ -45,7 +44,6 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
   const { activeTenant } = useAuth()
   const navigate = useNavigate()
   const [topic, setTopic] = useState<SupportTicketTopic>('bookings_calendar')
-  const [issueKind, setIssueKind] = useState<SupportTicketKind>('not_working')
   const [urgency, setUrgency] = useState<SupportTicketUrgency>('soon')
   const [description, setDescription] = useState('')
   const [screenshot, setScreenshot] = useState<File | null>(null)
@@ -82,7 +80,7 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    const problem = validateSupportTicketDraft({ topic, issueKind, urgency, description })
+    const problem = validateSupportTicketDraft({ topic, urgency, description })
       || validateSupportTicketScreenshot(screenshot)
     if (problem) {
       showErrorNotice(problem)
@@ -101,7 +99,6 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
       const created = await createSupportTicket({
         tenantId: activeTenant.id,
         topic,
-        issueKind,
         urgency,
         description,
         pageUrl: collectSupportTicketPageUrl(),
@@ -131,19 +128,11 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
       </Card>
 
       <Card className="help-support-form-card">
-        <form className="help-support-form" onSubmit={(event) => void onSubmit(event)}>
+        <form className="settings-form-grid help-support-form" onSubmit={(event) => void onSubmit(event)}>
           <label>
-            <span>What is it about?</span>
+            <span>What&apos;s it about?</span>
             <select value={topic} onChange={(event) => setTopic(event.target.value as SupportTicketTopic)}>
               {SUPPORT_TICKET_TOPICS.map((option) => (
-                <option value={option.value} key={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>What kind of issue?</span>
-            <select value={issueKind} onChange={(event) => setIssueKind(event.target.value as SupportTicketKind)}>
-              {SUPPORT_TICKET_KINDS.map((option) => (
                 <option value={option.value} key={option.value}>{option.label}</option>
               ))}
             </select>
@@ -156,7 +145,7 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
               ))}
             </select>
           </label>
-          <label className="help-support-description">
+          <label className="wide-field">
             <span>Short description</span>
             <textarea
               value={description}
@@ -166,16 +155,19 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
               onChange={(event) => setDescription(event.target.value)}
             />
           </label>
-          <label className="help-support-screenshot">
+          <label className="wide-field">
             <span>Screenshot (optional)</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(event) => setScreenshot(event.target.files?.[0] ?? null)}
             />
+            <small className="field-helper">{screenshot ? screenshot.name : 'JPG, PNG or WebP, up to 5 MB'}</small>
           </label>
-          <p className="help-support-auto">We attach your practice, name, role, current page and browser so you do not have to type them.</p>
-          <Button type="submit" disabled={saving}>{saving ? 'Sending…' : 'Send ticket'}</Button>
+          <p className="help-support-auto wide-field">We attach your practice, name, role, current page and browser so you do not have to type them.</p>
+          <div className="help-support-form-actions wide-field">
+            <Button type="submit" disabled={saving}>{saving ? 'Sending…' : 'Send ticket'}</Button>
+          </div>
         </form>
       </Card>
 
@@ -186,24 +178,26 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
           <ErrorState title="Tickets unavailable" description={error} actions={<Button onClick={() => void loadTickets()}>Try again</Button>} />
         )}
         {!loading && !error && tickets.length === 0 && (
-          <Card>
+          <Card className="help-support-form-card">
             <p className="help-support-empty">No tickets yet. Send one above if you need help from AlliDesk.</p>
           </Card>
         )}
         {!loading && !error && tickets.length > 0 && (
-          <div className="help-support-list">
-            {tickets.map((ticket) => (
-              <Link className="help-support-ticket" to={preview ? `/support-tickets-preview/staff/${ticket.id}` : `/help/support/${ticket.id}`} key={ticket.id}>
-                <div>
-                  <strong>{ticket.ticket_number}</strong>
-                  <span>{supportTicketTopicLabel(ticket.topic)} · {supportTicketKindLabel(ticket.issue_kind)}</span>
-                  <small>{formatSupportTicketWhen(ticket.created_at)}</small>
-                </div>
-                <StatusBadge tone={supportTicketUrgencyTone(ticket.urgency)}>{supportTicketUrgencyLabel(ticket.urgency)}</StatusBadge>
-                <StatusBadge tone={supportTicketStatusTone(ticket.status)}>{supportTicketStatusLabel(ticket.status)}</StatusBadge>
-              </Link>
-            ))}
-          </div>
+          <Card className="help-support-list-card">
+            <div className="help-support-list">
+              {tickets.map((ticket) => (
+                <Link className="help-support-ticket" to={preview ? `/support-tickets-preview/staff/${ticket.id}` : `/help/support/${ticket.id}`} key={ticket.id}>
+                  <div className="help-support-ticket-copy">
+                    <strong>{supportTicketTopicLabel(ticket.topic)}</strong>
+                    <span>{supportTicketFirstLine(ticket.description)}</span>
+                    <small>{ticket.ticket_number} · {formatSupportTicketWhen(ticket.created_at)}</small>
+                  </div>
+                  <StatusBadge tone={supportTicketUrgencyTone(ticket.urgency)}>{supportTicketUrgencyLabel(ticket.urgency)}</StatusBadge>
+                  <StatusBadge tone={supportTicketStatusTone(ticket.status)}>{supportTicketStatusLabel(ticket.status)}</StatusBadge>
+                </Link>
+              ))}
+            </div>
+          </Card>
         )}
       </section>
     </div>
@@ -262,7 +256,6 @@ function HelpSupportDetail({ ticketId, preview }: { ticketId: string; preview?: 
               <div>
                 <span>{ticket.ticket_number}</span>
                 <h2>{supportTicketTopicLabel(ticket.topic)}</h2>
-                <p>{supportTicketKindLabel(ticket.issue_kind)} · {ticket.created_by_name}</p>
               </div>
               <div className="help-support-detail-badges">
                 <StatusBadge tone={supportTicketUrgencyTone(ticket.urgency)}>{supportTicketUrgencyLabel(ticket.urgency)}</StatusBadge>
@@ -271,13 +264,20 @@ function HelpSupportDetail({ ticketId, preview }: { ticketId: string; preview?: 
             </div>
             <p className="help-support-description-text">{ticket.description}</p>
             {screenshotUrl && (
-              <a href={screenshotUrl} target="_blank" rel="noreferrer">Open screenshot</a>
+              <p><a href={screenshotUrl} target="_blank" rel="noreferrer">Open screenshot</a></p>
             )}
-            {ticket.screenshot_name && !screenshotUrl && preview && (
+            {ticket.screenshot_name && !screenshotUrl && (
               <p className="help-support-auto">Screenshot attached: {ticket.screenshot_name}</p>
             )}
+            <dl className="settings-readonly-grid help-support-attached">
+              <div><span>Sent by</span><strong>{ticket.created_by_name}</strong></div>
+              <div><span>Role</span><strong>{supportTicketRoleLabel(ticket.created_by_role)}</strong></div>
+              <div><span>Page</span><strong>{ticket.page_url || 'Not captured'}</strong></div>
+              <div><span>Browser</span><strong>{ticket.browser_info || 'Not captured'}</strong></div>
+              <div><span>Sent</span><strong>{formatSupportTicketWhen(ticket.created_at)}</strong></div>
+            </dl>
           </Card>
-          <Card>
+          <Card className="help-support-detail">
             <h3>Replies from AlliDesk</h3>
             {replies.length === 0 ? (
               <p className="help-support-empty">No reply yet. We will email you when the team writes back.</p>

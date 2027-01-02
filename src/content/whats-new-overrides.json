@@ -340,7 +340,7 @@
     "description": "Practice staff can send a short ticket from How it works. The AlliDesk team replies in the same place, and you can see whether the ticket is open, in progress, or resolved.",
     "steps": [
       "Open How it works, then Ask AlliDesk. You can also use Ask AlliDesk in the account menu.",
-      "Choose what it is about, the kind of issue, and how urgent it is.",
+      "Choose what it is about and how urgent it is.",
       "Add a short description and click Send ticket.",
       "Open the ticket later to read the reply from the AlliDesk team."
     ],

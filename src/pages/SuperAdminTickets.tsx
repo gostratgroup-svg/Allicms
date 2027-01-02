@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card, SearchBar, StatusBadge } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -14,7 +14,8 @@ import {
   SUPPORT_TICKET_STATUSES,
   SUPPORT_TICKET_TOPICS,
   SUPPORT_TICKET_URGENCIES,
-  supportTicketKindLabel,
+  supportTicketFirstLine,
+  supportTicketRoleLabel,
   supportTicketStatusLabel,
   supportTicketStatusTone,
   supportTicketTopicLabel,
@@ -91,7 +92,7 @@ function SuperAdminTicketList({ preview }: { preview?: SuperAdminTicketsPreview 
         if (topicFilter !== 'all' && ticket.topic !== topicFilter) return false
       }
       if (!searchValue) return true
-      return [ticket.ticket_number, ticket.practice_name, ticket.created_by_name, supportTicketTopicLabel(ticket.topic)]
+      return [ticket.ticket_number, ticket.practice_name, ticket.created_by_name, ticket.description, supportTicketTopicLabel(ticket.topic)]
         .join(' ')
         .toLowerCase()
         .includes(searchValue)
@@ -110,7 +111,7 @@ function SuperAdminTicketList({ preview }: { preview?: SuperAdminTicketsPreview 
 
       <Card className="super-admin-toolbar-card">
         <div className="super-admin-console-toolbar support-ticket-filters">
-          <SearchBar label="Search tickets" value={query} placeholder="Search by number, practice or staff" onChange={setQuery} />
+          <SearchBar label="Search tickets" value={query} placeholder="Search by number, practice, staff or description" onChange={setQuery} />
           <label className="super-admin-filter">
             <span>Status</span>
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
@@ -161,21 +162,31 @@ function SuperAdminTicketList({ preview }: { preview?: SuperAdminTicketsPreview 
       )}
       {!loading && !error && visibleTickets.length > 0 && (
         <Card className="super-admin-list-card">
-          <div className="support-ticket-list" role="table" aria-label="Support tickets">
+          <div className="super-admin-ticket-list" role="table" aria-label="Support tickets">
+            <div className="super-admin-ticket-list-head" role="row">
+              <span>Ticket</span>
+              <span>Practice</span>
+              <span>Topic</span>
+              <span>Urgency</span>
+              <span>Status</span>
+              <span>Sent</span>
+            </div>
             {visibleTickets.map((ticket) => (
               <Link
-                className="support-ticket-row"
+                className="super-admin-ticket-row"
                 to={preview ? `/support-tickets-preview/admin/${ticket.id}` : `/super-admin/tickets/${ticket.id}`}
                 key={ticket.id}
+                role="row"
               >
-                <div className="support-ticket-title">
+                <div>
                   <strong>{ticket.ticket_number}</strong>
-                  <small>{ticket.practice_name} · {ticket.created_by_name}</small>
+                  <span>{supportTicketFirstLine(ticket.description)}</span>
                 </div>
+                <span>{ticket.practice_name}</span>
                 <span>{supportTicketTopicLabel(ticket.topic)}</span>
                 <StatusBadge tone={supportTicketUrgencyTone(ticket.urgency)}>{supportTicketUrgencyLabel(ticket.urgency)}</StatusBadge>
                 <StatusBadge tone={supportTicketStatusTone(ticket.status)}>{supportTicketStatusLabel(ticket.status)}</StatusBadge>
-                <small>{formatSupportTicketWhen(ticket.created_at)}</small>
+                <span>{formatSupportTicketWhen(ticket.created_at)}</span>
               </Link>
             ))}
           </div>
@@ -186,7 +197,6 @@ function SuperAdminTicketList({ preview }: { preview?: SuperAdminTicketsPreview 
 }
 
 function SuperAdminTicketDetail({ ticketId, preview }: { ticketId: string; preview?: SuperAdminTicketsPreview }) {
-  const navigate = useNavigate()
   const [detail, setDetail] = useState<SupportTicketDetail | null>(preview?.detail ?? null)
   const [loading, setLoading] = useState(!preview)
   const [error, setError] = useState('')
@@ -307,25 +317,27 @@ function SuperAdminTicketDetail({ ticketId, preview }: { ticketId: string; previ
             <div>
               <p>{ticket.practice_name || 'Practice'}</p>
               <h2>{ticket.ticket_number}</h2>
-              <span>{ticket.created_by_name} · {ticket.created_by_role} · {ticket.created_by_email || 'No email on file'}</span>
+              <span>{supportTicketTopicLabel(ticket.topic)} · {ticket.created_by_name} · {supportTicketRoleLabel(ticket.created_by_role)}</span>
             </div>
-            <StatusBadge tone={supportTicketStatusTone(ticket.status)}>{supportTicketStatusLabel(ticket.status)}</StatusBadge>
+            <div className="help-support-detail-badges">
+              <StatusBadge tone={supportTicketUrgencyTone(ticket.urgency)}>{supportTicketUrgencyLabel(ticket.urgency)}</StatusBadge>
+              <StatusBadge tone={supportTicketStatusTone(ticket.status)}>{supportTicketStatusLabel(ticket.status)}</StatusBadge>
+            </div>
           </header>
 
           <Card className="support-ticket-detail-card">
-            <div className="support-ticket-meta">
-              <span>{supportTicketTopicLabel(ticket.topic)}</span>
-              <span>{supportTicketKindLabel(ticket.issue_kind)}</span>
-              <StatusBadge tone={supportTicketUrgencyTone(ticket.urgency)}>{supportTicketUrgencyLabel(ticket.urgency)}</StatusBadge>
-            </div>
             <p className="help-support-description-text">{ticket.description}</p>
-            <dl className="support-ticket-context">
-              <div><dt>Page</dt><dd>{ticket.page_url || 'Not captured'}</dd></div>
-              <div><dt>Browser</dt><dd>{ticket.browser_info || 'Not captured'}</dd></div>
-              <div><dt>Sent</dt><dd>{formatSupportTicketWhen(ticket.created_at)}</dd></div>
+            {screenshotUrl && <p><a href={screenshotUrl} target="_blank" rel="noreferrer">Open screenshot</a></p>}
+            {ticket.screenshot_name && !screenshotUrl && <p className="help-support-auto">Screenshot attached: {ticket.screenshot_name}</p>}
+            <dl className="settings-readonly-grid">
+              <div><span>Practice</span><strong>{ticket.practice_name || 'Practice'}</strong></div>
+              <div><span>Sent by</span><strong>{ticket.created_by_name}</strong></div>
+              <div><span>Role</span><strong>{supportTicketRoleLabel(ticket.created_by_role)}</strong></div>
+              <div><span>Email</span><strong>{ticket.created_by_email || 'No email on file'}</strong></div>
+              <div><span>Page</span><strong>{ticket.page_url || 'Not captured'}</strong></div>
+              <div><span>Browser</span><strong>{ticket.browser_info || 'Not captured'}</strong></div>
+              <div><span>Sent</span><strong>{formatSupportTicketWhen(ticket.created_at)}</strong></div>
             </dl>
-            {screenshotUrl && <a href={screenshotUrl} target="_blank" rel="noreferrer">Open screenshot</a>}
-            {ticket.screenshot_name && !screenshotUrl && <p>Screenshot attached: {ticket.screenshot_name}</p>}
             <div className="support-ticket-status-actions">
               {SUPPORT_TICKET_STATUSES.map((option) => (
                 <Button
@@ -340,7 +352,7 @@ function SuperAdminTicketDetail({ ticketId, preview }: { ticketId: string; previ
             </div>
           </Card>
 
-          <Card>
+          <Card className="support-ticket-detail-card">
             <h3>Reply to staff</h3>
             <div className="help-support-thread">
               {(detail?.messages ?? []).map((message) => (
@@ -351,16 +363,18 @@ function SuperAdminTicketDetail({ ticketId, preview }: { ticketId: string; previ
                 </article>
               ))}
             </div>
-            <form className="help-support-form" onSubmit={(event) => void sendReply(event)}>
-              <label className="help-support-description">
+            <form className="settings-form-grid" onSubmit={(event) => void sendReply(event)}>
+              <label className="wide-field">
                 <span>Reply</span>
                 <textarea value={reply} rows={4} maxLength={2000} onChange={(event) => setReply(event.target.value)} />
               </label>
-              <Button type="submit" disabled={saving}>Send reply</Button>
+              <div className="help-support-form-actions wide-field">
+                <Button type="submit" disabled={saving}>Send reply</Button>
+              </div>
             </form>
           </Card>
 
-          <Card>
+          <Card className="support-ticket-detail-card">
             <h3>Internal notes</h3>
             <p className="help-support-auto">Only the AlliDesk team can see these notes.</p>
             <div className="help-support-thread">
@@ -372,15 +386,16 @@ function SuperAdminTicketDetail({ ticketId, preview }: { ticketId: string; previ
                 </article>
               ))}
             </div>
-            <form className="help-support-form" onSubmit={(event) => void saveNote(event)}>
-              <label className="help-support-description">
+            <form className="settings-form-grid" onSubmit={(event) => void saveNote(event)}>
+              <label className="wide-field">
                 <span>Internal note</span>
                 <textarea value={note} rows={3} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
               </label>
-              <Button type="submit" variant="secondary" disabled={saving}>Save note</Button>
+              <div className="help-support-form-actions wide-field">
+                <Button type="submit" variant="secondary" disabled={saving}>Save note</Button>
+              </div>
             </form>
           </Card>
-          <Button variant="ghost" onClick={() => navigate(preview ? '/support-tickets-preview/admin' : '/super-admin/tickets')}>Back to list</Button>
         </>
       )}
     </div>

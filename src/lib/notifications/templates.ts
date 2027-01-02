@@ -248,7 +248,6 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '{{staff_name}} at {{practice_name}} sent support ticket {{ticket_number}}.',
       '',
       'About: {{topic_label}}',
-      'Kind: {{kind_label}}',
       'Urgency: {{urgency_label}}',
       '',
       'Open the Super Admin tickets inbox to read the description and reply.',

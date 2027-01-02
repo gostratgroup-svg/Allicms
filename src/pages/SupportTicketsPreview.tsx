@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import { HelpSupportPage, type HelpSupportPreview } from './HelpSupport'
 import { SuperAdminTicketsPage, type SuperAdminTicketsPreview } from './SuperAdminTickets'
 import { AppNoticeStack } from '../components/AppNoticeStack'
@@ -101,6 +101,7 @@ const adminTickets: SuperAdminTicketSummary[] = previewTickets.map((ticket) => (
   issue_kind: ticket.issue_kind,
   urgency: ticket.urgency,
   status: ticket.status,
+  description: ticket.description,
   created_at: ticket.created_at,
   updated_at: ticket.updated_at,
 }))
@@ -159,6 +160,21 @@ function PreviewNoticeHost() {
       showGreeting={false}
       onDismissNotice={(id) => setNotices((current) => current.filter((item) => item.id !== id))}
     />
+  )
+}
+
+function SuperAdminPreviewShell({ children }: { children: ReactNode }) {
+  return (
+    <AppShell
+      sidebar={(
+        <nav className="main-nav platform-nav" aria-label="Super Admin preview">
+          <Link to="/support-tickets-preview/admin">Tickets</Link>
+        </nav>
+      )}
+      topbar={<Topbar title="Super Admin" actions={<PreviewNoticeHost />} />}
+    >
+      <MainContent>{children}</MainContent>
+    </AppShell>
   )
 }
 
@@ -238,19 +254,17 @@ export function SupportTicketsPreviewPage() {
       <Route
         path="/admin"
         element={(
-          <div className="preview-super-admin">
-            <PreviewNoticeHost />
+          <SuperAdminPreviewShell>
             <SuperAdminTicketsPage preview={adminPreview} />
-          </div>
+          </SuperAdminPreviewShell>
         )}
       />
       <Route
         path="/admin/:ticketId"
         element={(
-          <div className="preview-super-admin">
-            <PreviewNoticeHost />
+          <SuperAdminPreviewShell>
             <SuperAdminTicketsPage preview={adminPreview} />
-          </div>
+          </SuperAdminPreviewShell>
         )}
       />
     </Routes>

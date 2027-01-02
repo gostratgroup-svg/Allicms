@@ -18,7 +18,9 @@ export {
   collectSupportTicketBrowserInfo,
   collectSupportTicketPageUrl,
   formatSupportTicketWhen,
+  supportTicketFirstLine,
   supportTicketKindLabel,
+  supportTicketRoleLabel,
   supportTicketStatusLabel,
   supportTicketStatusTone,
   supportTicketTopicLabel,
@@ -89,6 +91,7 @@ export type SuperAdminTicketSummary = {
   issue_kind: string
   urgency: string
   status: string
+  description: string
   created_at: string
   updated_at: string
 }
@@ -96,7 +99,6 @@ export type SuperAdminTicketSummary = {
 export type CreateSupportTicketInput = {
   tenantId: string
   topic: SupportTicketTopic
-  issueKind: SupportTicketKind
   urgency: SupportTicketUrgency
   description: string
   pageUrl: string
@@ -118,7 +120,6 @@ function readErrorMessage(error: { message?: string } | null, fallback: string) 
 export async function createSupportTicket(input: CreateSupportTicketInput) {
   const problem = validateSupportTicketDraft({
     topic: input.topic,
-    issueKind: input.issueKind,
     urgency: input.urgency,
     description: input.description,
   })
@@ -130,7 +131,7 @@ export async function createSupportTicket(input: CreateSupportTicketInput) {
   const { data, error } = await client.rpc('create_support_ticket', {
     target_tenant_id: input.tenantId,
     topic_input: input.topic,
-    issue_kind_input: input.issueKind,
+    issue_kind_input: 'not_working',
     urgency_input: input.urgency,
     description_input: input.description.trim(),
     page_url_input: input.pageUrl || null,

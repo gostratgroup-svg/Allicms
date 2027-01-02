@@ -18,7 +18,7 @@ export function HelpCentrePage() {
       <nav className="help-centre-tabs" aria-label="Help centre">
         <NavLink to="/help" end className={({ isActive }) => (isActive ? 'active' : '')}>Guides</NavLink>
         <NavLink to="/help/whats-new" className={({ isActive }) => (isActive ? 'active' : '')}>What&apos;s new</NavLink>
-        <NavLink to="/help/support" className={() => (showSupport ? 'active' : '')}>Ask AlliDesk</NavLink>
+        <NavLink to="/help/support" className={({ isActive }) => (isActive || showSupport ? 'active' : '')}>Ask AlliDesk</NavLink>
       </nav>
       {showSupport ? <HelpSupportPage /> : showWhatsNew ? <WhatsNewFeed /> : <HelpGuides />}
     </div>

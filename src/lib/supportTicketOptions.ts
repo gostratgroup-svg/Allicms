@@ -75,14 +75,24 @@ export function collectSupportTicketPageUrl() {
   return `${window.location.pathname}${window.location.search}`.slice(0, 500)
 }
 
+export function supportTicketFirstLine(value: string) {
+  return value.replace(/\s+/g, ' ').trim()
+}
+
+export function supportTicketRoleLabel(value: string) {
+  if (value === 'admin') return 'Admin'
+  if (value === 'therapist') return 'Therapist'
+  if (value === 'receptionist') return 'Receptionist'
+  if (value === 'finance') return 'Finance'
+  return value
+}
+
 export function validateSupportTicketDraft(input: {
   topic: string
-  issueKind: string
   urgency: string
   description: string
 }) {
   if (!SUPPORT_TICKET_TOPICS.some((item) => item.value === input.topic)) return 'Choose what this is about.'
-  if (!SUPPORT_TICKET_KINDS.some((item) => item.value === input.issueKind)) return 'Choose what kind of issue this is.'
   if (!SUPPORT_TICKET_URGENCIES.some((item) => item.value === input.urgency)) return 'Choose how urgent this is.'
   const description = input.description.trim()
   if (!description) return 'Add a short description so we know how to help.'
