@@ -1,5 +1,6 @@
 import type { PdfDefinition } from './financePdf.ts'
-import { buildCompactInvoiceModel } from './invoiceDocument.ts'
+import { formatInvoiceLineCode } from './icd10.ts'
+import { medicalAidFromContext, resolvedPracticeNumber } from './invoiceDocument.ts'
 
 export type InvoicePdfInvoice = {
   invoice_number: string | null
@@ -141,10 +142,15 @@ export function buildInvoicePdfDefinition(input: {
   const practiceEmail = metadataText(snapshottedMainLocation, 'email') || issuer?.practice_email || ''
   const practicePhone = metadataText(snapshottedMainLocation, 'phone') || issuer?.practice_phone || ''
   const billingAddress = formatInvoiceAddress(party?.billing_address)
-  const compact = buildCompactInvoiceModel(input)
+  const practiceNumber = resolvedPracticeNumber(issuer)
+  const medicalAid = medicalAidFromContext(party?.medical_aid_context)
+  const paymentReference = issuer?.payment_reference_instruction?.trim()
+    || issuer?.payment_instructions?.trim()
+    || 'Use your SURNAME as reference'
+  const invoiceToName = party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured'
 
   return {
-    title: compact.invoiceTitle,
+    title: 'Invoice',
     subtitle: practiceName,
     documentNumber: invoiceName,
     generatedAt: input.generatedAt || formatInvoicePdfDate(new Date().toISOString()),
@@ -152,7 +158,7 @@ export function buildInvoicePdfDefinition(input: {
       {
         title: 'To',
         rows: [
-          ['Invoice to', party?.responsible_party_name || party?.patient_full_name || 'Not set'],
+          ['Invoice to', invoiceToName],
           ['Billing email', party?.billing_email ?? 'Not set'],
           ['Billing phone', party?.billing_phone ?? 'Not set'],
           ['Billing address', billingAddress || 'Not set'],
@@ -169,7 +175,8 @@ export function buildInvoicePdfDefinition(input: {
           ['Email', issuer?.practice_email ?? 'Not set'],
           ['Phone', issuer?.practice_phone ?? 'Not set'],
           ['Therapist', issuer?.therapist_name ?? 'Not captured'],
-          ['Practice number', compact.practiceNumber || 'Not set'],
+          ['Profession', issuer?.therapist_profession ?? 'Not set'],
+          ['Practice number', practiceNumber || 'Not set'],
           ['Banking', [issuer?.bank_account_holder, issuer?.bank_name, issuer?.bank_account_number, issuer?.bank_branch_code].filter(Boolean).join(' | ') || 'Not set'],
         ],
       },
@@ -184,47 +191,82 @@ export function buildInvoicePdfDefinition(input: {
       },
     ],
     table: {
-      headers: ['Code', 'Item', 'Type', 'Unit price', 'Qty', 'Tax', 'Amount'],
-      rows: compact.lines.map((line) => ({
-        columns: [line.code, line.item, line.type, line.unitPrice, line.quantity, line.tax, line.amount],
+      headers: ['Item description', 'Unit price', 'Qty', 'Total'],
+      rows: input.lines.map((line) => ({
+        columns: [
+          [
+            line.procedure_name,
+            line.description,
+            [formatInvoicePdfDate(line.service_date), formatInvoiceLineCode(line.icd10_code, line.procedure_code)]
+              .filter(Boolean)
+              .join(' | '),
+          ].filter(Boolean).join(' - '),
+          formatInvoicePdfMoney(line.unit_price, line.currency_code),
+          String(line.quantity),
+          formatInvoicePdfMoney(line.line_total, line.currency_code),
+        ],
       })),
     },
     totals: [
-      ['Subtotal', compact.subtotal],
-      [compact.taxLabel, compact.tax],
-      ['Total amount', compact.total],
-      ['Outstanding balance', compact.outstanding],
+      ['Subtotal', formatInvoicePdfMoney(input.invoice.subtotal_amount, input.invoice.currency_code)],
+      [input.invoice.vat_registered ? 'VAT' : 'Tax', formatInvoicePdfMoney(input.invoice.tax_total, input.invoice.currency_code)],
+      ['Total', formatInvoicePdfMoney(input.invoice.total_amount, input.invoice.currency_code)],
+      ['Paid', formatInvoicePdfMoney(input.invoice.amount_paid, input.invoice.currency_code)],
+      ['Outstanding balance', formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code)],
     ],
-    footer: compact.notes || compact.paymentReference,
+    footer: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Thank you for choosing our practice.',
     invoiceLayout: {
       practiceName,
-      practiceDetails: compact.practiceLines,
-      recipientName: compact.invoiceToName,
-      recipientDetails: compact.invoiceToLines,
-      invoiceDate: compact.invoiceDate,
-      dueDate: compact.dueDate,
-      amountDue: compact.outstanding,
-      paymentDetails: compact.bankingLines,
-      terms: compact.notes,
-      accentColour: compact.accentColour,
-      logoPosition: 'top_left',
-      invoiceTitle: compact.invoiceTitle,
-      practiceNumber: compact.practiceNumber,
-      practitionerName: compact.practitionerName,
-      practitionerProfession: compact.practitionerProfession,
-      invoiceToName: compact.invoiceToName,
-      invoiceToLines: compact.invoiceToLines,
-      patientName: compact.patientName,
-      patientDob: compact.patientDob,
-      medicalAidLines: compact.medicalAid ? [
-        compact.medicalAid.schemeAndPlan,
-        compact.medicalAid.membershipNumber ? `Membership ${compact.medicalAid.membershipNumber}` : '',
-        compact.medicalAid.mainMemberName ? `Main member ${compact.medicalAid.mainMemberName}` : '',
-        compact.medicalAid.mainMemberIdNumber ? `Main member ID ${compact.medicalAid.mainMemberIdNumber}` : '',
+      practiceDetails: [
+        issuer?.therapist_name || '',
+        issuer?.therapist_profession || '',
+        practiceNumber ? `Practice number: ${practiceNumber}` : '',
+        practiceLocationName ? `Main location: ${practiceLocationName}` : '',
+        practiceAddress,
+        practiceEmail,
+        practicePhone,
+        issuer?.practice_website ?? '',
+        [
+          issuer?.practice_registration_number ? `Registration: ${issuer.practice_registration_number}` : '',
+          issuer?.practice_vat_number ? `VAT: ${issuer.practice_vat_number}` : '',
+        ].filter(Boolean).join(' | '),
+      ],
+      recipientName: invoiceToName,
+      recipientDetails: [
+        billingAddress,
+        party?.billing_email ?? '',
+        party?.billing_phone ?? '',
+      ],
+      invoiceToLines: [
+        billingAddress,
+        party?.billing_email ?? '',
+        party?.billing_phone ?? '',
+      ],
+      patientLines: [
+        party?.patient_full_name || '',
+        party?.patient_date_of_birth ? `DOB: ${formatInvoicePdfDate(party.patient_date_of_birth)}` : '',
+        party?.patient_number ? `Patient no: ${party.patient_number}` : '',
+      ],
+      medicalAidLines: medicalAid ? [
+        medicalAid.schemeAndPlan,
+        medicalAid.membershipNumber ? `Membership ${medicalAid.membershipNumber}` : '',
+        medicalAid.mainMemberName ? `Main member ${medicalAid.mainMemberName}` : '',
+        medicalAid.mainMemberIdNumber ? `ID ${medicalAid.mainMemberIdNumber}` : '',
       ].filter(Boolean) : [],
-      paymentReference: compact.paymentReference,
-      outstanding: compact.outstanding,
-      compactLines: compact.lines,
+      invoiceDate: formatInvoicePdfDate(input.invoice.invoice_date),
+      dueDate: formatInvoicePdfDate(input.invoice.due_date),
+      amountDue: formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code),
+      paymentDetails: [
+        issuer?.bank_account_holder ? `Account holder: ${issuer.bank_account_holder}` : '',
+        issuer?.bank_name ? `Bank: ${issuer.bank_name}` : '',
+        issuer?.bank_account_number ? `Account number: ${issuer.bank_account_number}` : '',
+        issuer?.bank_branch_code ? `Branch code: ${issuer.bank_branch_code}` : '',
+        issuer?.bank_account_type ? `Account type: ${formatLabel(issuer.bank_account_type)}` : '',
+        paymentReference,
+      ],
+      terms: [paymentReference, issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Payment is due by the date shown above.'].filter(Boolean).join(' '),
+      accentColour: metadataText(issuer?.branding, 'primary_colour') || '#2B9A9A',
+      logoPosition: 'top_left',
     },
   }
 }

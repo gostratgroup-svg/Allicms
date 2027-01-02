@@ -1,7 +1,7 @@
-import { CompactInvoiceDocument } from '../components/finance/CompactInvoiceDocument'
-import { buildCompactInvoiceModel } from '../lib/invoiceDocument'
 import { buildFinancialPdfFile } from '../lib/financePdf'
 import { buildInvoicePdfDefinition, safePdfFilename } from '../lib/invoicePdf'
+import { formatInvoiceLineCode } from '../lib/icd10'
+import { medicalAidFromContext } from '../lib/invoiceDocument'
 
 const previewInvoice = {
   invoice: {
@@ -78,6 +78,7 @@ const previewInvoice = {
 }
 
 export function InvoicePreviewPage() {
+  const medicalAid = medicalAidFromContext(previewInvoice.party.medical_aid_context)
   const downloadPdf = () => {
     const file = buildFinancialPdfFile(buildInvoicePdfDefinition(previewInvoice), safePdfFilename('invoice-0003202'))
     const url = URL.createObjectURL(file)
@@ -94,7 +95,94 @@ export function InvoicePreviewPage() {
         <p>
           <button type="button" className="ui-button ui-button-primary" onClick={downloadPdf}>Download PDF</button>
         </p>
-        <CompactInvoiceDocument invoice={buildCompactInvoiceModel({ ...previewInvoice, showAlliDeskFooter: true })} />
+        <article className="practice-brand-template practice-brand-invoice-template is-expanded finance-official-invoice" aria-label="Invoice 0003202">
+          <div className="practice-brand-template-topline" style={{ background: '#221672' }} />
+          <section className="practice-brand-invoice-masthead">
+            <header>
+              <div className="practice-brand-preview-identity">
+                <span>E</span>
+                <strong>Example OT Practice</strong>
+              </div>
+              <div className="practice-brand-invoice-heading">
+                <strong>INVOICE</strong>
+                <span>0003202</span>
+                <small>19 Oct 2026</small>
+              </div>
+            </header>
+            <div className="practice-brand-invoice-parties">
+              <div>
+                <span>Practice details</span>
+                <strong>Example OT Practice</strong>
+                <small>Jane Smith</small>
+                <small>Occupational Therapist</small>
+                <small>Practice number: 0123456</small>
+                <small>12 Sample Street, Gardens, Cape Town</small>
+              </div>
+              <div>
+                <span>Invoice to</span>
+                <strong>Mrs Anna Example</strong>
+                <small>8 Sample Road, Gardens, Cape Town</small>
+              </div>
+              <div>
+                <span>Patient</span>
+                <strong>Ms Tom Example</strong>
+                <small>DOB: 23 Jun 2022</small>
+              </div>
+              {medicalAid && (
+                <div>
+                  <span>Medical aid</span>
+                  <strong>{medicalAid.schemeAndPlan}</strong>
+                  <small>Membership {medicalAid.membershipNumber}</small>
+                  <small>Main member {medicalAid.mainMemberName}</small>
+                  <small>Main member ID {medicalAid.mainMemberIdNumber}</small>
+                </div>
+              )}
+            </div>
+            <div className="practice-brand-invoice-total" style={{ background: '#221672' }}>
+              <span>Total</span>
+              <strong>R 395,00</strong>
+            </div>
+          </section>
+          <div className="practice-brand-invoice-table">
+            <div className="practice-brand-invoice-table-head" style={{ color: '#221672' }}>
+              <span>Item description</span><span>Unit price</span><span>Qty</span><span>Total</span>
+            </div>
+            <div className="practice-brand-invoice-table-row">
+              <span>
+                <strong>30 min Parent Feedback</strong>
+                <small>{formatInvoiceLineCode('Z50.1', '66108')}</small>
+              </span>
+              <span>R 395,00</span>
+              <span>1</span>
+              <strong>R 395,00</strong>
+            </div>
+          </div>
+          <div className="practice-brand-invoice-summary">
+            <div>
+              <span>Payment details</span>
+              <strong>Example Bank</strong>
+              <small>Account holder: Jane Smith Therapy</small>
+              <small>Account number: 123456789</small>
+              <small>Branch code: 250655</small>
+              <small>Use your SURNAME as reference</small>
+            </div>
+            <dl>
+              <div><dt>Subtotal</dt><dd>R 395,00</dd></div>
+              <div><dt>Tax</dt><dd>R 0,00</dd></div>
+              <div><dt>Paid</dt><dd>R 0,00</dd></div>
+              <div><dt>Outstanding balance</dt><dd>R 395,00</dd></div>
+            </dl>
+          </div>
+          <footer>
+            <div className="practice-brand-invoice-terms">
+              <strong>Terms &amp; notes</strong>
+              <span>The practice does not claim directly from your medical aid and the parent or guardian is responsible for the account.</span>
+            </div>
+            <div className="practice-brand-invoice-supported" aria-label="This practice is supported by AlliDesk.">
+              <span>This practice is supported by</span><img src="/assets/Allidesk_Blue_Logo%20copy.png" alt="AlliDesk" /><span aria-hidden="true">.</span>
+            </div>
+          </footer>
+        </article>
       </div>
     </div>
   )

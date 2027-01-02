@@ -6,9 +6,9 @@ import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
 import { CloseButton } from '../components/CloseButton'
-import { CompactInvoiceDocument } from '../components/finance/CompactInvoiceDocument'
 import { InvoiceDraftReview } from '../components/finance/InvoiceDraftReview'
-import { buildCompactInvoiceModel } from '../lib/invoiceDocument'
+import { formatInvoiceLineCode } from '../lib/icd10'
+import { medicalAidFromContext, resolvedPracticeNumber } from '../lib/invoiceDocument'
 import { Button, ButtonLink, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -567,8 +567,13 @@ function getLinePreviewTotal(draft: LineDraft) {
 function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
   const { invoice, lines, partySnapshot: party, issuerSnapshot: issuer } = detail
   const branding = issuer?.branding ?? {}
+  const practiceName = issuer?.practice_trading_name
+    || issuer?.practice_legal_name
+    || getMetadataText(branding, 'patient_facing_display_name')
+    || 'Practice'
   const storedLogoUrl = getMetadataText(branding, 'logo_url')
   const [logoUrl, setLogoUrl] = useState('')
+  const primary = getMetadataText(branding, 'primary_colour') || '#2b217f'
 
   useEffect(() => {
     let cancelled = false
@@ -579,17 +584,115 @@ function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
       cancelled = true
     }
   }, [storedLogoUrl])
+  const locationSnapshot = getMetadataValue(issuer?.snapshot ?? {}, 'main_location')
+  const locationAddress = formatJsonAddress(getMetadataValue(locationSnapshot, 'address'))
+    || formatJsonAddress(issuer?.practice_address ?? {})
+    || formatJsonAddress(issuer?.location_address ?? {})
+  const recipientAddress = formatJsonAddress(party?.billing_address ?? {})
+  const invoiceNumber = invoice.invoice_number ?? invoice.draft_reference
+  const practiceNumber = resolvedPracticeNumber(issuer)
+  const medicalAid = medicalAidFromContext(party?.medical_aid_context)
+  const paymentReference = issuer?.payment_reference_instruction?.trim()
+    || issuer?.payment_instructions?.trim()
+    || 'Use your SURNAME as reference'
+
   return (
-    <CompactInvoiceDocument
-      invoice={buildCompactInvoiceModel({
-        invoice,
-        issuer,
-        party,
-        lines,
-        logoUrl,
-        showAlliDeskFooter: true,
-      })}
-    />
+    <article className="practice-brand-template practice-brand-invoice-template is-expanded finance-official-invoice" aria-label={`Invoice ${invoiceNumber}`}>
+      <div className="practice-brand-template-topline" style={{ background: primary }} />
+      <section className="practice-brand-invoice-masthead">
+        <header>
+          <div className="practice-brand-preview-identity">
+            {logoUrl ? <img src={logoUrl} alt="" /> : <span>{practiceName.slice(0, 1).toUpperCase()}</span>}
+            <strong>{practiceName}</strong>
+          </div>
+          <div className="practice-brand-invoice-heading">
+            <strong>INVOICE</strong>
+            <span>{invoiceNumber}</span>
+            <small>{formatDate(invoice.invoice_date)}</small>
+          </div>
+        </header>
+        <div className="practice-brand-invoice-parties">
+          <div>
+            <span>Practice details</span>
+            <strong>{practiceName}</strong>
+            {issuer?.therapist_name && <small>{issuer.therapist_name}</small>}
+            {issuer?.therapist_profession && <small>{issuer.therapist_profession}</small>}
+            {practiceNumber && <small>Practice number: {practiceNumber}</small>}
+            {issuer?.location_name && <small>{issuer.location_name}</small>}
+            {locationAddress && <small>{locationAddress}</small>}
+            {issuer?.practice_email && <small>{issuer.practice_email}</small>}
+            {issuer?.practice_phone && <small>{issuer.practice_phone}</small>}
+          </div>
+          <div>
+            <span>Invoice to</span>
+            <strong>{party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured'}</strong>
+            {recipientAddress && <small>{recipientAddress}</small>}
+            {party?.billing_email && <small>{party.billing_email}</small>}
+          </div>
+          <div>
+            <span>Patient</span>
+            <strong>{party?.patient_full_name || 'Patient not captured'}</strong>
+            {party?.patient_date_of_birth && <small>DOB: {formatDate(party.patient_date_of_birth)}</small>}
+            {party?.patient_number && <small>Patient no: {party.patient_number}</small>}
+          </div>
+          {medicalAid && (
+            <div>
+              <span>Medical aid</span>
+              <strong>{medicalAid.schemeAndPlan || 'Medical aid'}</strong>
+              {medicalAid.membershipNumber && <small>Membership {medicalAid.membershipNumber}</small>}
+              {medicalAid.mainMemberName && <small>Main member {medicalAid.mainMemberName}</small>}
+              {medicalAid.mainMemberIdNumber && <small>Main member ID {medicalAid.mainMemberIdNumber}</small>}
+            </div>
+          )}
+        </div>
+        <div className="practice-brand-invoice-total" style={{ background: primary }}>
+          <span>Total</span>
+          <strong>{formatMoney(invoice.total_amount, invoice.currency_code)}</strong>
+        </div>
+      </section>
+      <div className="practice-brand-invoice-table">
+        <div className="practice-brand-invoice-table-head" style={{ color: primary }}>
+          <span>Item description</span><span>Unit price</span><span>Qty</span><span>Total</span>
+        </div>
+        {lines.map((line) => (
+          <div className="practice-brand-invoice-table-row" key={line.id}>
+            <span>
+              <strong>{line.procedure_name}</strong>
+              <small>{[formatDate(line.service_date), formatInvoiceLineCode(line.icd10_code, line.procedure_code)].filter(Boolean).join(' · ')}</small>
+            </span>
+            <span>{formatMoney(line.unit_price, line.currency_code)}</span>
+            <span>{line.quantity}</span>
+            <strong>{formatMoney(line.line_total, line.currency_code)}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="practice-brand-invoice-summary">
+        <div>
+          <span>Payment details</span>
+          <strong>{issuer?.bank_name ?? 'Banking details not configured'}</strong>
+          {issuer?.bank_account_holder && <small>Account holder: {issuer.bank_account_holder}</small>}
+          {issuer?.bank_account_number && <small>Account number: {issuer.bank_account_number}</small>}
+          {issuer?.bank_branch_code && <small>Branch code: {issuer.bank_branch_code}</small>}
+          {issuer?.bank_account_type && <small>Account type: {issuer.bank_account_type.replaceAll('_', ' ')}</small>}
+          <small>{paymentReference}</small>
+        </div>
+        <dl>
+          <div><dt>Subtotal</dt><dd>{formatMoney(invoice.subtotal_amount, invoice.currency_code)}</dd></div>
+          <div><dt>Tax</dt><dd>{formatMoney(invoice.tax_total, invoice.currency_code)}</dd></div>
+          <div><dt>Paid</dt><dd>{formatMoney(invoice.amount_paid, invoice.currency_code)}</dd></div>
+          <div><dt>Outstanding balance</dt><dd>{formatMoney(invoice.balance_due, invoice.currency_code)}</dd></div>
+        </dl>
+      </div>
+      <footer>
+        <div className="practice-brand-invoice-terms">
+          <strong>Terms &amp; notes</strong>
+          <span>{issuer?.invoice_footer ?? issuer?.payment_instructions ?? `Payment is due ${formatDate(invoice.due_date)}.`}</span>
+        </div>
+        <div className="practice-brand-invoice-supported" aria-label="This practice is supported by AlliDesk.">
+          <span>This practice is supported by</span><img src="/assets/Allidesk_Blue_Logo%20copy.png" alt="AlliDesk" /><span aria-hidden="true">.</span>
+        </div>
+      </footer>
+    </article>
   )
 }
 

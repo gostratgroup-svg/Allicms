@@ -5,8 +5,8 @@ import { Button, Card } from '../components/ui'
 import { capitalizeDisplayName, coarseUserAgent, patientLinkGreetingName, patientLinkPatientDisplayName, patientLinkSessionExpiryDelayMs, patientLinkShouldRedirectToOnboarding } from '../lib/patientLinkAccess'
 import { buildInvoicePdfDefinition, safePdfFilename, type InvoicePdfIssuer, type InvoicePdfParty } from '../lib/invoicePdf'
 import { buildFinancialPdfFile } from '../lib/financePdf'
-import { CompactInvoiceDocument } from '../components/finance/CompactInvoiceDocument'
-import { buildCompactInvoiceModel } from '../lib/invoiceDocument'
+import { formatInvoiceLineCode } from '../lib/icd10'
+import { medicalAidFromContext } from '../lib/invoiceDocument'
 import { patientLinkThemeStyle, resolvePatientLinkTheme } from '../lib/patientLinkBranding'
 import { resolvePracticeLogoSrc } from '../lib/storageDocuments'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -1210,7 +1210,32 @@ function InvoicesView({ invoices, portalData }: { invoices: InvoiceSummary[]; po
               <strong>{formatMoney(invoice.balance_due ?? invoice.total_amount ?? 0, invoice.currency_code)}</strong>
             </div>
           </div>
-          <CompactInvoiceDocument invoice={buildCompactInvoiceModel({ ...invoicePdfInput(invoice, portalData), showAlliDeskFooter: true })} />
+          {(invoice.lines ?? []).length > 0 && (
+            <div className="external-patient-link-lines">
+              {(invoice.lines ?? []).map((line, index) => (
+                <div key={`${line.procedure_code}-${index}`}>
+                  <span>
+                    {line.procedure_name || line.description || 'Visit'}
+                    {formatInvoiceLineCode(line.icd10_code, line.procedure_code) ? ` · ${formatInvoiceLineCode(line.icd10_code, line.procedure_code)}` : ''}
+                  </span>
+                  <strong>{formatMoney(line.line_total ?? 0, line.currency_code ?? invoice.currency_code)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+          {invoice.party?.patient_date_of_birth && <p>Patient DOB: {formatDate(invoice.party.patient_date_of_birth)}</p>}
+          {medicalAidFromContext(invoice.party?.medical_aid_context) && (
+            <p>
+              Medical aid: {[
+                medicalAidFromContext(invoice.party?.medical_aid_context)?.schemeAndPlan,
+                medicalAidFromContext(invoice.party?.medical_aid_context)?.membershipNumber,
+              ].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <div className="external-patient-link-totals">
+            <span>Total {formatMoney(invoice.total_amount ?? 0, invoice.currency_code)}</span>
+            <span>Outstanding {formatMoney(invoice.balance_due ?? invoice.total_amount ?? 0, invoice.currency_code)}</span>
+          </div>
           <button type="button" className="ui-button ui-button-primary" onClick={() => downloadInvoicePdf(invoice, portalData)}>Download PDF</button>
         </Card>
       ))}

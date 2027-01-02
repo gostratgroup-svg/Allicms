@@ -1070,8 +1070,8 @@
 
 .practice-brand-invoice-parties {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
 }
 
 .practice-brand-invoice-parties > div,
@@ -1224,8 +1224,8 @@
 }
 
 .practice-brand-template.is-expanded .practice-brand-invoice-masthead {
-  gap: var(--space-6);
-  padding: var(--space-7) var(--space-7) var(--space-7);
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-5) var(--space-5);
 }
 
 .practice-brand-template.is-expanded .practice-brand-invoice-total {
@@ -1246,11 +1246,11 @@
 }
 
 .practice-brand-template.is-expanded .practice-brand-invoice-table {
-  padding-top: var(--space-7);
+  padding-top: var(--space-5);
 }
 
 .practice-brand-template.is-expanded .practice-brand-invoice-table-row {
-  padding: var(--space-4) 0;
+  padding: var(--space-3) 0;
   font-size: var(--font-size-label);
 }
 
@@ -1262,7 +1262,7 @@
 }
 
 .practice-brand-template.is-expanded .practice-brand-invoice-heading strong {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-lg);
 }
 
 .practice-brand-template.is-expanded .practice-brand-invoice-parties strong,

@@ -31,33 +31,15 @@ export type PdfDefinition = {
     terms?: string
     accentColour?: string
     logoPosition?: 'top_left'
-    invoiceTitle?: string
-    practiceNumber?: string
-    practitionerName?: string
-    practitionerProfession?: string
-    invoiceToName?: string
     invoiceToLines?: string[]
-    patientName?: string
-    patientDob?: string
+    patientLines?: string[]
     medicalAidLines?: string[]
-    paymentReference?: string
-    outstanding?: string
-    compactLines?: Array<{
-      code: string
-      item: string
-      type: string
-      unitPrice: string
-      quantity: string
-      tax: string
-      amount: string
-    }>
   }
 }
 
 const pageWidth = 595
 const pageHeight = 842
 const margin = 48
-const invoiceMargin = 28
 const lineHeight = 15
 
 function ascii(value: string) {
@@ -117,9 +99,9 @@ function hexToPdfRgb(value: string | undefined, fallback = '0.13 0.55 0.55') {
 
 function addInvoiceSupportFooter(pageContent: string) {
   const allideskBlue = hexToPdfRgb('#281878')
-  let footer = drawLine(invoiceMargin, 28, pageWidth - invoiceMargin, 28)
-  footer += drawText('Powered by', 448, 14, 7)
-  footer += drawColouredText('AlliDesk', 498, 14, 8, 'F2', allideskBlue)
+  let footer = drawLine(margin, 46, pageWidth - margin, 46)
+  footer += drawText('This practice is supported by', 394, 24, 7)
+  footer += drawColouredText('AlliDesk.', 493, 22, 10, 'F2', allideskBlue)
   return pageContent + footer
 }
 
@@ -128,127 +110,111 @@ function buildInvoicePages(definition: PdfDefinition) {
   if (!layout) return []
 
   const pages: string[] = []
-  const accent = hexToPdfRgb(layout.accentColour, '0.133 0.086 0.447')
-  const tableHeaders = ['Code', 'Item', 'Type', 'Unit price', 'Qty', 'Tax', 'Amount']
-  const compactLines = layout.compactLines ?? (definition.table?.rows ?? []).map((row) => ({
-    code: '',
-    item: row.columns[0] ?? '',
-    type: 'Service',
-    unitPrice: row.columns[1] ?? '',
-    quantity: row.columns[2] ?? '',
-    tax: '',
-    amount: row.columns[3] ?? '',
-  }))
-  const columnX = [invoiceMargin, 112, 250, 292, 360, 404, 468]
-  const columnRight = [108, 246, 288, 356, 400, 464, pageWidth - invoiceMargin]
+  const accent = hexToPdfRgb(layout.accentColour)
+  const paleAccent = accent.split(' ').map((part) => (0.88 + Number(part) * 0.12).toFixed(3)).join(' ')
+  const table = definition.table
+  const tableHeaders = table?.headers ?? []
+  const tableRows = table?.rows ?? []
+  const columnX = [margin + 8, 330, 420, 475]
+  const columnWidths = [50, 14, 8, 15]
   let content = ''
   let y = 0
 
   const drawPageHeader = (continuation = false) => {
-    content += drawFillRect(0, 818, pageWidth, 24, accent)
-    content += drawColouredText(layout.practiceName, invoiceMargin, 826, 9, 'F2', '1 1 1')
-    content += drawColouredText(`${layout.invoiceTitle || 'Tax Invoice'} # ${definition.documentNumber || ''}`.trim(), 330, 826, 9, 'F2', '1 1 1')
+    content += drawFillRect(0, 548, pageWidth, 294, paleAccent)
+    content += drawFillRect(margin, 755, 28, 28, accent)
+    content += drawColouredText(layout.practiceName.slice(0, 1).toUpperCase(), margin + 9, 764, 12, 'F2', '1 1 1')
+    content += drawColouredText(wrapText(layout.practiceName, 32)[0], margin + 38, 774, continuation ? 14 : 16, 'F2', accent)
+    content += drawText(continuation ? 'Invoice continued' : 'Practice invoice', margin + 38, 757, 8, 'F1')
+    content += drawText(definition.title.toUpperCase(), 405, 770, continuation ? 20 : 27, 'F2')
+    if (definition.documentNumber) content += drawText(definition.documentNumber, 405, 749, 10, 'F2')
+    content += drawText(`Invoice date  ${layout.invoiceDate}`, 405, 733, 8)
+    content += drawText(`Due date      ${layout.dueDate}`, 405, 720, 8)
 
     if (!continuation) {
-      content += drawColouredText('PRACTITIONER', invoiceMargin, 800, 6, 'F2', accent)
-      content += drawText(layout.practitionerName || layout.practiceName, invoiceMargin, 788, 8, 'F2')
-      if (layout.practitionerProfession) content += drawText(layout.practitionerProfession, invoiceMargin, 778, 7)
-      if (layout.practiceNumber) content += drawText(`Practice Number ${layout.practiceNumber}`, invoiceMargin, 768, 7, 'F2')
-
-      content += drawColouredText('PRACTICE', 200, 800, 6, 'F2', accent)
-      content += drawText(wrapText(layout.practiceName, 28)[0], 200, 788, 8, 'F2')
-      let practiceLineY = 778
-      layout.practiceDetails.filter(Boolean).slice(0, 4).forEach((line) => {
-        wrapText(line, 38).slice(0, 2).forEach((wrapped) => {
-          content += drawText(wrapped, 200, practiceLineY, 7)
-          practiceLineY -= 10
+      content += drawColouredText('FROM', margin, 700, 7, 'F2', accent)
+      let fromY = 686
+      layout.practiceDetails.filter(Boolean).slice(0, 9).forEach((line) => {
+        wrapText(line, 36).slice(0, 2).forEach((wrapped) => {
+          content += drawText(wrapped, margin, fromY, 8)
+          fromY -= 11
         })
       })
-
-      content += drawColouredText('DATE', 430, 800, 6, 'F2', accent)
-      content += drawText(layout.invoiceDate, 430, 788, 8, 'F2')
-      content += drawText(`Due ${layout.dueDate}`, 430, 776, 7)
-
-      const partyTop = 718
-      content += drawColouredText('INVOICE TO', invoiceMargin, partyTop, 6, 'F2', accent)
-      content += drawText(wrapText(layout.invoiceToName || layout.recipientName, 24)[0], invoiceMargin, partyTop - 12, 8, 'F2')
+      content += drawColouredText('INVOICE TO', 250, 700, 7, 'F2', accent)
+      content += drawText(wrapText(layout.recipientName, 22)[0], 250, 686, 8, 'F2')
       ;(layout.invoiceToLines ?? layout.recipientDetails).filter(Boolean).slice(0, 3).forEach((line, index) => {
-        content += drawText(wrapText(line, 26)[0], invoiceMargin, partyTop - 23 - index * 10, 7)
+        content += drawText(wrapText(line, 22)[0], 250, 674 - index * 11, 7)
       })
-
-      content += drawColouredText('PATIENT', 200, partyTop, 6, 'F2', accent)
-      content += drawText(wrapText(layout.patientName || '', 22)[0], 200, partyTop - 12, 8, 'F2')
-      if (layout.patientDob) content += drawText(`DOB: ${layout.patientDob}`, 200, partyTop - 23, 7)
-
+      content += drawColouredText('PATIENT', 370, 700, 7, 'F2', accent)
+      ;(layout.patientLines ?? []).filter(Boolean).slice(0, 4).forEach((line, index) => {
+        content += drawText(wrapText(line, 20)[0], 370, 686 - index * 11, index === 0 ? 8 : 7, index === 0 ? 'F2' : 'F1')
+      })
       if (layout.medicalAidLines?.length) {
-        content += drawColouredText('MEDICAL AID', 360, partyTop, 6, 'F2', accent)
+        content += drawColouredText('MEDICAL AID', 470, 700, 7, 'F2', accent)
         layout.medicalAidLines.filter(Boolean).slice(0, 4).forEach((line, index) => {
-          content += drawText(wrapText(line, 32)[0], 360, partyTop - 12 - index * 10, 7)
+          content += drawText(wrapText(line, 18)[0], 470, 686 - index * 11, 7)
         })
       }
-      y = 662
-    } else {
-      content += drawText('Invoice continued', invoiceMargin, 800, 8)
-      y = 784
+      content += drawFillRect(390, 562, 157, 50, accent)
+      content += drawColouredText('TOTAL DUE', 405, 592, 7, 'F2', '1 1 1')
+      content += drawColouredText(layout.amountDue, 405, 572, 14, 'F2', '1 1 1')
     }
 
-    content += drawLine(invoiceMargin, y + 8, pageWidth - invoiceMargin, y + 8)
-    tableHeaders.forEach((header, index) => {
-      content += drawColouredText(header.toUpperCase(), columnX[index], y, 6, 'F2', accent)
+    y = 522
+    content += drawLine(margin, y + 11, pageWidth - margin, y + 11)
+    tableHeaders.slice(0, 4).forEach((header, index) => {
+      content += drawColouredText(header.toUpperCase(), columnX[index], y, 7, 'F2', accent)
     })
-    y -= 14
+    y -= 22
   }
 
   drawPageHeader()
 
-  compactLines.forEach((row) => {
-    const itemLines = wrapText(row.item, 22).slice(0, 2)
-    const codeLines = wrapText(row.code, 16).slice(0, 2)
-    const rowHeight = Math.max(16, Math.max(itemLines.length, codeLines.length) * 9 + 6)
-    if (y - rowHeight < 150) {
+  tableRows.forEach((row) => {
+    const descriptionLines = wrapText(row.columns[0] ?? '', columnWidths[0]).slice(0, 4)
+    const rowHeight = Math.max(26, descriptionLines.length * 10 + 10)
+    if (y - rowHeight < 190) {
       pages.push(addInvoiceSupportFooter(content))
       content = ''
       drawPageHeader(true)
     }
-    content += drawLine(invoiceMargin, y + 6, pageWidth - invoiceMargin, y + 6)
-    codeLines.forEach((line, index) => content += drawText(line, columnX[0], y - index * 9, 7, 'F2'))
-    itemLines.forEach((line, index) => content += drawText(line, columnX[1], y - index * 9, 7))
-    content += drawText(row.type, columnX[2], y, 7)
-    content += drawText(row.unitPrice, Math.max(columnX[3], columnRight[3] - row.unitPrice.length * 3.6), y, 7)
-    content += drawText(row.quantity, Math.max(columnX[4], columnRight[4] - row.quantity.length * 3.6), y, 7)
-    content += drawText(row.tax, Math.max(columnX[5], columnRight[5] - row.tax.length * 3.6), y, 7)
-    content += drawText(row.amount, Math.max(columnX[6], columnRight[6] - row.amount.length * 3.8), y, 7, 'F2')
+    content += drawLine(margin, y + 8, pageWidth - margin, y + 8)
+    descriptionLines.forEach((line, index) => {
+      content += drawText(line, columnX[0], y - index * 11, index === 0 ? 8 : 7, index === 0 ? 'F2' : 'F1')
+    })
+    row.columns.slice(1, 4).forEach((column, index) => {
+      const safeValue = wrapText(column, columnWidths[index + 1])[0]
+      content += drawText(safeValue, columnX[index + 1], y, 8, index === 2 ? 'F2' : 'F1')
+    })
     y -= rowHeight
   })
 
-  if (y < 168) {
+  if (y < 220) {
     pages.push(addInvoiceSupportFooter(content))
     content = ''
     drawPageHeader(true)
   }
 
-  content += drawLine(invoiceMargin, y + 6, pageWidth - invoiceMargin, y + 6)
+  content += drawLine(margin, y + 8, pageWidth - margin, y + 8)
   const totals = definition.totals ?? []
-  const totalsY = y - 12
+  const totalsY = y - 14
   totals.forEach(([label, value], index) => {
-    const lineY = totalsY - index * 11
+    const lineY = totalsY - index * 14
     const isLast = index === totals.length - 1
-    content += drawText(label, 400, lineY, isLast ? 8 : 7, 'F2')
-    content += drawText(value, 500, lineY, isLast ? 8 : 7, 'F2')
+    content += drawText(label.toUpperCase(), 380, lineY, isLast ? 9 : 8, 'F2')
+    content += drawText(value, 480, lineY, isLast ? 10 : 8, 'F2')
   })
 
-  content += drawColouredText('NOTES', invoiceMargin, totalsY, 6, 'F2', accent)
-  layout.paymentDetails.filter(Boolean).slice(0, 6).forEach((line, index) => {
-    content += drawText(line, invoiceMargin, totalsY - 12 - index * 9, 7)
+  content += drawColouredText('PAYMENT DETAILS', margin, totalsY, 7, 'F2', accent)
+  layout.paymentDetails.filter(Boolean).slice(0, 7).forEach((line, index) => {
+    content += drawText(line, margin, totalsY - 16 - index * 11, 8)
   })
-  if (layout.paymentReference) {
-    content += drawText(layout.paymentReference, invoiceMargin, totalsY - 12 - Math.min(layout.paymentDetails.filter(Boolean).length, 6) * 9, 7, 'F2')
-  }
 
   const terms = layout.terms || definition.footer
   if (terms) {
-    wrapText(terms, 108).slice(0, 4).forEach((line, index) => {
-      content += drawText(line, invoiceMargin, 52 - index * 9, 6)
+    content += drawColouredText('TERMS & NOTES', margin, 102, 7, 'F2', accent)
+    wrapText(terms, 100).slice(0, 4).forEach((line, index) => {
+      content += drawText(line, margin, 86 - index * 11, 7)
     })
   }
   pages.push(addInvoiceSupportFooter(content))
@@ -257,7 +223,7 @@ function buildInvoicePages(definition: PdfDefinition) {
 
 function createPdfBytes(pages: string[]) {
   const numberedPages = pages.map((page, index) => (
-    page + drawText(`Page ${index + 1} of ${pages.length}`, 272, 14, 7)
+    page + drawText(`Page ${index + 1} of ${pages.length}`, 272, 24, 7)
   ))
   const objects: string[] = []
   objects.push('<< /Type /Catalog /Pages 2 0 R >>')
