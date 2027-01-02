@@ -4,7 +4,8 @@ import { PasswordInput } from '../components/PasswordInput'
 import { onboardingClient, type SetupChecklist } from '../lib/onboardingClient'
 import { resolvePracticeLogoSrc, uploadDocumentFile } from '../lib/storageDocuments'
 import { supabase } from '../lib/supabase'
-import { InvoiceBrandPreview } from './PracticeBranding'
+import { extractBrandPalette } from '../lib/logoBrandPalette'
+import { PracticeBrandPreviewGallery } from './PracticeBranding'
 import { PriceListImportPanel } from './PriceListImportPanel'
 
 const FIXED_LOGO_POSITION = 'top_left'
@@ -120,7 +121,7 @@ export function PracticeSetupChecklist({ onFinished }: { onFinished: () => void 
           </ol>
         </div>
         {error && <p className="onboarding-error">{error}</p>}
-        {step === 'branding' && <BrandingStep tenantId={activeTenant?.id ?? ''} onSaved={async () => { if (await mark('branding')) advanceAfterSave(await refresh()) }} />}
+        {step === 'branding' && <BrandingStep tenantId={activeTenant?.id ?? ''} displayName={activeTenant?.practice_name || 'Your practice'} onSaved={async () => { if (await mark('branding')) advanceAfterSave(await refresh()) }} />}
         {step === 'banking' && <BankingStep tenantId={activeTenant?.id ?? ''} onSaved={async () => { if (await mark('banking')) advanceAfterSave(await refresh()) }} />}
         {step === 'vat' && <VatStep tenantId={activeTenant?.id ?? ''} onSaved={async () => { if (await mark('vat')) advanceAfterSave(await refresh()) }} />}
         {step === 'prices' && <PricesStep tenantId={activeTenant?.id ?? ''} onSaved={async () => { if (await mark('prices')) advanceAfterSave(await refresh()) }} />}
@@ -157,8 +158,7 @@ export function PracticeSetupChecklist({ onFinished }: { onFinished: () => void 
   )
 }
 
-function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Promise<void> }) {
-  const { activeTenant } = useAuth()
+export function BrandingStep({ tenantId, displayName, onSaved }: { tenantId: string; displayName: string; onSaved: () => Promise<void> }) {
   const [primaryColour, setPrimaryColour] = useState('#281878')
   const [secondaryColour, setSecondaryColour] = useState('#FCEFE8')
   const [accentColour, setAccentColour] = useState('#FC844C')
@@ -166,9 +166,9 @@ function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => 
   const [logoPreviewUrl, setLogoPreviewUrl] = useState('')
   const [existingLogoUrl, setExistingLogoUrl] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [extractingPalette, setExtractingPalette] = useState(false)
+  const [coloursPickedFromLogo, setColoursPickedFromLogo] = useState(false)
   const [error, setError] = useState('')
-  const displayName = activeTenant?.practice_name || 'Your practice'
-
   useEffect(() => {
     const client = onboardingClient()
     if (!client || !tenantId) return
@@ -249,14 +249,41 @@ function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => 
     <form onSubmit={(event) => void save(event)}>
       <h2>Branding</h2>
       <p>Upload your logo (optional) and choose your colours. This is how your invoices will look.</p>
-      <label><span>Logo</span><input type="file" accept="image/png,image/jpeg" onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)} /></label>
+      <label>
+        <span>Logo</span>
+        <input
+          type="file"
+          accept="image/png,image/jpeg"
+          disabled={extractingPalette || saving}
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null
+            setLogoFile(file)
+            setColoursPickedFromLogo(false)
+            if (!file) return
+            setExtractingPalette(true)
+            setError('')
+            void extractBrandPalette(file).then((palette) => {
+              setPrimaryColour(palette.primary)
+              setSecondaryColour(palette.secondary)
+              setAccentColour(palette.accent)
+              setColoursPickedFromLogo(true)
+            }).catch((paletteError: unknown) => {
+              setError(paletteError instanceof Error ? paletteError.message : 'Logo colours could not be picked. You can choose them manually.')
+            }).finally(() => {
+              setExtractingPalette(false)
+            })
+          }}
+        />
+      </label>
+      {extractingPalette && <p className="onboarding-hint">Picking colours from your logo…</p>}
+      {coloursPickedFromLogo && <p className="onboarding-hint">Colours picked from your logo, change any you like</p>}
       <div className="setup-branding-colours">
-        <label><span>Primary colour</span><input type="color" value={primaryColour} onChange={(event) => setPrimaryColour(event.target.value)} /></label>
-        <label><span>Secondary colour</span><input type="color" value={secondaryColour} onChange={(event) => setSecondaryColour(event.target.value)} /></label>
-        <label><span>Accent colour</span><input type="color" value={accentColour} onChange={(event) => setAccentColour(event.target.value)} /></label>
+        <label><span>Primary colour</span><input type="color" value={primaryColour} onChange={(event) => { setPrimaryColour(event.target.value); setColoursPickedFromLogo(false) }} /></label>
+        <label><span>Secondary colour</span><input type="color" value={secondaryColour} onChange={(event) => { setSecondaryColour(event.target.value); setColoursPickedFromLogo(false) }} /></label>
+        <label><span>Accent colour</span><input type="color" value={accentColour} onChange={(event) => { setAccentColour(event.target.value); setColoursPickedFromLogo(false) }} /></label>
       </div>
       <div className="setup-branding-preview">
-        <InvoiceBrandPreview
+        <PracticeBrandPreviewGallery
           displayName={displayName}
           logoUrl={logoPreviewUrl}
           primary={primaryColour}
@@ -267,7 +294,7 @@ function BrandingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => 
         />
       </div>
       {error && <p className="onboarding-error">{error}</p>}
-      <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save branding'}</button>
+      <button type="submit" disabled={saving || extractingPalette}>{saving ? 'Saving…' : extractingPalette ? 'Picking colours…' : 'Save branding'}</button>
     </form>
   )
 }

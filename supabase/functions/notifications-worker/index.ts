@@ -39,6 +39,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'statement_available',
   'practice_onboarding_invited',
   'practice_staff_invited',
+  'practice_login_ready',
   'feedback_communication',
   'support_ticket_created',
   'support_ticket_replied',
@@ -240,8 +241,13 @@ async function claimRows<T>(supabase: SupabaseClient, fn: string, workerId: stri
 }
 
 async function prepareEvent(supabase: SupabaseClient, event: OutboxEvent): Promise<'queued' | 'blocked' | 'skipped'> {
-  if (event.event_type === 'practice_onboarding_invited' || event.event_type === 'practice_staff_invited') {
-    return preparePracticeEmail(supabase, event.tenant_id, event.event_type === 'practice_staff_invited' ? 'practice_staff_invite' : 'practice_onboarding_invite', event.idempotency_key, event.payload ?? {})
+  if (event.event_type === 'practice_onboarding_invited' || event.event_type === 'practice_staff_invited' || event.event_type === 'practice_login_ready') {
+    const kind = event.event_type === 'practice_staff_invited'
+      ? 'practice_staff_invite'
+      : event.event_type === 'practice_login_ready'
+        ? 'practice_login_ready'
+        : 'practice_onboarding_invite'
+    return preparePracticeEmail(supabase, event.tenant_id, kind, event.idempotency_key, event.payload ?? {})
   }
   if (event.event_type === 'invoice_issued') return prepareInvoice(supabase, event.tenant_id, event.invoice_id, 'invoice_available', event.idempotency_key)
   if (event.event_type === 'statement_available') return prepareStatement(supabase, event)
@@ -367,6 +373,7 @@ async function preparePracticeEmail(
       contact_name: payloadText(payload, 'contact_name') || 'there',
       practice_name: practiceName,
       onboarding_url: payloadText(payload, 'onboarding_url'),
+      login_url: payloadText(payload, 'login_url'),
       staff_role: payloadText(payload, 'staff_role'),
     },
   })

@@ -276,6 +276,30 @@ test('practice onboarding emails show the AlliDesk logo and keep a plain-text ve
   assert.equal(rendered.html.includes('{{'), false)
 })
 
+test('login ready email confirms the password was set and never includes the password', () => {
+  const rendered = renderBrandedEmail({
+    kind: 'practice_login_ready',
+    practiceName: 'Harbour Kids Therapy',
+    merge: {
+      contact_name: 'Lebo Mokoena',
+      practice_name: 'Harbour Kids Therapy',
+      login_url: 'https://allidesk.co.za/',
+      password: 'HarbourKids1',
+    },
+  })
+
+  assert.equal(rendered.subject, 'Your AlliDesk login is ready')
+  assert.match(rendered.html, /allidesk-logo\.png/)
+  assert.match(rendered.html, /Your password has been set/)
+  assert.match(rendered.html, />Log in to AlliDesk</)
+  assert.match(rendered.html, /https:\/\/allidesk\.co\.za\//)
+  assert.match(rendered.html, /If this wasn&#39;t you, contact AlliDesk support/)
+  assert.match(rendered.text, /Your AlliDesk login is ready/)
+  assert.equal(rendered.html.includes('HarbourKids1'), false)
+  assert.equal(rendered.text.includes('HarbourKids1'), false)
+  assert.equal(rendered.html.includes('{{'), false)
+})
+
 test('practice reminder and staff invite emails also use the logo header', () => {
   const token = 'b'.repeat(64)
   const reminder = renderBrandedEmail({

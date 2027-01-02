@@ -10,6 +10,7 @@ export const CONSUMED_WORKFLOW_EVENT_TYPES = [
   'statement_available',
   'practice_onboarding_invited',
   'practice_staff_invited',
+  'practice_login_ready',
   'feedback_communication',
   'support_ticket_created',
   'support_ticket_replied',

@@ -164,6 +164,10 @@ function cleanMergeValue(key: string, value: string) {
     const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 500)
     return /^https:\/\/[A-Za-z0-9.-]+(?::\d+)?\/(onboarding|staff-invite)\/[0-9a-f]{64}$/.test(cleaned) ? cleaned : ''
   }
+  if (key === 'login_url') {
+    const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 500)
+    return /^https:\/\/allidesk\.co\.za\/?$/.test(cleaned) ? 'https://allidesk.co.za/' : ''
+  }
   if (key === 'patient_link_url' || key === 'patient_onboarding_url') {
     const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 500)
     return isPatientLinkUrl(cleaned) ? cleaned : ''
@@ -259,6 +263,7 @@ function actionButtonHtml(url: string, label: string, background: string, textCo
 }
 
 function practiceActionLabel(kind: EmailKind) {
+  if (kind === 'practice_login_ready') return 'Log in to AlliDesk'
   return kind === 'practice_staff_invite' ? 'Accept invite' : 'Finish setting up'
 }
 
@@ -294,12 +299,14 @@ export function renderBrandedEmail(input: {
   const secondaryColour = safeBrandColour(input.branding?.secondaryColour)
   const practiceFacing = isPracticeFacingKind(input.kind)
   const onboardingUrl = practiceFacing ? (merge.onboarding_url ?? '') : ''
+  const loginUrl = input.kind === 'practice_login_ready' ? (merge.login_url ?? '') : ''
+  const practiceActionUrl = loginUrl || onboardingUrl
   const patientLink = !practiceFacing && input.kind !== 'patient_link_verification' && input.kind !== 'feedback_communication' ? (merge.patient_link_url ?? '') : ''
   const patientOnboardingUrl = !practiceFacing && (input.kind === 'booking_confirmed' || input.kind === 'booking_rescheduled' || input.kind === 'appointment_reminder')
     ? (merge.patient_onboarding_url ?? '')
     : ''
   const htmlBody = practiceFacing
-    ? bodyWithoutStandaloneUrl(mergedBody, onboardingUrl)
+    ? bodyWithoutStandaloneUrl(mergedBody, practiceActionUrl)
     : stripPatientLinkCopy(mergedBody, [patientLink, patientOnboardingUrl])
   const textBody = practiceFacing
     ? mergedBody
@@ -325,7 +332,7 @@ export function renderBrandedEmail(input: {
   const linkHtml = patientLink
     ? actionButtonHtml(patientLink, patientActionLabel(input.kind), accent, buttonText, mutedColour)
     : ''
-  const actionHtml = onboardingUrl ? actionButtonHtml(onboardingUrl, practiceActionLabel(input.kind), BRAND_ORANGE, '#ffffff', '#5c5678') : ''
+  const actionHtml = practiceActionUrl ? actionButtonHtml(practiceActionUrl, practiceActionLabel(input.kind), BRAND_ORANGE, '#ffffff', '#5c5678') : ''
 
   const headerRow = practiceFacing
     ? `<tr>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EditableField } from '../components/EditableField'
@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from '../components/UiState'
 import { Button, Card } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { extractBrandPalette, type LogoAnalysis } from '../lib/logoBrandPalette'
 import { formatFileSize, isHttpLogoUrl, resolvePracticeLogoSrc, uploadDocumentFile } from '../lib/storageDocuments'
 import type { Database, Json } from '../lib/database.types'
 
@@ -71,123 +72,6 @@ function formatLocationAddress(location: PracticeLocationRow | null) {
   ].filter(Boolean).join(', ')
 }
 
-type RgbColour = { red: number; green: number; blue: number }
-type LogoAnalysis = {
-  width: number
-  height: number
-  shape: 'square' | 'landscape' | 'other'
-  idealDimensions: boolean
-  supportedSize: boolean
-  hasTransparency: boolean
-}
-
-function colourToHex({ red, green, blue }: RgbColour) {
-  return `#${[red, green, blue].map((channel) => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0')).join('')}`.toUpperCase()
-}
-
-function colourDistance(first: RgbColour, second: RgbColour) {
-  return Math.sqrt(
-    ((first.red - second.red) ** 2)
-    + ((first.green - second.green) ** 2)
-    + ((first.blue - second.blue) ** 2),
-  )
-}
-
-function mixWithWhite(colour: RgbColour, whiteRatio: number): RgbColour {
-  return {
-    red: colour.red + ((255 - colour.red) * whiteRatio),
-    green: colour.green + ((255 - colour.green) * whiteRatio),
-    blue: colour.blue + ((255 - colour.blue) * whiteRatio),
-  }
-}
-
-function createFallbackAccent(primary: RgbColour): RgbColour {
-  const average = (primary.red + primary.green + primary.blue) / 3
-  const brightenBy = average < 135 ? 68 : -68
-  return {
-    red: primary.red + brightenBy,
-    green: primary.green + brightenBy,
-    blue: primary.blue + brightenBy,
-  }
-}
-
-async function extractBrandPalette(file: File) {
-  const imageUrl = URL.createObjectURL(file)
-  try {
-    const image = new Image()
-    image.src = imageUrl
-    await image.decode()
-
-    const sampleSize = 96
-    const canvas = document.createElement('canvas')
-    canvas.width = sampleSize
-    canvas.height = sampleSize
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    if (!context) throw new Error('Logo colours could not be analysed in this browser.')
-    context.clearRect(0, 0, sampleSize, sampleSize)
-    context.drawImage(image, 0, 0, sampleSize, sampleSize)
-
-    const pixels = context.getImageData(0, 0, sampleSize, sampleSize).data
-    let hasTransparency = false
-    const colourCounts = new Map<string, { colour: RgbColour; count: number; score: number }>()
-    for (let index = 0; index < pixels.length; index += 4) {
-      const alpha = pixels[index + 3]
-      if (alpha < 250) hasTransparency = true
-      if (alpha < 150) continue
-      const raw = { red: pixels[index], green: pixels[index + 1], blue: pixels[index + 2] }
-      const brightness = (raw.red * 0.299) + (raw.green * 0.587) + (raw.blue * 0.114)
-      if (brightness > 246 || brightness < 8) continue
-
-      const colour = {
-        red: Math.min(255, Math.round(raw.red / 24) * 24),
-        green: Math.min(255, Math.round(raw.green / 24) * 24),
-        blue: Math.min(255, Math.round(raw.blue / 24) * 24),
-      }
-      const maximum = Math.max(colour.red, colour.green, colour.blue)
-      const minimum = Math.min(colour.red, colour.green, colour.blue)
-      const saturation = maximum === 0 ? 0 : (maximum - minimum) / maximum
-      const key = `${colour.red}-${colour.green}-${colour.blue}`
-      const existing = colourCounts.get(key)
-      if (existing) {
-        existing.count += 1
-        existing.score = existing.count * (0.7 + saturation)
-      } else {
-        colourCounts.set(key, { colour, count: 1, score: 0.7 + saturation })
-      }
-    }
-
-    const candidates = [...colourCounts.values()].sort((first, second) => second.score - first.score)
-    if (!candidates.length) throw new Error('No usable colours were found in this logo. You can still choose the colours manually.')
-    const primary = candidates[0].colour
-    const accent = candidates.find((candidate) => colourDistance(primary, candidate.colour) >= 92)?.colour ?? createFallbackAccent(primary)
-    const aspectRatio = image.naturalWidth / image.naturalHeight
-    const shape = aspectRatio >= 0.8 && aspectRatio <= 1.25
-      ? 'square'
-      : aspectRatio >= 1.5 && aspectRatio <= 4
-        ? 'landscape'
-        : 'other'
-    const idealDimensions = shape === 'square'
-      ? image.naturalWidth >= 800 && image.naturalHeight >= 800
-      : shape === 'landscape' && image.naturalWidth >= 1200 && image.naturalHeight >= 600
-
-    return {
-      primary: colourToHex(primary),
-      secondary: colourToHex(mixWithWhite(primary, 0.9)),
-      accent: colourToHex(accent),
-      analysis: {
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        shape,
-        idealDimensions,
-        supportedSize: file.size <= 5 * 1024 * 1024,
-        hasTransparency,
-      } satisfies LogoAnalysis,
-    }
-  } finally {
-    URL.revokeObjectURL(imageUrl)
-  }
-}
-
 function formFromBranding(branding: PracticeBrandingRow | null): PracticeBrandingFormState {
   if (!branding) return emptyBrandingForm
 
@@ -243,10 +127,10 @@ export function PracticeBrandingPage() {
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreviewUrl, setLogoPreviewUrl] = useState('')
   const [logoAnalysis, setLogoAnalysis] = useState<LogoAnalysis | null>(null)
+  const [coloursPickedFromLogo, setColoursPickedFromLogo] = useState(false)
   const [practiceDisplayName, setPracticeDisplayName] = useState('')
   const [mainLocation, setMainLocation] = useState<PracticeLocationRow | null>(null)
   const [invoiceBankAccount, setInvoiceBankAccount] = useState<BankAccountRow | null>(null)
-  const [expandedPreview, setExpandedPreview] = useState<BrandPreviewType | null>(null)
 
   const hasExistingBranding = Boolean(branding?.id)
   const showEditableFields = !hasExistingBranding || isEditing
@@ -256,15 +140,6 @@ export function PracticeBrandingPage() {
     () => practiceDisplayName || activeTenant?.practice_name || 'Practice display name',
     [activeTenant?.practice_name, practiceDisplayName],
   )
-
-  useEffect(() => {
-    if (!expandedPreview) return
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExpandedPreview(null)
-    }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [expandedPreview])
 
   useEffect(() => {
     if (logoFile) {
@@ -412,24 +287,28 @@ export function PracticeBrandingPage() {
 
   const updateField = <Field extends keyof PracticeBrandingFormState>(field: Field, value: PracticeBrandingFormState[Field]) => {
     setFormState((currentFormState) => ({ ...currentFormState, [field]: value }))
+    if (field === 'primary_colour' || field === 'secondary_colour' || field === 'accent_colour') {
+      setColoursPickedFromLogo(false)
+    }
   }
 
   const selectLogoFile = async (file: File | null) => {
     setLogoFile(file)
     setLogoAnalysis(null)
+    setColoursPickedFromLogo(false)
     if (!file) return
 
     setExtractingPalette(true)
     try {
       const palette = await extractBrandPalette(file)
-      setLogoAnalysis(palette.analysis)
+      setLogoAnalysis(palette.analysis ?? null)
       setFormState((currentFormState) => ({
         ...currentFormState,
         primary_colour: palette.primary,
         secondary_colour: palette.secondary,
         accent_colour: palette.accent,
       }))
-      showSuccessNotice('Brand colours suggested from the logo. You can adjust them before saving.')
+      setColoursPickedFromLogo(true)
     } catch (error) {
       showErrorNotice(error instanceof Error ? error.message : 'Logo colours could not be suggested. You can choose them manually.')
     } finally {
@@ -596,7 +475,7 @@ export function PracticeBrandingPage() {
                   disabled={isReadOnly}
                   onChange={(event) => selectLogoFile(event.target.files?.[0] ?? null)}
                 />
-                {logoFile && <small className="field-helper">{extractingPalette ? 'Analysing logo colours...' : `${logoFile.name} selected (${formatFileSize(logoFile.size)}). Suggested colours remain editable.`}</small>}
+                {logoFile && <small className="field-helper">{extractingPalette ? 'Picking colours from your logo…' : `${logoFile.name} selected (${formatFileSize(logoFile.size)}).`}</small>}
                 <div className="practice-logo-guidance" aria-label="Recommended logo specifications">
                   <span><b aria-hidden="true">✓</b> Square: 800 × 800 px or larger</span>
                   <span><b aria-hidden="true">✓</b> Rectangular: 1200 × 600 px or larger</span>
@@ -621,6 +500,7 @@ export function PracticeBrandingPage() {
             <EditableField label="Accent colour" isEditing={showEditableFields} value={formState.accent_colour}>
               <input type="color" value={formState.accent_colour} disabled={isReadOnly} onChange={(event) => updateField('accent_colour', event.target.value)} />
             </EditableField>
+            {coloursPickedFromLogo && <small className="field-helper">Colours picked from your logo, change any you like</small>}
           </div>
           )}
 
@@ -642,37 +522,15 @@ export function PracticeBrandingPage() {
 
       </div>
 
-      <section className="practice-brand-template-section" aria-label="Customer-facing brand previews">
-        <div className="practice-brand-template-heading">
-          <span>Customer view</span>
-          <h3>Brand previews</h3>
-        </div>
-
-        <div className="practice-brand-template-grid">
-          <InvoiceBrandPreview displayName={previewDisplayName} logoUrl={logoPreviewUrl} primary={formState.primary_colour} secondary={formState.secondary_colour} accent={formState.accent_colour} practiceDetails={[mainLocation?.location_name || 'Main location', formatLocationAddress(mainLocation) || 'Main location address not configured', mainLocation?.contact_email ?? '', mainLocation?.contact_phone ?? '']} bankDetails={invoiceBankAccount ? [invoiceBankAccount.bank_name, `Account ${invoiceBankAccount.account_number}${invoiceBankAccount.branch_code ? ` · Branch ${invoiceBankAccount.branch_code}` : ''}`, `Account holder: ${invoiceBankAccount.account_holder}`] : ['No default bank account configured']} onOpen={() => setExpandedPreview('invoice')} />
-          <EmailBrandPreview displayName={previewDisplayName} logoUrl={logoPreviewUrl} primary={formState.primary_colour} secondary={formState.secondary_colour} accent={formState.accent_colour} onOpen={() => setExpandedPreview('email')} />
-          <ReportBrandPreview displayName={previewDisplayName} logoUrl={logoPreviewUrl} primary={formState.primary_colour} secondary={formState.secondary_colour} onOpen={() => setExpandedPreview('report')} />
-        </div>
-      </section>
-
-      {expandedPreview && (
-        <div className="modal-backdrop practice-brand-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setExpandedPreview(null) }}>
-          <section className="modal-window practice-brand-preview-modal" role="dialog" aria-modal="true" aria-labelledby="brand-preview-title">
-            <header className="practice-brand-preview-modal-header">
-              <div>
-                <span>Customer view</span>
-                <h3 id="brand-preview-title">{expandedPreview === 'invoice' ? 'Invoice preview' : expandedPreview === 'email' ? 'Email preview' : 'Report preview'}</h3>
-              </div>
-              <CloseButton onClick={() => setExpandedPreview(null)} />
-            </header>
-            <div className="practice-brand-preview-modal-body">
-              {expandedPreview === 'invoice' && <InvoiceBrandPreview displayName={previewDisplayName} logoUrl={logoPreviewUrl} primary={formState.primary_colour} secondary={formState.secondary_colour} accent={formState.accent_colour} practiceDetails={[mainLocation?.location_name || 'Main location', formatLocationAddress(mainLocation) || 'Main location address not configured', mainLocation?.contact_email ?? '', mainLocation?.contact_phone ?? '']} bankDetails={invoiceBankAccount ? [invoiceBankAccount.bank_name, `Account ${invoiceBankAccount.account_number}${invoiceBankAccount.branch_code ? ` · Branch ${invoiceBankAccount.branch_code}` : ''}`, `Account holder: ${invoiceBankAccount.account_holder}`] : ['No default bank account configured']} expanded />}
-              {expandedPreview === 'email' && <EmailBrandPreview displayName={previewDisplayName} logoUrl={logoPreviewUrl} primary={formState.primary_colour} secondary={formState.secondary_colour} accent={formState.accent_colour} expanded />}
-              {expandedPreview === 'report' && <ReportBrandPreview displayName={previewDisplayName} logoUrl={logoPreviewUrl} primary={formState.primary_colour} secondary={formState.secondary_colour} expanded />}
-            </div>
-          </section>
-        </div>
-      )}
+      <PracticeBrandPreviewGallery
+        displayName={previewDisplayName}
+        logoUrl={logoPreviewUrl}
+        primary={formState.primary_colour}
+        secondary={formState.secondary_colour}
+        accent={formState.accent_colour}
+        practiceDetails={[mainLocation?.location_name || 'Main location', formatLocationAddress(mainLocation) || 'Main location address not configured', mainLocation?.contact_email ?? '', mainLocation?.contact_phone ?? '']}
+        bankDetails={invoiceBankAccount ? [invoiceBankAccount.bank_name, `Account ${invoiceBankAccount.account_number}${invoiceBankAccount.branch_code ? ` · Branch ${invoiceBankAccount.branch_code}` : ''}`, `Account holder: ${invoiceBankAccount.account_holder}`] : ['No default bank account configured']}
+      />
     </div>
   )
 }
@@ -732,7 +590,7 @@ export function InvoiceBrandPreview({ displayName, logoUrl, primary, secondary =
   )
 }
 
-function EmailBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEFE8', accent = '#FC844C', expanded = false, onOpen }: BrandTemplateProps) {
+export function EmailBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEFE8', accent = '#FC844C', expanded = false, onOpen }: BrandTemplateProps) {
   return (
     <article className={`practice-brand-template practice-brand-email-template${expanded ? ' is-expanded' : ''}`}>
       <PreviewExpandButton label="View full email preview" onOpen={onOpen} />
@@ -742,14 +600,14 @@ function EmailBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEFE8
         <h4>Your appointment is confirmed</h4>
         <p>Hello Preview Patient, your appointment is booked for Tuesday at 10:00.</p>
         {expanded && <><p>Your session will take place at the Main Practice with your treating therapist. Please arrive ten minutes early.</p><p>Use the button below to review the appointment details.</p></>}
-        <button type="button" tabIndex={-1} style={{ background: accent }}>View appointment</button>
+        <button type="button" className="practice-brand-email-cta" tabIndex={-1} style={{ background: accent }}>View appointment</button>
       </div>
       <footer style={{ color: secondary }}>{displayName}</footer>
     </article>
   )
 }
 
-function ReportBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEFE8', expanded = false, onOpen }: BrandTemplateProps) {
+export function ReportBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEFE8', expanded = false, onOpen }: BrandTemplateProps) {
   return (
     <article className={`practice-brand-template practice-brand-report-template${expanded ? ' is-expanded' : ''}`}>
       <PreviewExpandButton label="View full report preview" onOpen={onOpen} />
@@ -765,11 +623,119 @@ function ReportBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEFE
   )
 }
 
+const BRAND_PREVIEW_NATURAL_WIDTH = 420
+
+function ScaledBrandPreview({ children }: { children: ReactNode }) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  const [frameHeight, setFrameHeight] = useState<number>()
+
+  useEffect(() => {
+    const frame = frameRef.current
+    const inner = innerRef.current
+    if (!frame || !inner) return
+
+    const update = () => {
+      const nextScale = Math.min(1, frame.clientWidth / BRAND_PREVIEW_NATURAL_WIDTH)
+      setScale(nextScale)
+      setFrameHeight(inner.scrollHeight * nextScale)
+    }
+
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(frame)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={frameRef} className="practice-brand-preview-thumb" style={frameHeight ? { height: frameHeight } : undefined}>
+      <div
+        ref={innerRef}
+        className="practice-brand-preview-thumb-inner"
+        style={{ width: BRAND_PREVIEW_NATURAL_WIDTH, transform: `scale(${scale})` }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
 function BrandPreviewIdentity({ displayName, logoUrl, inverse = false }: { displayName: string; logoUrl: string; inverse?: boolean }) {
   return (
     <div className={`practice-brand-preview-identity${inverse ? ' inverse' : ''}`}>
       {logoUrl ? <img src={logoUrl} alt="" /> : <span style={{ color: inverse ? 'white' : undefined }}>{displayName.slice(0, 1).toUpperCase()}</span>}
       <strong>{displayName}</strong>
     </div>
+  )
+}
+
+export function PracticeBrandPreviewGallery({
+  displayName,
+  logoUrl,
+  primary,
+  secondary = '#FCEFE8',
+  accent = '#FC844C',
+  practiceDetails = [],
+  bankDetails = [],
+}: {
+  displayName: string
+  logoUrl: string
+  primary: string
+  secondary?: string
+  accent?: string
+  practiceDetails?: string[]
+  bankDetails?: string[]
+}) {
+  const [expandedPreview, setExpandedPreview] = useState<BrandPreviewType | null>(null)
+
+  useEffect(() => {
+    if (!expandedPreview) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpandedPreview(null)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [expandedPreview])
+
+  return (
+    <>
+      <section className="practice-brand-template-section" aria-label="Customer-facing brand previews">
+        <div className="practice-brand-template-heading">
+          <span>Customer view</span>
+          <h3>Brand previews</h3>
+        </div>
+        <div className="practice-brand-template-grid">
+          <ScaledBrandPreview>
+            <InvoiceBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} practiceDetails={practiceDetails} bankDetails={bankDetails} onOpen={() => setExpandedPreview('invoice')} />
+          </ScaledBrandPreview>
+          <ScaledBrandPreview>
+            <EmailBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} onOpen={() => setExpandedPreview('email')} />
+          </ScaledBrandPreview>
+          <ScaledBrandPreview>
+            <ReportBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} onOpen={() => setExpandedPreview('report')} />
+          </ScaledBrandPreview>
+        </div>
+      </section>
+      {expandedPreview && (
+        <div className="modal-backdrop practice-brand-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setExpandedPreview(null) }}>
+          <section className="modal-window practice-brand-preview-modal" role="dialog" aria-modal="true" aria-labelledby="brand-preview-title">
+            <header className="practice-brand-preview-modal-header">
+              <div>
+                <span>Customer view</span>
+                <h3 id="brand-preview-title">{expandedPreview === 'invoice' ? 'Invoice preview' : expandedPreview === 'email' ? 'Email preview' : 'Report preview'}</h3>
+              </div>
+              <CloseButton onClick={() => setExpandedPreview(null)} />
+            </header>
+            <div className="practice-brand-preview-modal-body">
+              {expandedPreview === 'invoice' && <InvoiceBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} practiceDetails={practiceDetails} bankDetails={bankDetails} expanded />}
+              {expandedPreview === 'email' && <EmailBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} accent={accent} expanded />}
+              {expandedPreview === 'report' && <ReportBrandPreview displayName={displayName} logoUrl={logoUrl} primary={primary} secondary={secondary} expanded />}
+            </div>
+          </section>
+        </div>
+      )}
+    </>
   )
 }

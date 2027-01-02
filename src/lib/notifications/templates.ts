@@ -2,6 +2,7 @@ import { formatClockTime } from '../formatTime.ts'
 
 export const NOTIFICATION_FROM_EMAIL = 'notifications@allidesk.co.za'
 export const PATIENT_LINK_ORIGIN = 'https://allidesk.co.za/p/'
+export const ALLIDESK_LOGIN_URL = 'https://allidesk.co.za/'
 
 export const EMAIL_KINDS = [
   'booking_confirmed',
@@ -16,6 +17,7 @@ export const EMAIL_KINDS = [
   'practice_onboarding_invite',
   'practice_onboarding_reminder',
   'practice_staff_invite',
+  'practice_login_ready',
   'feedback_communication',
   'support_ticket_created',
   'support_ticket_replied',
@@ -29,6 +31,7 @@ export const PRACTICE_FACING_EMAIL_KINDS = [
   'practice_onboarding_invite',
   'practice_onboarding_reminder',
   'practice_staff_invite',
+  'practice_login_ready',
   'support_ticket_created',
   'support_ticket_replied',
   'support_ticket_resolved',
@@ -69,6 +72,7 @@ export const VISIBLE_MERGE_KEYS = [
   'code_expires_at',
   'contact_name',
   'onboarding_url',
+  'login_url',
   'staff_role',
   'custom_subject',
   'custom_body',
@@ -234,6 +238,21 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       '{{onboarding_url}}',
     ].join('\n'),
   },
+  practice_login_ready: {
+    templateKey: 'practice_login_ready',
+    subject: 'Your AlliDesk login is ready',
+    automationTriggerKey: 'practice_login_ready',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      'Your password has been set and your AlliDesk account for {{practice_name}} is ready.',
+      '',
+      'Log in to AlliDesk:',
+      '{{login_url}}',
+      '',
+      'If this wasn\'t you, contact AlliDesk support.',
+    ].join('\n'),
+  },
   feedback_communication: {
     templateKey: 'feedback_communication',
     subject: '{{custom_subject}}',
@@ -340,6 +359,7 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_invite') return 'practice_onboarding_invite'
   if (kind === 'practice_onboarding_reminder') return 'practice_onboarding_reminder'
   if (kind === 'practice_staff_invite') return 'practice_staff_invite'
+  if (kind === 'practice_login_ready') return 'practice_login_ready'
   if (kind === 'feedback_communication') return 'feedback_communication'
   if (kind === 'support_ticket_created') return 'support_ticket_created'
   if (kind === 'support_ticket_replied') return 'support_ticket_replied'
@@ -373,6 +393,7 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_invite') return 'Finish practice details'
   if (kind === 'practice_onboarding_reminder') return 'Practice details reminder'
   if (kind === 'practice_staff_invite') return 'Practice invitation'
+  if (kind === 'practice_login_ready') return 'Your AlliDesk login is ready'
   if (kind === 'feedback_communication') return 'Message from your practice'
   if (kind === 'support_ticket_created') return 'New support ticket'
   if (kind === 'support_ticket_replied') return 'AlliDesk replied'

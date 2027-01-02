@@ -88,6 +88,17 @@
   gap: var(--space-3);
 }
 
+.practice-branding-preview-shell {
+  min-height: 100vh;
+  padding: var(--space-6);
+  background: var(--color-bg);
+}
+
+.practice-branding-preview-shell .practice-branding-page {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+
 .practice-communication-page {
   display: grid;
   gap: var(--space-3);
@@ -586,6 +597,22 @@
   gap: var(--space-3);
 }
 
+.practice-brand-preview-thumb {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.practice-brand-preview-thumb-inner {
+  transform-origin: top left;
+}
+
+.practice-brand-preview-thumb .practice-brand-template {
+  width: 420px;
+  min-width: 420px;
+}
+
 .practice-brand-template {
   position: relative;
   min-width: 0;
@@ -594,7 +621,7 @@
   align-content: start;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: white;
   box-shadow: var(--shadow-sm);
 }
@@ -644,10 +671,7 @@
 
 .practice-brand-preview-identity img,
 .practice-brand-preview-identity > span {
-  height: 34px;
   object-fit: contain;
-  display: grid;
-  place-items: center;
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.16);
   font-size: var(--font-size-md);
@@ -655,13 +679,21 @@
 }
 
 .practice-brand-preview-identity img {
-  width: min(68px, 38%);
-  flex: 0 1 68px;
+  width: auto;
+  height: auto;
+  max-width: 120px;
+  max-height: 34px;
+  flex: 0 1 auto;
+  display: block;
+  object-fit: contain;
 }
 
 .practice-brand-preview-identity > span {
   width: 34px;
+  height: 34px;
   flex: 0 0 34px;
+  display: grid;
+  place-items: center;
 }
 
 .practice-brand-preview-identity strong {
@@ -823,16 +855,20 @@
 
 .practice-brand-template.is-expanded .practice-brand-preview-identity img,
 .practice-brand-template.is-expanded .practice-brand-preview-identity > span {
-  height: 48px;
+  max-height: 48px;
 }
 
 .practice-brand-template.is-expanded .practice-brand-preview-identity img {
-  width: min(104px, 42%);
-  flex-basis: 104px;
+  width: auto;
+  height: auto;
+  max-width: 160px;
+  max-height: 48px;
+  flex-basis: auto;
 }
 
 .practice-brand-template.is-expanded .practice-brand-preview-identity > span {
   width: 48px;
+  height: 48px;
   flex-basis: 48px;
 }
 
