@@ -40,7 +40,14 @@ type TherapistProfileFormState = {
   billing_phone: string
   calendar_color: string
   is_active: boolean
+  bank_account_holder: string
+  bank_name: string
+  bank_account_number: string
+  bank_branch_code: string
+  bank_account_type: string
 }
+
+type TherapistBankForm = Pick<TherapistProfileFormState, 'bank_account_holder' | 'bank_name' | 'bank_account_number' | 'bank_branch_code' | 'bank_account_type'>
 
 type RegistrationFormState = {
   registration_body: string
@@ -65,6 +72,11 @@ const emptyTherapistForm: TherapistProfileFormState = {
   billing_phone: '',
   calendar_color: '#221672',
   is_active: true,
+  bank_account_holder: '',
+  bank_name: '',
+  bank_account_number: '',
+  bank_branch_code: '',
+  bank_account_type: '',
 }
 
 const emptyRegistrationForm: RegistrationFormState = {
@@ -101,6 +113,21 @@ function formFromTherapist(therapist: TherapistProfileRow | null): TherapistProf
     billing_phone: therapist.billing_phone ?? '',
     calendar_color: normalizeCalendarColour(therapist.calendar_color) ?? '#221672',
     is_active: therapist.is_active,
+    bank_account_holder: '',
+    bank_name: '',
+    bank_account_number: '',
+    bank_branch_code: '',
+    bank_account_type: '',
+  }
+}
+
+function bankFieldsFromAccount(account: { account_holder: string; bank_name: string; account_number: string; branch_code: string | null; account_type: string | null } | null): TherapistBankForm {
+  return {
+    bank_account_holder: account?.account_holder ?? '',
+    bank_name: account?.bank_name ?? '',
+    bank_account_number: account?.account_number ?? '',
+    bank_branch_code: account?.branch_code ?? '',
+    bank_account_type: account?.account_type ?? '',
   }
 }
 
@@ -362,10 +389,69 @@ export function PracticeTherapistsPage() {
     setIsRegistrationEditing(false)
   }
 
+  const loadTherapistBank = async (therapistId: string) => {
+    if (!activeTenant?.id || !supabase) return
+    const { data } = await supabase
+      .from('bank_accounts')
+      .select('id, account_holder, bank_name, account_number, branch_code, account_type')
+      .eq('tenant_id', activeTenant.id)
+      .eq('owner_type', 'therapist')
+      .eq('owner_id', therapistId)
+      .eq('is_active', true)
+      .is('deleted_at', null)
+      .order('is_default', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    setTherapistForm((current) => ({ ...current, ...bankFieldsFromAccount(data) }))
+  }
+
+  const saveTherapistBank = async (therapistId: string) => {
+    if (!activeTenant?.id || !supabase) return
+    const holder = therapistForm.bank_account_holder.trim()
+    const bankName = therapistForm.bank_name.trim()
+    const accountNumber = therapistForm.bank_account_number.trim()
+    const existing = await supabase
+      .from('bank_accounts')
+      .select('id')
+      .eq('tenant_id', activeTenant.id)
+      .eq('owner_type', 'therapist')
+      .eq('owner_id', therapistId)
+      .is('deleted_at', null)
+      .limit(1)
+      .maybeSingle()
+
+    if (!holder && !bankName && !accountNumber) {
+      if (existing.data?.id) {
+        await supabase.from('bank_accounts').update({ is_active: false, deleted_at: new Date().toISOString() }).eq('id', existing.data.id)
+      }
+      return
+    }
+
+    const payload = {
+      tenant_id: activeTenant.id,
+      owner_type: 'therapist',
+      owner_id: therapistId,
+      account_holder: holder || therapistForm.display_name,
+      bank_name: bankName,
+      account_number: accountNumber,
+      branch_code: therapistForm.bank_branch_code.trim() || null,
+      account_type: therapistForm.bank_account_type.trim() || null,
+      is_default: true,
+      is_active: true,
+    }
+
+    if (existing.data?.id) {
+      await supabase.from('bank_accounts').update(payload).eq('id', existing.data.id)
+    } else {
+      await supabase.from('bank_accounts').insert(payload)
+    }
+  }
+
   const viewTherapist = (therapist: TherapistProfileRow) => {
     setSelectedTherapistId(therapist.id)
     setSelectedRegistrationId(null)
     setTherapistForm(formFromTherapist(therapist))
+    void loadTherapistBank(therapist.id)
     setRegistrationForm(emptyRegistrationForm)
     setIsCreatingTherapist(false)
     setIsCreatingRegistration(false)
@@ -428,7 +514,14 @@ export function PracticeTherapistsPage() {
       return nextTherapists.sort((a, b) => a.display_name.localeCompare(b.display_name))
     })
     setSelectedTherapistId(savedTherapist.id)
-    setTherapistForm(formFromTherapist(savedTherapist))
+    await saveTherapistBank(savedTherapist.id)
+    setTherapistForm({ ...formFromTherapist(savedTherapist), ...bankFieldsFromAccount({
+      account_holder: therapistForm.bank_account_holder,
+      bank_name: therapistForm.bank_name,
+      account_number: therapistForm.bank_account_number,
+      branch_code: therapistForm.bank_branch_code,
+      account_type: therapistForm.bank_account_type,
+    }) })
     showSuccessNotice(selectedTherapist?.id ? 'Therapist profile updated.' : 'Therapist profile created.')
     setIsCreatingTherapist(false)
     setIsTherapistEditing(false)
@@ -623,8 +716,8 @@ export function PracticeTherapistsPage() {
               <EditableField label="Qualifications" isEditing={showTherapistFields} value={therapistForm.qualifications}>
                 <input value={therapistForm.qualifications} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('qualifications', event.target.value)} />
               </EditableField>
-              <EditableField label="Practice number" isEditing={showTherapistFields} value={therapistForm.practice_number}>
-                <input value={therapistForm.practice_number} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('practice_number', event.target.value)} />
+              <EditableField label="Practice number override" isEditing={showTherapistFields} value={therapistForm.practice_number}>
+                <input value={therapistForm.practice_number} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('practice_number', event.target.value)} placeholder="Leave blank to use the practice default" />
               </EditableField>
               <EditableField label="Status" isEditing={showTherapistFields} value={therapistForm.is_active ? 'Active' : 'Inactive'}>
                 <select value={therapistForm.is_active ? 'active' : 'inactive'} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('is_active', event.target.value === 'active')}>
@@ -661,6 +754,21 @@ export function PracticeTherapistsPage() {
               </EditableField>
               <EditableField className="wide-field" label="Bio" isEditing={showTherapistFields} value={therapistForm.bio}>
                 <textarea value={therapistForm.bio} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bio', event.target.value)} />
+              </EditableField>
+              <EditableField label="Own account name" isEditing={showTherapistFields} value={therapistForm.bank_account_holder}>
+                <input value={therapistForm.bank_account_holder} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bank_account_holder', event.target.value)} placeholder="Leave blank to use practice banking" />
+              </EditableField>
+              <EditableField label="Own bank" isEditing={showTherapistFields} value={therapistForm.bank_name}>
+                <input value={therapistForm.bank_name} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bank_name', event.target.value)} />
+              </EditableField>
+              <EditableField label="Own account number" isEditing={showTherapistFields} value={therapistForm.bank_account_number}>
+                <input value={therapistForm.bank_account_number} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bank_account_number', event.target.value)} />
+              </EditableField>
+              <EditableField label="Own branch code" isEditing={showTherapistFields} value={therapistForm.bank_branch_code}>
+                <input value={therapistForm.bank_branch_code} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bank_branch_code', event.target.value)} />
+              </EditableField>
+              <EditableField label="Own account type" isEditing={showTherapistFields} value={therapistForm.bank_account_type}>
+                <input value={therapistForm.bank_account_type} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bank_account_type', event.target.value)} />
               </EditableField>
             </div>
           </Card>

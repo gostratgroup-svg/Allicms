@@ -1,4 +1,5 @@
 import type { PdfDefinition } from './financePdf.ts'
+import { buildCompactInvoiceModel } from './invoiceDocument.ts'
 
 export type InvoicePdfInvoice = {
   invoice_number: string | null
@@ -23,9 +24,11 @@ export type InvoicePdfLine = {
   service_date: string | null
   quantity: number | string
   unit_price: number | string
+  tax_amount?: number | string | null
   line_total: number | string
   currency_code: string
   icd10_code: string | null
+  line_type?: string | null
 }
 
 export type InvoicePdfIssuer = {
@@ -40,7 +43,9 @@ export type InvoicePdfIssuer = {
   location_name: string | null
   location_address: unknown
   therapist_name: string | null
+  therapist_profession?: string | null
   therapist_practice_number: string | null
+  practice_number?: string | null
   bank_account_holder: string | null
   bank_name: string | null
   bank_account_number: string | null
@@ -48,6 +53,7 @@ export type InvoicePdfIssuer = {
   bank_account_type: string | null
   invoice_footer: string | null
   payment_instructions: string | null
+  payment_reference_instruction?: string | null
   branding: unknown
   snapshot: unknown
 }
@@ -61,6 +67,7 @@ export type InvoicePdfParty = {
   patient_number: string | null
   patient_date_of_birth: string | null
   patient_icd10_code: string | null
+  medical_aid_context?: unknown
 }
 
 export function invoiceDisplayName(invoice: Pick<InvoicePdfInvoice, 'invoice_number' | 'draft_reference'>) {
@@ -134,9 +141,10 @@ export function buildInvoicePdfDefinition(input: {
   const practiceEmail = metadataText(snapshottedMainLocation, 'email') || issuer?.practice_email || ''
   const practicePhone = metadataText(snapshottedMainLocation, 'phone') || issuer?.practice_phone || ''
   const billingAddress = formatInvoiceAddress(party?.billing_address)
+  const compact = buildCompactInvoiceModel(input)
 
   return {
-    title: 'Invoice',
+    title: compact.invoiceTitle,
     subtitle: practiceName,
     documentNumber: invoiceName,
     generatedAt: input.generatedAt || formatInvoicePdfDate(new Date().toISOString()),
@@ -144,14 +152,13 @@ export function buildInvoicePdfDefinition(input: {
       {
         title: 'To',
         rows: [
-          ['Responsible party', party?.responsible_party_name || party?.patient_full_name || 'Not set'],
+          ['Invoice to', party?.responsible_party_name || party?.patient_full_name || 'Not set'],
           ['Billing email', party?.billing_email ?? 'Not set'],
           ['Billing phone', party?.billing_phone ?? 'Not set'],
           ['Billing address', billingAddress || 'Not set'],
           ['Patient', party?.patient_full_name ?? 'Not captured'],
           ['Patient number', party?.patient_number ?? 'Not set'],
           ['DOB', formatInvoicePdfDate(party?.patient_date_of_birth)],
-          ['ICD-10', party?.patient_icd10_code ?? 'Not set'],
         ],
       },
       {
@@ -162,7 +169,7 @@ export function buildInvoicePdfDefinition(input: {
           ['Email', issuer?.practice_email ?? 'Not set'],
           ['Phone', issuer?.practice_phone ?? 'Not set'],
           ['Therapist', issuer?.therapist_name ?? 'Not captured'],
-          ['Practice number', issuer?.therapist_practice_number ?? 'Not set'],
+          ['Practice number', compact.practiceNumber || 'Not set'],
           ['Banking', [issuer?.bank_account_holder, issuer?.bank_name, issuer?.bank_account_number, issuer?.bank_branch_code].filter(Boolean).join(' | ') || 'Not set'],
         ],
       },
@@ -177,65 +184,47 @@ export function buildInvoicePdfDefinition(input: {
       },
     ],
     table: {
-      headers: ['Item description', 'Unit price', 'Qty', 'Total'],
-      rows: input.lines.map((line) => ({
-        columns: [
-          [
-            line.procedure_name,
-            line.description,
-            [formatInvoicePdfDate(line.service_date), line.procedure_code, line.icd10_code ?? party?.patient_icd10_code]
-              .filter(Boolean)
-              .join(' | '),
-          ].filter(Boolean).join(' - '),
-          formatInvoicePdfMoney(line.unit_price, line.currency_code),
-          String(line.quantity),
-          formatInvoicePdfMoney(line.line_total, line.currency_code),
-        ],
+      headers: ['Code', 'Item', 'Type', 'Unit price', 'Qty', 'Tax', 'Amount'],
+      rows: compact.lines.map((line) => ({
+        columns: [line.code, line.item, line.type, line.unitPrice, line.quantity, line.tax, line.amount],
       })),
     },
     totals: [
-      ['Subtotal', formatInvoicePdfMoney(input.invoice.subtotal_amount, input.invoice.currency_code)],
-      [input.invoice.vat_registered ? 'VAT' : 'Tax', formatInvoicePdfMoney(input.invoice.tax_total, input.invoice.currency_code)],
-      ['Total', formatInvoicePdfMoney(input.invoice.total_amount, input.invoice.currency_code)],
-      ['Paid', formatInvoicePdfMoney(input.invoice.amount_paid, input.invoice.currency_code)],
-      ['Balance', formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code)],
+      ['Subtotal', compact.subtotal],
+      [compact.taxLabel, compact.tax],
+      ['Total amount', compact.total],
+      ['Outstanding balance', compact.outstanding],
     ],
-    footer: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Thank you for choosing our practice.',
+    footer: compact.notes || compact.paymentReference,
     invoiceLayout: {
       practiceName,
-      practiceDetails: [
-        practiceLocationName ? `Main location: ${practiceLocationName}` : '',
-        practiceAddress,
-        practiceEmail,
-        practicePhone,
-        issuer?.practice_website ?? '',
-        [
-          issuer?.practice_registration_number ? `Registration: ${issuer.practice_registration_number}` : '',
-          issuer?.practice_vat_number ? `VAT: ${issuer.practice_vat_number}` : '',
-        ].filter(Boolean).join(' | '),
-      ],
-      recipientName: party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured',
-      recipientDetails: [
-        billingAddress,
-        party?.billing_email ?? '',
-        party?.billing_phone ?? '',
-        party?.patient_full_name ? `Patient: ${party.patient_full_name}` : '',
-        party?.patient_number ? `Patient no: ${party.patient_number}` : '',
-      ],
-      invoiceDate: formatInvoicePdfDate(input.invoice.invoice_date),
-      dueDate: formatInvoicePdfDate(input.invoice.due_date),
-      amountDue: formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code),
-      paymentDetails: [
-        issuer?.bank_account_holder ? `Account holder: ${issuer.bank_account_holder}` : '',
-        issuer?.bank_name ? `Bank: ${issuer.bank_name}` : '',
-        issuer?.bank_account_number ? `Account number: ${issuer.bank_account_number}` : '',
-        issuer?.bank_branch_code ? `Branch code: ${issuer.bank_branch_code}` : '',
-        issuer?.bank_account_type ? `Account type: ${formatLabel(issuer.bank_account_type)}` : '',
-        `Reference: ${invoiceName}`,
-      ],
-      terms: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Payment is due by the date shown above.',
-      accentColour: metadataText(issuer?.branding, 'primary_colour') || '#2B9A9A',
+      practiceDetails: compact.practiceLines,
+      recipientName: compact.invoiceToName,
+      recipientDetails: compact.invoiceToLines,
+      invoiceDate: compact.invoiceDate,
+      dueDate: compact.dueDate,
+      amountDue: compact.outstanding,
+      paymentDetails: compact.bankingLines,
+      terms: compact.notes,
+      accentColour: compact.accentColour,
       logoPosition: 'top_left',
+      invoiceTitle: compact.invoiceTitle,
+      practiceNumber: compact.practiceNumber,
+      practitionerName: compact.practitionerName,
+      practitionerProfession: compact.practitionerProfession,
+      invoiceToName: compact.invoiceToName,
+      invoiceToLines: compact.invoiceToLines,
+      patientName: compact.patientName,
+      patientDob: compact.patientDob,
+      medicalAidLines: compact.medicalAid ? [
+        compact.medicalAid.schemeAndPlan,
+        compact.medicalAid.membershipNumber ? `Membership ${compact.medicalAid.membershipNumber}` : '',
+        compact.medicalAid.mainMemberName ? `Main member ${compact.medicalAid.mainMemberName}` : '',
+        compact.medicalAid.mainMemberIdNumber ? `Main member ID ${compact.medicalAid.mainMemberIdNumber}` : '',
+      ].filter(Boolean) : [],
+      paymentReference: compact.paymentReference,
+      outstanding: compact.outstanding,
+      compactLines: compact.lines,
     },
   }
 }

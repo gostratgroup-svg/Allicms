@@ -3,8 +3,10 @@ import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams }
 import { EmptyState } from '../components/UiState'
 import { Button, Card } from '../components/ui'
 import { capitalizeDisplayName, coarseUserAgent, patientLinkGreetingName, patientLinkPatientDisplayName, patientLinkSessionExpiryDelayMs, patientLinkShouldRedirectToOnboarding } from '../lib/patientLinkAccess'
-import { buildInvoicePdfDefinition, safePdfFilename } from '../lib/invoicePdf'
+import { buildInvoicePdfDefinition, safePdfFilename, type InvoicePdfIssuer, type InvoicePdfParty } from '../lib/invoicePdf'
 import { buildFinancialPdfFile } from '../lib/financePdf'
+import { CompactInvoiceDocument } from '../components/finance/CompactInvoiceDocument'
+import { buildCompactInvoiceModel } from '../lib/invoiceDocument'
 import { patientLinkThemeStyle, resolvePatientLinkTheme } from '../lib/patientLinkBranding'
 import { resolvePracticeLogoSrc } from '../lib/storageDocuments'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -168,6 +170,10 @@ type InvoiceSummary = {
   total_amount?: number | null
   amount_paid?: number | null
   balance_due?: number | null
+  subtotal_amount?: number | null
+  tax_total?: number | null
+  party?: InvoicePdfParty | null
+  issuer?: InvoicePdfIssuer | null
   lines?: InvoiceLineSummary[]
 }
 
@@ -178,7 +184,10 @@ type InvoiceLineSummary = {
   service_date?: string | null
   quantity?: number | null
   unit_price?: number | null
+  tax_amount?: number | null
   line_total?: number | null
+  line_type?: string | null
+  icd10_code?: string | null
   currency_code?: string | null
 }
 
@@ -1110,6 +1119,70 @@ function AppointmentContent({ appointment }: { appointment: AppointmentSummary }
   )
 }
 
+function invoicePdfInput(invoice: InvoiceSummary, portalData: PatientLinkPortalData | null) {
+  return {
+    invoice: {
+      invoice_number: invoice.invoice_number ?? null,
+      invoice_date: invoice.invoice_date || invoice.issued_at || new Date().toISOString(),
+      due_date: invoice.due_date ?? null,
+      invoice_status: invoice.invoice_status || 'issued',
+      payment_status: invoice.payment_status || 'unpaid',
+      currency_code: invoice.currency_code || 'ZAR',
+      subtotal_amount: invoice.subtotal_amount ?? invoice.total_amount ?? 0,
+      tax_total: invoice.tax_total ?? 0,
+      total_amount: invoice.total_amount ?? 0,
+      amount_paid: invoice.amount_paid ?? 0,
+      balance_due: invoice.balance_due ?? 0,
+    },
+    issuer: invoice.issuer ?? {
+      practice_trading_name: portalData?.practice?.display_name ?? null,
+      practice_legal_name: portalData?.practice?.legal_name ?? null,
+      practice_email: portalData?.practice?.email ?? null,
+      practice_phone: portalData?.practice?.phone ?? null,
+      practice_website: portalData?.practice?.website ?? null,
+      practice_registration_number: null,
+      practice_vat_number: null,
+      practice_address: portalData?.practice?.location ?? null,
+      location_name: portalData?.practice?.location?.name ?? null,
+      location_address: portalData?.practice?.location ?? null,
+      therapist_name: null,
+      therapist_practice_number: null,
+      bank_account_holder: null,
+      bank_name: null,
+      bank_account_number: null,
+      bank_branch_code: null,
+      bank_account_type: null,
+      invoice_footer: null,
+      payment_instructions: null,
+      branding: portalData?.branding ?? null,
+      snapshot: null,
+    },
+    party: invoice.party ?? {
+      responsible_party_name: null,
+      patient_full_name: capitalizeDisplayName(portalData?.selected_patient?.display_name) || 'Patient',
+      billing_email: null,
+      billing_phone: null,
+      billing_address: null,
+      patient_number: portalData?.selected_patient?.patient_number ?? null,
+      patient_date_of_birth: null,
+      patient_icd10_code: null,
+    },
+    lines: (invoice.lines ?? []).map((line) => ({
+      procedure_name: line.procedure_name || line.description || 'Visit',
+      procedure_code: line.procedure_code ?? null,
+      description: line.description ?? null,
+      service_date: line.service_date ?? null,
+      quantity: line.quantity ?? 1,
+      unit_price: line.unit_price ?? line.line_total ?? 0,
+      tax_amount: line.tax_amount ?? 0,
+      line_total: line.line_total ?? 0,
+      line_type: line.line_type ?? 'session_procedure',
+      currency_code: line.currency_code || invoice.currency_code || 'ZAR',
+      icd10_code: line.icd10_code ?? null,
+    })),
+  }
+}
+
 function InvoicesView({ invoices, portalData }: { invoices: InvoiceSummary[]; portalData: PatientLinkPortalData | null }) {
   if (invoices.length === 0) {
     return (
@@ -1137,20 +1210,7 @@ function InvoicesView({ invoices, portalData }: { invoices: InvoiceSummary[]; po
               <strong>{formatMoney(invoice.balance_due ?? invoice.total_amount ?? 0, invoice.currency_code)}</strong>
             </div>
           </div>
-          {(invoice.lines ?? []).length > 0 && (
-            <div className="external-patient-link-lines">
-              {(invoice.lines ?? []).map((line, index) => (
-                <div key={`${line.procedure_code}-${index}`}>
-                  <span>{line.procedure_name || line.description || 'Visit'}</span>
-                  <strong>{formatMoney(line.line_total ?? 0, line.currency_code ?? invoice.currency_code)}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="external-patient-link-totals">
-            <span>Total {formatMoney(invoice.total_amount ?? 0, invoice.currency_code)}</span>
-            <span>Paid {formatMoney(invoice.amount_paid ?? 0, invoice.currency_code)}</span>
-          </div>
+          <CompactInvoiceDocument invoice={buildCompactInvoiceModel({ ...invoicePdfInput(invoice, portalData), showAlliDeskFooter: true })} />
           <button type="button" className="ui-button ui-button-primary" onClick={() => downloadInvoicePdf(invoice, portalData)}>Download PDF</button>
         </Card>
       ))}
@@ -1321,65 +1381,7 @@ function PracticeContactLinks({ practice }: { practice?: PracticeSummary }) {
 
 function downloadInvoicePdf(invoice: InvoiceSummary, portalData: PatientLinkPortalData | null) {
   const invoiceName = invoice.invoice_number || 'invoice'
-  const file = buildFinancialPdfFile(buildInvoicePdfDefinition({
-    invoice: {
-      invoice_number: invoice.invoice_number ?? null,
-      invoice_date: invoice.invoice_date || invoice.issued_at || new Date().toISOString(),
-      due_date: invoice.due_date ?? null,
-      invoice_status: invoice.invoice_status || 'issued',
-      payment_status: invoice.payment_status || 'unpaid',
-      currency_code: invoice.currency_code || 'ZAR',
-      subtotal_amount: invoice.total_amount ?? 0,
-      tax_total: 0,
-      total_amount: invoice.total_amount ?? 0,
-      amount_paid: invoice.amount_paid ?? 0,
-      balance_due: invoice.balance_due ?? 0,
-    },
-    issuer: {
-      practice_trading_name: portalData?.practice?.display_name ?? null,
-      practice_legal_name: portalData?.practice?.legal_name ?? null,
-      practice_email: portalData?.practice?.email ?? null,
-      practice_phone: portalData?.practice?.phone ?? null,
-      practice_website: portalData?.practice?.website ?? null,
-      practice_registration_number: null,
-      practice_vat_number: null,
-      practice_address: portalData?.practice?.location ?? null,
-      location_name: portalData?.practice?.location?.name ?? null,
-      location_address: portalData?.practice?.location ?? null,
-      therapist_name: null,
-      therapist_practice_number: null,
-      bank_account_holder: null,
-      bank_name: null,
-      bank_account_number: null,
-      bank_branch_code: null,
-      bank_account_type: null,
-      invoice_footer: null,
-      payment_instructions: null,
-      branding: null,
-      snapshot: null,
-    },
-    party: {
-      responsible_party_name: null,
-      patient_full_name: capitalizeDisplayName(portalData?.selected_patient?.display_name) || 'Patient',
-      billing_email: null,
-      billing_phone: null,
-      billing_address: null,
-      patient_number: portalData?.selected_patient?.patient_number ?? null,
-      patient_date_of_birth: null,
-      patient_icd10_code: null,
-    },
-    lines: (invoice.lines ?? []).map((line) => ({
-      procedure_name: line.procedure_name || line.description || 'Visit',
-      procedure_code: line.procedure_code ?? null,
-      description: line.description ?? null,
-      service_date: line.service_date ?? null,
-      quantity: line.quantity ?? 1,
-      unit_price: line.unit_price ?? line.line_total ?? 0,
-      line_total: line.line_total ?? 0,
-      currency_code: line.currency_code || invoice.currency_code || 'ZAR',
-      icd10_code: null,
-    })),
-  }), safePdfFilename(`invoice-${invoiceName}`))
+  const file = buildFinancialPdfFile(buildInvoicePdfDefinition(invoicePdfInput(invoice, portalData)), safePdfFilename(`invoice-${invoiceName}`))
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url

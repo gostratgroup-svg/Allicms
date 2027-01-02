@@ -9,7 +9,7 @@
 }
 
 .session-wrapup-card {
-  width: min(640px, calc(100vw - 24px));
+  width: min(760px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   overflow: hidden;
   display: grid;
@@ -175,6 +175,35 @@
 
 .session-wrapup-lines input {
   width: 64px;
+}
+
+.session-wrapup-lines input.session-wrapup-icd10 {
+  width: 108px;
+}
+
+.session-wrapup-icd10-reuse {
+  display: grid;
+  gap: 6px;
+}
+
+.session-wrapup-icd10-reuse span {
+  color: var(--muted);
+  font-size: var(--font-size-badge);
+  font-weight: var(--font-weight-strong);
+}
+
+.session-wrapup-icd10-reuse div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.session-wrapup-icd10-reuse button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f4f3fb;
+  padding: 4px 8px;
+  font-size: 12px;
 }
 
 .session-wrapup-total {

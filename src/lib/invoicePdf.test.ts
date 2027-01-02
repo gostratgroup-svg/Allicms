@@ -30,7 +30,9 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
       location_name: 'Main rooms',
       location_address: {},
       therapist_name: 'Therapist A',
+      therapist_profession: 'Occupational Therapist',
       therapist_practice_number: 'TP-1',
+      practice_number: '0123456',
       bank_account_holder: 'Example Practice',
       bank_name: 'Example Bank',
       bank_account_number: '123456789',
@@ -50,17 +52,26 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
       patient_number: 'P-100',
       patient_date_of_birth: '2014-01-01',
       patient_icd10_code: null,
+      medical_aid_context: {
+        has_medical_aid: true,
+        scheme: 'Bankmed',
+        plan: 'Plus',
+        membership_number: '998877',
+        main_member_name: 'Alex Example',
+        main_member_id_number: '8001010000000',
+      },
     },
     lines: [{
       procedure_name: 'Follow-up session',
-      procedure_code: 'FU1',
+      procedure_code: '66108',
       description: 'Fictional session',
       service_date: '2026-07-01',
       quantity: 1,
       unit_price: 850,
+      tax_amount: 0,
       line_total: 850,
       currency_code: 'ZAR',
-      icd10_code: null,
+      icd10_code: 'Z50.1',
     }],
     generatedAt: '1 Jul 2026, 09:00',
   })
@@ -71,6 +82,9 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
   assert.match(pdf, /INV-1001/)
   assert.match(pdf, /Example Practice/)
   assert.match(pdf, /Follow-up session/)
+  assert.match(pdf, /Z50.1/)
+  assert.match(pdf, /0123456/)
+  assert.match(pdf, /Bankmed/)
   assert.match(pdf, /\(TAX\)/)
   assert.doesNotMatch(pdf, /\(VAT\)/)
   assert.equal(definition.totals.some((row) => row[0] === 'Tax'), true)

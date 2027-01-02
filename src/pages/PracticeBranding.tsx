@@ -11,6 +11,8 @@ import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { formatFileSize, isHttpLogoUrl, resolvePracticeLogoSrc, uploadDocumentFile } from '../lib/storageDocuments'
 import type { Database, Json } from '../lib/database.types'
+import { CompactInvoiceDocument } from '../components/finance/CompactInvoiceDocument'
+import { buildCompactInvoiceModel } from '../lib/invoiceDocument'
 
 type PracticeBrandingRow = Database['public']['Tables']['practice_branding']['Row']
 type PracticeBrandingInsert = Database['public']['Tables']['practice_branding']['Insert']
@@ -698,36 +700,92 @@ function PreviewExpandButton({ label, onOpen }: { label: string; onOpen?: () => 
   )
 }
 
-export function InvoiceBrandPreview({ displayName, logoUrl, primary, secondary = '#FCEFE8', accent = '#FC844C', expanded = false, onOpen, practiceDetails = [], bankDetails = [] }: BrandTemplateProps) {
+export function InvoiceBrandPreview({ displayName, logoUrl, primary, expanded = false, onOpen, practiceDetails = [], bankDetails = [] }: BrandTemplateProps) {
+  const amount = expanded ? 1300 : 850
   return (
-    <article className={`practice-brand-template practice-brand-invoice-template${expanded ? ' is-expanded' : ''}`}>
-      <div className="practice-brand-template-topline" style={{ background: primary }} />
+    <div className={`practice-brand-template${expanded ? ' is-expanded' : ''}`}>
       <PreviewExpandButton label="View full invoice preview" onOpen={onOpen} />
-      <section className="practice-brand-invoice-masthead" style={{ background: secondary }}>
-        <header>
-          <BrandPreviewIdentity displayName={displayName} logoUrl={logoUrl} />
-          <div className="practice-brand-invoice-heading"><strong>INVOICE</strong><span>INV-000124</span><small>20 October 2026</small></div>
-        </header>
-        <div className="practice-brand-invoice-parties">
-          <div><span>Practice details</span><strong>{displayName}</strong>{practiceDetails.filter(Boolean).map((detail) => <small key={detail}>{detail}</small>)}</div>
-          <div><span>To</span><strong>Preview Patient</strong><small>24 Client Avenue, Johannesburg</small><small>patient@example.co.za</small></div>
-        </div>
-        <div className="practice-brand-invoice-total" style={{ background: accent }}><span>Total due</span><strong>{expanded ? 'R1,300.00' : 'R850.00'}</strong></div>
-      </section>
-      <div className="practice-brand-invoice-table">
-        <div className="practice-brand-invoice-table-head" style={{ color: primary }}><span>Item description</span><span>Unit price</span><span>Qty</span><span>Total</span></div>
-        <div className="practice-brand-invoice-table-row"><span><strong>Physiotherapy session</strong><small>20 Oct 2026 · PT001</small></span><span>R850.00</span><span>1</span><strong>R850.00</strong></div>
-        {expanded && <div className="practice-brand-invoice-table-row"><span><strong>Initial assessment</strong><small>20 Oct 2026 · PT002</small></span><span>R450.00</span><span>1</span><strong>R450.00</strong></div>}
-      </div>
-      <div className="practice-brand-invoice-summary">
-        <div><span>Payment details</span>{bankDetails.map((detail, index) => index === 0 ? <strong key={detail}>{detail}</strong> : <small key={detail}>{detail}</small>)}<small>Reference: INV-000124</small></div>
-        <dl><div><dt>Subtotal</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div><div><dt>Tax</dt><dd>R0.00</dd></div><div><dt>Total due</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div></dl>
-      </div>
-      <footer>
-        <div className="practice-brand-invoice-terms"><strong>Terms &amp; notes</strong><span>Payment is due within 7 days. Please use the invoice number as your payment reference.</span></div>
-        <div className="practice-brand-invoice-supported" aria-label="This practice is supported by AlliDesk."><span>This practice is supported by</span><img src="/assets/Allidesk_Blue_Logo%20copy.png" alt="AlliDesk" /><span aria-hidden="true">.</span></div>
-      </footer>
-    </article>
+      <CompactInvoiceDocument
+        invoice={buildCompactInvoiceModel({
+          invoice: {
+            invoice_number: 'INV-000124',
+            invoice_date: '2026-10-20',
+            due_date: '2026-10-27',
+            invoice_status: 'issued',
+            payment_status: 'unpaid',
+            currency_code: 'ZAR',
+            subtotal_amount: amount,
+            tax_total: 0,
+            total_amount: amount,
+            amount_paid: 0,
+            balance_due: amount,
+          },
+          issuer: {
+            practice_trading_name: displayName,
+            practice_legal_name: displayName,
+            practice_email: practiceDetails[1] ?? null,
+            practice_phone: practiceDetails[2] ?? null,
+            practice_website: null,
+            practice_registration_number: null,
+            practice_vat_number: null,
+            practice_address: { display: practiceDetails[0] ?? '' },
+            location_name: null,
+            location_address: {},
+            therapist_name: 'Jane Smith',
+            therapist_profession: 'Occupational Therapist',
+            therapist_practice_number: '0123456',
+            practice_number: '0123456',
+            bank_account_holder: bankDetails[0] ?? displayName,
+            bank_name: bankDetails[1] ?? 'Example Bank',
+            bank_account_number: bankDetails[2] ?? '123456789',
+            bank_branch_code: bankDetails[3] ?? '250655',
+            bank_account_type: 'cheque',
+            invoice_footer: 'Payment is due within 7 days.',
+            payment_instructions: null,
+            payment_reference_instruction: 'Use your SURNAME as reference',
+            branding: { primary_colour: primary, logo_url: logoUrl },
+            snapshot: {},
+          },
+          party: {
+            responsible_party_name: 'Preview Patient',
+            patient_full_name: 'Preview Patient',
+            billing_email: 'patient@example.co.za',
+            billing_phone: null,
+            billing_address: { display: '24 Client Avenue, Johannesburg' },
+            patient_number: null,
+            patient_date_of_birth: '2018-04-12',
+            patient_icd10_code: null,
+          },
+          lines: [
+            {
+              procedure_name: 'Physiotherapy session',
+              procedure_code: 'PT001',
+              description: null,
+              service_date: '2026-10-20',
+              quantity: 1,
+              unit_price: 850,
+              tax_amount: 0,
+              line_total: 850,
+              currency_code: 'ZAR',
+              icd10_code: 'Z50.1',
+            },
+            ...(expanded ? [{
+              procedure_name: 'Initial assessment',
+              procedure_code: 'PT002',
+              description: null,
+              service_date: '2026-10-20',
+              quantity: 1,
+              unit_price: 450,
+              tax_amount: 0,
+              line_total: 450,
+              currency_code: 'ZAR',
+              icd10_code: 'Z50.1',
+            }] : []),
+          ],
+          logoUrl: logoUrl ?? undefined,
+        })}
+      />
+    </div>
   )
 }
 
