@@ -16,6 +16,7 @@ import { SessionPreviewPage } from '../pages/SessionPreview'
 import { InvoicePreviewPage, InvoiceSettingsPreviewPage } from '../pages/InvoicePreview'
 import { BookingsPreviewPage } from '../pages/BookingsPreview'
 import { CalendarColourPreviewPage } from '../pages/CalendarColourPreview'
+import { PlatformBillingPreviewPage } from '../pages/PlatformBillingPreview'
 import { SuperAdminPreviewPage } from '../pages/SuperAdminPreview'
 import { SupportTicketsPreviewPage } from '../pages/SupportTicketsPreview'
 import { SharedResourcePage } from '../pages/SharedResource'
@@ -36,6 +37,7 @@ function AuthenticatedAppRoutes() {
       {import.meta.env.DEV && <Route path="/bookings-preview" element={<BookingsPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/calendar-colour-preview" element={<CalendarColourPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/super-admin-preview" element={<SuperAdminPreviewPage />} />}
+      {import.meta.env.DEV && <Route path="/platform-billing-preview" element={<PlatformBillingPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/support-tickets-preview/*" element={<SupportTicketsPreviewPage />} />}
       <Route path="*" element={<AppModeGuard />} />
     </Routes>

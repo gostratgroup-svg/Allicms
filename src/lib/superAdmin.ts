@@ -231,12 +231,8 @@ export const tenantStatusOptions = [
 ] as const
 
 export const planOptions = [
+  { value: 'paid', label: 'AlliDesk' },
   { value: 'free', label: 'Free' },
-  { value: 'starter', label: 'Starter' },
-  { value: 'professional', label: 'Professional' },
-  { value: 'growth', label: 'Growth' },
-  { value: 'business', label: 'Business' },
-  { value: 'enterprise', label: 'Enterprise' },
 ] as const
 
 function requireClient() {
@@ -363,7 +359,7 @@ export async function createSuperAdminTenant(input: CreateTenantInput) {
     p_primary_contact_name: input.primary_contact_name || undefined,
     p_primary_contact_email: input.primary_contact_email || undefined,
     p_primary_contact_phone: input.primary_contact_phone || undefined,
-    p_plan_code: input.plan_code || 'starter',
+    p_plan_code: input.plan_code || 'paid',
     p_tenant_status: input.tenant_status || 'trial',
     p_time_zone: 'Africa/Johannesburg',
     p_country: 'South Africa',

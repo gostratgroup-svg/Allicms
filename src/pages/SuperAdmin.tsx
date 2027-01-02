@@ -195,7 +195,7 @@ function CreatePracticeModal({ onClose, onCreated }: { onClose: () => void; onCr
   const [contactName, setContactName] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [contactPhone, setContactPhone] = useState('')
-  const [planCode, setPlanCode] = useState('starter')
+  const [planCode, setPlanCode] = useState('paid')
   const [saving, setSaving] = useState(false)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {

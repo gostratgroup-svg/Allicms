@@ -1791,6 +1791,14 @@ function App() {
             <strong>Plans</strong>
           </span>
         </NavLink>
+        <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/billing">
+          <span className="nav-icon" aria-hidden="true">
+            <NavIcon icon="platform-config" />
+          </span>
+          <span className="nav-copy">
+            <strong>Billing</strong>
+          </span>
+        </NavLink>
         <NavLink className={({ isActive }) => (isActive ? 'active' : '')} to="/super-admin/health">
           <span className="nav-icon" aria-hidden="true">
             <NavIcon icon="platform-health" />

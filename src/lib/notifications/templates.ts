@@ -20,6 +20,7 @@ export const EMAIL_KINDS = [
   'support_ticket_created',
   'support_ticket_replied',
   'support_ticket_resolved',
+  'platform_invoice_available',
 ] as const
 
 export type EmailKind = (typeof EMAIL_KINDS)[number]
@@ -31,6 +32,7 @@ export const PRACTICE_FACING_EMAIL_KINDS = [
   'support_ticket_created',
   'support_ticket_replied',
   'support_ticket_resolved',
+  'platform_invoice_available',
 ] as const
 
 export const SUPPORT_TICKET_EMAIL_KINDS = [
@@ -238,6 +240,22 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
     automationTriggerKey: 'feedback_communication',
     body: '{{custom_body}}',
   },
+  platform_invoice_available: {
+    templateKey: 'platform_invoice_available',
+    subject: 'AlliDesk invoice {{invoice_number}}',
+    automationTriggerKey: 'platform_invoice_sent',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      'Your AlliDesk invoice for {{practice_name}} is ready.',
+      '',
+      'Invoice: {{invoice_number}}',
+      'Amount due: {{amount_due}}',
+      'Due date: {{due_date}}',
+      '',
+      'The invoice PDF is attached. Pay by EFT and use the invoice number as the reference.',
+    ].join('\n'),
+  },
   support_ticket_created: {
     templateKey: 'support_ticket_created',
     subject: 'New support ticket {{ticket_number}}',
@@ -326,6 +344,7 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'support_ticket_created') return 'support_ticket_created'
   if (kind === 'support_ticket_replied') return 'support_ticket_replied'
   if (kind === 'support_ticket_resolved') return 'support_ticket_resolved'
+  if (kind === 'platform_invoice_available') return 'platform_invoice_available'
   return 'payment_due'
 }
 
@@ -358,6 +377,7 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'support_ticket_created') return 'New support ticket'
   if (kind === 'support_ticket_replied') return 'AlliDesk replied'
   if (kind === 'support_ticket_resolved') return 'Ticket resolved'
+  if (kind === 'platform_invoice_available') return 'AlliDesk invoice'
   return 'Appointment booked'
 }
 
