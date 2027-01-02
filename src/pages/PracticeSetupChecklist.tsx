@@ -931,8 +931,8 @@ export function PracticeVatSettings() {
   useEffect(() => {
     const client = onboardingClient()
     if (!client) return
-    void client.from('billing_settings').select('vat_registered, vat_percentage').is('deleted_at', null).limit(1).maybeSingle().then(({ data }) => {
-      if (!data) return
+    void client.from('billing_settings').select('vat_registered, vat_percentage, vat_configured_at').is('deleted_at', null).limit(1).maybeSingle().then(({ data }) => {
+      if (!data?.vat_configured_at) return
       setRegistered(Boolean(data.vat_registered))
       setPercentage(String(data.vat_percentage ?? 15))
     })
