@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "pr": 56,
+      "mergedAt": "2027-01-02T08:30:00.000Z",
+      "title": "You can now ask AlliDesk for help with a short ticket",
+      "description": "Practice staff can send a short ticket from How it works. The AlliDesk team replies in the same place, and you can see whether the ticket is open, in progress, or resolved.",
+      "steps": [
+        "Open How it works, then Ask AlliDesk. You can also use Ask AlliDesk in the account menu.",
+        "Choose what it is about and how urgent it is.",
+        "Add a short description and click Send ticket.",
+        "Open the ticket later to read the reply from the AlliDesk team."
+      ],
+      "area": "Practice"
+    },
+    {
       "pr": 53,
       "mergedAt": "2027-01-02T07:00:00.000Z",
       "title": "You can now import existing patients from a spreadsheet",

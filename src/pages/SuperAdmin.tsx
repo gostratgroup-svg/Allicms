@@ -16,6 +16,7 @@ import {
   tenantStatusOptions,
   type SuperAdminTenantSummary,
 } from '../lib/superAdmin'
+import { countOpenSupportTickets } from '../lib/supportTickets'
 import { onboardingStatusLabel as formatOnboardingStatus } from '../lib/onboardingClient'
 
 function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {
@@ -51,14 +52,20 @@ export function SuperAdminPage() {
   const [error, setError] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [onboardingByTenant, setOnboardingByTenant] = useState<Record<string, string>>({})
+  const [openTicketCount, setOpenTicketCount] = useState(0)
 
   const loadTenants = async () => {
     setLoading(true)
     setError('')
     try {
-      const [nextTenants, onboardingRows] = await Promise.all([listSuperAdminTenants(), listPracticeOnboarding()])
+      const [nextTenants, onboardingRows, nextOpenTickets] = await Promise.all([
+        listSuperAdminTenants(),
+        listPracticeOnboarding(),
+        countOpenSupportTickets().catch(() => 0),
+      ])
       setTenants(nextTenants)
       setOnboardingByTenant(Object.fromEntries(onboardingRows.map((row) => [row.tenant_id, row.onboarding_status])))
+      setOpenTicketCount(nextOpenTickets)
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Practices could not be loaded.')
     } finally {
@@ -93,6 +100,15 @@ export function SuperAdminPage() {
         </div>
         <Button onClick={() => setCreateOpen(true)}>New Practice</Button>
       </header>
+
+      <Card className="super-admin-open-tickets">
+        <div>
+          <p>Support tickets</p>
+          <strong>{openTicketCount} open ticket{openTicketCount === 1 ? '' : 's'}</strong>
+          <span>Practice staff tickets waiting for the AlliDesk team.</span>
+        </div>
+        <Link to="/super-admin/tickets">Open tickets</Link>
+      </Card>
 
       <Card className="super-admin-toolbar-card">
         <div className="super-admin-console-toolbar">

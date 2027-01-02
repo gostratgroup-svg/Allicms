@@ -221,6 +221,24 @@ export const appRoutes: AppRoute[] = [
     placeholderPattern: 'help',
     showInNav: false,
   },
+  {
+    path: '/help/support',
+    label: 'Ask AlliDesk',
+    title: 'Ask AlliDesk',
+    accessArea: 'overview',
+    description: 'Send a short support ticket to the AlliDesk team and follow replies for this practice.',
+    placeholderPattern: 'help',
+    showInNav: false,
+  },
+  {
+    path: '/help/support/:ticketId',
+    label: 'Ask AlliDesk',
+    title: 'Ask AlliDesk',
+    accessArea: 'overview',
+    description: 'See a practice support ticket and any reply from the AlliDesk team.',
+    placeholderPattern: 'help',
+    showInNav: false,
+  },
 ]
 
 const legacyRouteRedirects: Record<string, string> = {
@@ -239,6 +257,9 @@ export function getRouteForPath(pathname: string) {
   const redirectedPath = legacyRouteRedirects[pathname] ?? pathname
   if (redirectedPath === '/help/whats-new' || redirectedPath.startsWith('/help/whats-new/')) {
     return appRoutes.find((route) => route.path === '/help/whats-new') ?? appRoutes[0]
+  }
+  if (redirectedPath === '/help/support' || redirectedPath.startsWith('/help/support/')) {
+    return appRoutes.find((route) => route.path === '/help/support') ?? appRoutes[0]
   }
   if (redirectedPath === '/help' || redirectedPath.startsWith('/help/')) {
     return appRoutes.find((route) => route.path === '/help') ?? appRoutes[0]

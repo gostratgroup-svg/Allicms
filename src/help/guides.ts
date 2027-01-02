@@ -48,7 +48,7 @@ export const helpGuides: HelpGuide[] = [
       'Open Patients to find a Patient File.',
       'Open Finance to review invoices, payments and Patient Accounts.',
       'Open Practice, then Practice Setup, for the profile, team, branding, billing, VAT and services.',
-      'Open How it works, below Practice, whenever you need a short guide or the What\'s new list.',
+      'Open How it works, below Practice, whenever you need a short guide, the What\'s new list, or Ask AlliDesk.',
     ],
   },
   {
