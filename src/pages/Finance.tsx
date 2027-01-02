@@ -7,6 +7,8 @@ import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
 import { CloseButton } from '../components/CloseButton'
 import { InvoiceDraftReview } from '../components/finance/InvoiceDraftReview'
+import { formatInvoiceLineCode } from '../lib/icd10'
+import { medicalAidFromContext, resolvedPracticeNumber } from '../lib/invoiceDocument'
 import { Button, ButtonLink, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -588,6 +590,11 @@ function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
     || formatJsonAddress(issuer?.location_address ?? {})
   const recipientAddress = formatJsonAddress(party?.billing_address ?? {})
   const invoiceNumber = invoice.invoice_number ?? invoice.draft_reference
+  const practiceNumber = resolvedPracticeNumber(issuer)
+  const medicalAid = medicalAidFromContext(party?.medical_aid_context)
+  const paymentReference = issuer?.payment_reference_instruction?.trim()
+    || issuer?.payment_instructions?.trim()
+    || 'Use your SURNAME as reference'
 
   return (
     <article className="practice-brand-template practice-brand-invoice-template is-expanded finance-official-invoice" aria-label={`Invoice ${invoiceNumber}`}>
@@ -608,18 +615,35 @@ function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
           <div>
             <span>Practice details</span>
             <strong>{practiceName}</strong>
+            {issuer?.therapist_name && <small>{issuer.therapist_name}</small>}
+            {issuer?.therapist_profession && <small>{issuer.therapist_profession}</small>}
+            {practiceNumber && <small>Practice number: {practiceNumber}</small>}
             {issuer?.location_name && <small>{issuer.location_name}</small>}
             {locationAddress && <small>{locationAddress}</small>}
             {issuer?.practice_email && <small>{issuer.practice_email}</small>}
             {issuer?.practice_phone && <small>{issuer.practice_phone}</small>}
           </div>
           <div>
-            <span>To</span>
+            <span>Invoice to</span>
             <strong>{party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured'}</strong>
             {recipientAddress && <small>{recipientAddress}</small>}
             {party?.billing_email && <small>{party.billing_email}</small>}
-            {party?.patient_full_name && party.responsible_party_name && <small>Patient: {party.patient_full_name}</small>}
           </div>
+          <div>
+            <span>Patient</span>
+            <strong>{party?.patient_full_name || 'Patient not captured'}</strong>
+            {party?.patient_date_of_birth && <small>DOB: {formatDate(party.patient_date_of_birth)}</small>}
+            {party?.patient_number && <small>Patient no: {party.patient_number}</small>}
+          </div>
+          {medicalAid && (
+            <div>
+              <span>Medical aid</span>
+              <strong>{medicalAid.schemeAndPlan || 'Medical aid'}</strong>
+              {medicalAid.membershipNumber && <small>Membership {medicalAid.membershipNumber}</small>}
+              {medicalAid.mainMemberName && <small>Main member {medicalAid.mainMemberName}</small>}
+              {medicalAid.mainMemberIdNumber && <small>Main member ID {medicalAid.mainMemberIdNumber}</small>}
+            </div>
+          )}
         </div>
         <div className="practice-brand-invoice-total" style={{ background: primary }}>
           <span>Total</span>
@@ -634,7 +658,7 @@ function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
           <div className="practice-brand-invoice-table-row" key={line.id}>
             <span>
               <strong>{line.procedure_name}</strong>
-              <small>{[formatDate(line.service_date), line.procedure_code, line.icd10_code].filter(Boolean).join(' · ')}</small>
+              <small>{[formatDate(line.service_date), formatInvoiceLineCode(line.icd10_code, line.procedure_code)].filter(Boolean).join(' · ')}</small>
             </span>
             <span>{formatMoney(line.unit_price, line.currency_code)}</span>
             <span>{line.quantity}</span>
@@ -649,13 +673,14 @@ function OfficialInvoicePreview({ detail }: { detail: InvoiceDetail }) {
           {issuer?.bank_account_holder && <small>Account holder: {issuer.bank_account_holder}</small>}
           {issuer?.bank_account_number && <small>Account number: {issuer.bank_account_number}</small>}
           {issuer?.bank_branch_code && <small>Branch code: {issuer.bank_branch_code}</small>}
-          <small>Reference: {invoiceNumber}</small>
+          {issuer?.bank_account_type && <small>Account type: {issuer.bank_account_type.replaceAll('_', ' ')}</small>}
+          <small>{paymentReference}</small>
         </div>
         <dl>
           <div><dt>Subtotal</dt><dd>{formatMoney(invoice.subtotal_amount, invoice.currency_code)}</dd></div>
           <div><dt>Tax</dt><dd>{formatMoney(invoice.tax_total, invoice.currency_code)}</dd></div>
           <div><dt>Paid</dt><dd>{formatMoney(invoice.amount_paid, invoice.currency_code)}</dd></div>
-          <div><dt>Balance due</dt><dd>{formatMoney(invoice.balance_due, invoice.currency_code)}</dd></div>
+          <div><dt>Outstanding balance</dt><dd>{formatMoney(invoice.balance_due, invoice.currency_code)}</dd></div>
         </dl>
       </div>
       <footer>
@@ -1954,7 +1979,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
         procedure_name: draftToSave.procedure_name.trim(),
         procedure_code: draftToSave.procedure_code.trim() || null,
         description: draftToSave.description.trim() || null,
-        icd10_code: draftToSave.icd10_code.trim() || null,
+        icd10_code: draftToSave.icd10_code.trim() ? draftToSave.icd10_code.trim().toUpperCase() : null,
         quantity: toNumber(draftToSave.quantity, 1),
         unit_price: toMoneyNumber(draftToSave.unit_price),
         discount_amount: toMoneyNumber(draftToSave.discount_amount),

@@ -24,6 +24,8 @@ type BillingSettingsFormState = {
   statement_prefix: string
   next_statement_number: string
   payment_terms_days: string
+  payment_reference_instruction: string
+  invoice_disclaimer: string
   default_bank_account_id: string
   allow_therapist_billing: boolean
   allow_therapist_bank_accounts: boolean
@@ -42,6 +44,8 @@ const emptyBillingSettingsForm: BillingSettingsFormState = {
   statement_prefix: 'ST',
   next_statement_number: '1',
   payment_terms_days: '7',
+  payment_reference_instruction: 'Use your SURNAME as reference',
+  invoice_disclaimer: '',
   default_bank_account_id: '',
   allow_therapist_billing: false,
   allow_therapist_bank_accounts: false,
@@ -69,6 +73,8 @@ function formFromBillingSettings(settings: BillingSettingsRow | null): BillingSe
     statement_prefix: settings.statement_prefix,
     next_statement_number: String(settings.next_statement_number),
     payment_terms_days: String(settings.payment_terms_days),
+    payment_reference_instruction: settings.payment_reference_instruction ?? 'Use your SURNAME as reference',
+    invoice_disclaimer: settings.invoice_disclaimer ?? '',
     default_bank_account_id: settings.default_bank_account_id ?? '',
     allow_therapist_billing: settings.allow_therapist_billing,
     allow_therapist_bank_accounts: settings.allow_therapist_bank_accounts,
@@ -126,6 +132,8 @@ function toBillingSettingsPayload(formState: BillingSettingsFormState, existingS
     statement_prefix: formState.statement_prefix.trim().toUpperCase(),
     next_statement_number: toPositiveInteger(formState.next_statement_number),
     payment_terms_days: toPositiveInteger(formState.payment_terms_days),
+    payment_reference_instruction: formState.payment_reference_instruction.trim() || 'Use your SURNAME as reference',
+    invoice_disclaimer: formState.invoice_disclaimer.trim() || null,
     default_bank_account_id: formState.default_bank_account_id || null,
     allow_therapist_billing: formState.allow_therapist_billing,
     allow_therapist_bank_accounts: formState.allow_therapist_bank_accounts,
@@ -201,6 +209,8 @@ export function PracticeBillingPage() {
             statement_prefix,
             next_statement_number,
             payment_terms_days,
+            payment_reference_instruction,
+            invoice_disclaimer,
             default_bank_account_id,
             allow_therapist_billing,
             allow_therapist_bank_accounts,
@@ -377,6 +387,12 @@ export function PracticeBillingPage() {
           </EditableField>
           <EditableField label="Payment terms days" isEditing={showEditableFields} value={formState.payment_terms_days}>
             <input type="number" min="1" value={formState.payment_terms_days} disabled={isReadOnly} onChange={(event) => updateField('payment_terms_days', event.target.value)} />
+          </EditableField>
+          <EditableField label="Payment reference instruction" isEditing={showEditableFields} value={formState.payment_reference_instruction}>
+            <input value={formState.payment_reference_instruction} disabled={isReadOnly} onChange={(event) => updateField('payment_reference_instruction', event.target.value)} />
+          </EditableField>
+          <EditableField className="wide-field" label="Invoice note or disclaimer" isEditing={showEditableFields} value={formState.invoice_disclaimer}>
+            <textarea value={formState.invoice_disclaimer} disabled={isReadOnly} onChange={(event) => updateField('invoice_disclaimer', event.target.value)} />
           </EditableField>
           <EditableField label="Default bank account" isEditing={showEditableFields} value={defaultBankAccountLabel}>
             <select value={formState.default_bank_account_id} disabled={isReadOnly || bankAccounts.length === 0} onChange={(event) => updateField('default_bank_account_id', event.target.value)}>

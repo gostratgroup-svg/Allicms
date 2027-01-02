@@ -334,5 +334,16 @@
       "Send Patient Link emails now, or later from each Patient File."
     ],
     "area": "Patients"
+  },
+  "54": {
+    "title": "You can now include practice number, ICD-10 and medical aid details on invoices",
+    "description": "Invoices keep the usual AlliDesk layout and now show the practice number, ICD-10 codes, medical aid details when the patient has them, and the banking details that apply.",
+    "steps": [
+      "Open Practice Setup, then Practice Profile, and save the practice number.",
+      "Open Billing to save the payment reference instruction and invoice note.",
+      "Open Therapists & Team if a therapist uses their own practice number or bank account.",
+      "When you wrap up a session, add the ICD-10 codes, then confirm the invoice."
+    ],
+    "area": "Finance"
   }
 }

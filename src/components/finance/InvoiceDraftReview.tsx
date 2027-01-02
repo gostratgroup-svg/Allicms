@@ -28,7 +28,9 @@ export type InvoiceReviewForm = {
 export type InvoiceReviewLine = {
   id?: string
   procedure_name: string
+  procedure_code?: string
   description: string
+  icd10_code?: string
   quantity: string
   unit_price: string
   tax_rate: string
@@ -51,7 +53,7 @@ type InvoiceDraftReviewProps = {
   onDueDateChange: (value: string) => void
   onNotesChange: (value: string) => void
   onSaveDetails: () => void
-  onLineChange: (index: number, field: 'description' | 'quantity' | 'unit_price' | 'tax_rate' | 'procedure_name', value: string) => void
+  onLineChange: (index: number, field: 'description' | 'quantity' | 'unit_price' | 'tax_rate' | 'procedure_name' | 'icd10_code' | 'procedure_code', value: string) => void
   onSaveLine: (index: number) => void
   onRemoveLine: (index: number) => void
   onAddLine: () => void
@@ -224,6 +226,7 @@ export function InvoiceDraftReview({
           <div className="invoice-review-lines">
             <div className="invoice-review-line-head" aria-hidden="true">
               <span>Description</span>
+              <span>ICD-10</span>
               <span>Qty</span>
               <span>Unit price</span>
               <span>VAT</span>
@@ -244,6 +247,14 @@ export function InvoiceDraftReview({
                         }}
                       />
                     ) : <strong>{invoiceLineDescription(line.description, line.procedure_name)}</strong>}
+                    {editing ? (
+                      <input
+                        aria-label="ICD-10 codes"
+                        value={line.icd10_code ?? ''}
+                        placeholder="Z50.1"
+                        onChange={(event) => onLineChange(index, 'icd10_code', event.target.value)}
+                      />
+                    ) : <span>{line.icd10_code || 'No ICD-10'}</span>}
                     <span>{formatMoney(lineTotals[index] ?? 0, currencyCode)}</span>
                   </div>
                   <div className="invoice-review-line-meta">

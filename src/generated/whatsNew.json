@@ -1,7 +1,85 @@
 {
-  "generatedAt": "2027-01-01T19:53:58.673Z",
+  "generatedAt": "2027-01-02T08:12:53.069Z",
   "source": "git",
   "entries": [
+    {
+      "pr": 53,
+      "mergedAt": "2027-01-02T07:58:10.000Z",
+      "title": "You can now import existing patients from a spreadsheet",
+      "description": "A practice moving to AlliDesk can add its current patients in one go. Each patient still confirms their details and signs consent on Patient Link.",
+      "steps": [
+        "Open Patients and click Import patients.",
+        "Download the template, fill in the patient details, then upload the file.",
+        "Check any rows with errors or likely duplicates, then import.",
+        "Send Patient Link emails now, or later from each Patient File."
+      ],
+      "area": "Patients"
+    },
+    {
+      "pr": 49,
+      "mergedAt": "2027-01-01T21:05:24.000Z",
+      "title": "You can now find Wrap up today next to Open calendar",
+      "description": "The button sits with today’s appointments, and the number includes finished visits that still need wrap-up, even if the session was never opened.",
+      "steps": [
+        "Open Overview.",
+        "Look beside Open calendar. Wrap up today shows how many of today’s finished appointments still need wrap-up.",
+        "Click the button to finish those appointments.",
+        "When nothing is left to wrap up, the button is hidden."
+      ],
+      "area": "Bookings"
+    },
+    {
+      "pr": 50,
+      "mergedAt": "2027-01-01T21:00:27.000Z",
+      "title": "You can now manage Patient Link from the patient file menu",
+      "description": "The Patient Link status bar is gone. Resend, copy and switch off sit in the patient file menu, and a switched-off link shows a warning at the top of the page.",
+      "steps": [
+        "Open Patients and choose a patient.",
+        "Click the three-dot menu on the Patient File.",
+        "Choose Resend Patient Link, Copy Patient Link, or Switch off Patient Link.",
+        "If the link is switched off, use Switch on Patient Link or Send new link."
+      ],
+      "area": "Patient Link"
+    },
+    {
+      "pr": 51,
+      "mergedAt": "2027-01-01T21:00:20.000Z",
+      "title": "You can now review a draft invoice as a short summary",
+      "description": "Bill to and From are filled from the Patient File and Practice Setup, so you only change the due date or add a note when needed.",
+      "steps": [
+        "Open Finance and choose the draft invoice.",
+        "Check Bill to and From. Use Fix on patient file or Change in Practice Setup if a detail is wrong.",
+        "Change the due date if needed, or click + Add a note.",
+        "Use Edit on a line item only while the invoice is still a draft."
+      ],
+      "area": "Finance"
+    },
+    {
+      "pr": 45,
+      "mergedAt": "2027-01-01T20:21:02.000Z",
+      "title": "You can now see how many sessions still need wrap-up today",
+      "description": "The orange Wrap up today button shows the remaining count, and Practice actions no longer repeats today’s wrap-up sessions.",
+      "steps": [
+        "Open Overview.",
+        "Look at Wrap up today. The number is how many of today’s sessions still need wrap-up.",
+        "Click the button to finish those sessions.",
+        "Use Practice actions for process notes and wrap-up left from earlier days."
+      ],
+      "area": "Bookings"
+    },
+    {
+      "pr": 42,
+      "mergedAt": "2027-01-01T19:52:06.000Z",
+      "title": "You can now keep Patient Link appointments and invoices private until onboarding is done",
+      "description": "Families finish their details before they see visits and accounts, and Patient Link uses the practice secondary colour.",
+      "steps": [
+        "Open Practice, then Practice Setup, and choose Branding.",
+        "Set Secondary colour and turn on Patient Link branding enabled.",
+        "Ask the patient to finish onboarding on Patient Link.",
+        "After onboarding, the patient can open Appointments and Invoices."
+      ],
+      "area": "Patient Link"
+    },
     {
       "pr": 41,
       "mergedAt": "2027-01-01T19:44:13.000Z",
@@ -202,12 +280,11 @@
     {
       "pr": 22,
       "mergedAt": "2027-01-01T13:55:52.000Z",
-      "title": "You can now save a to-do and refresh Overview",
-      "description": "Personal tasks save straight away, and Overview can reload bookings, to-dos and unpaid invoices.",
+      "title": "You can now save a personal to-do on Overview",
+      "description": "Personal tasks save straight away, so a reminder stays on Overview without a separate note.",
       "steps": [
         "Open Overview and choose My To Do’s.",
-        "Type the task, then press Enter or use the add button.",
-        "Click Refresh to reload bookings, to-dos and unpaid invoices."
+        "Type the task, then press Enter or use the add button."
       ],
       "area": "Patients"
     },

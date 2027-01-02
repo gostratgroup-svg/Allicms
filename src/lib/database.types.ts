@@ -2523,7 +2523,9 @@ export type Database = {
           invoice_prefix: string
           metadata: Json
           next_invoice_number: number
+          invoice_disclaimer: string | null
           next_statement_number: number
+          payment_reference_instruction: string | null
           payment_terms_days: number
           practice_profile_id: string | null
           statement_prefix: string
@@ -2538,10 +2540,12 @@ export type Database = {
           default_bank_account_id?: string | null
           deleted_at?: string | null
           id?: string
+          invoice_disclaimer?: string | null
           invoice_prefix?: string
           metadata?: Json
           next_invoice_number?: number
           next_statement_number?: number
+          payment_reference_instruction?: string | null
           payment_terms_days?: number
           practice_profile_id?: string | null
           statement_prefix?: string
@@ -2556,10 +2560,12 @@ export type Database = {
           default_bank_account_id?: string | null
           deleted_at?: string | null
           id?: string
+          invoice_disclaimer?: string | null
           invoice_prefix?: string
           metadata?: Json
           next_invoice_number?: number
           next_statement_number?: number
+          payment_reference_instruction?: string | null
           payment_terms_days?: number
           practice_profile_id?: string | null
           statement_prefix?: string
@@ -7665,11 +7671,13 @@ export type Database = {
           location_address: Json
           location_name: string | null
           payment_instructions: string | null
+          payment_reference_instruction: string | null
           payment_terms_days: number
           practice_address: Json
           practice_email: string | null
           practice_legal_name: string | null
           practice_location_id: string | null
+          practice_number: string | null
           practice_phone: string | null
           practice_profile_id: string | null
           practice_registration_number: string | null
@@ -7705,11 +7713,13 @@ export type Database = {
           location_address?: Json
           location_name?: string | null
           payment_instructions?: string | null
+          payment_reference_instruction?: string | null
           payment_terms_days?: number
           practice_address?: Json
           practice_email?: string | null
           practice_legal_name?: string | null
           practice_location_id?: string | null
+          practice_number?: string | null
           practice_phone?: string | null
           practice_profile_id?: string | null
           practice_registration_number?: string | null
@@ -7745,11 +7755,13 @@ export type Database = {
           location_address?: Json
           location_name?: string | null
           payment_instructions?: string | null
+          payment_reference_instruction?: string | null
           payment_terms_days?: number
           practice_address?: Json
           practice_email?: string | null
           practice_legal_name?: string | null
           practice_location_id?: string | null
+          practice_number?: string | null
           practice_phone?: string | null
           practice_profile_id?: string | null
           practice_registration_number?: string | null
@@ -11646,6 +11658,7 @@ export type Database = {
           main_email: string | null
           main_phone: string | null
           metadata: Json
+          practice_number: string | null
           profile_status: string
           tax_number: string | null
           tenant_id: string
@@ -11666,6 +11679,7 @@ export type Database = {
           main_email?: string | null
           main_phone?: string | null
           metadata?: Json
+          practice_number?: string | null
           profile_status?: string
           tax_number?: string | null
           tenant_id: string
@@ -11686,6 +11700,7 @@ export type Database = {
           main_email?: string | null
           main_phone?: string | null
           metadata?: Json
+          practice_number?: string | null
           profile_status?: string
           tax_number?: string | null
           tenant_id?: string
@@ -15570,6 +15585,14 @@ export type Database = {
         }[]
       }
 
+      save_wrap_up_line_icd10: {
+        Args: { icd10_codes_input: string; target_line_id: string }
+        Returns: { icd10_code: string | null; line_id: string }[]
+      }
+      patient_recent_icd10_codes: {
+        Args: { target_patient_id: string }
+        Returns: string[]
+      }
       save_wrap_up_responsible_party: {
         Args: {
           email_input?: string | null

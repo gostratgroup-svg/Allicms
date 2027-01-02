@@ -1,4 +1,7 @@
 import type { PdfDefinition } from './financePdf.ts'
+import { formatInvoiceLineCode } from './icd10.ts'
+import { medicalAidFromContext, resolvedPracticeNumber } from './invoiceDocument.ts'
+import { formatClockDateTime } from './formatTime.ts'
 
 export type InvoicePdfInvoice = {
   invoice_number: string | null
@@ -23,9 +26,11 @@ export type InvoicePdfLine = {
   service_date: string | null
   quantity: number | string
   unit_price: number | string
+  tax_amount?: number | string | null
   line_total: number | string
   currency_code: string
   icd10_code: string | null
+  line_type?: string | null
 }
 
 export type InvoicePdfIssuer = {
@@ -40,7 +45,9 @@ export type InvoicePdfIssuer = {
   location_name: string | null
   location_address: unknown
   therapist_name: string | null
+  therapist_profession?: string | null
   therapist_practice_number: string | null
+  practice_number?: string | null
   bank_account_holder: string | null
   bank_name: string | null
   bank_account_number: string | null
@@ -48,6 +55,7 @@ export type InvoicePdfIssuer = {
   bank_account_type: string | null
   invoice_footer: string | null
   payment_instructions: string | null
+  payment_reference_instruction?: string | null
   branding: unknown
   snapshot: unknown
 }
@@ -61,6 +69,7 @@ export type InvoicePdfParty = {
   patient_number: string | null
   patient_date_of_birth: string | null
   patient_icd10_code: string | null
+  medical_aid_context?: unknown
 }
 
 export function invoiceDisplayName(invoice: Pick<InvoicePdfInvoice, 'invoice_number' | 'draft_reference'>) {
@@ -111,6 +120,39 @@ export function formatInvoiceAddress(value: unknown) {
     .join(', ')
 }
 
+function compactAddressLines(parts: string[], maxChars = 30) {
+  const lines: string[] = []
+  let current = ''
+  parts.forEach((part) => {
+    const next = current ? `${current}, ${part}` : part
+    if (next.length > maxChars && current) {
+      lines.push(current)
+      current = part
+    } else {
+      current = next
+    }
+  })
+  if (current) lines.push(current)
+  return lines
+}
+
+export function formatInvoiceAddressLines(value: unknown) {
+  const record = metadataRecord(value)
+  const structured = [
+    record.address_line_1 || record.line1 || record.street,
+    record.address_line_2 || record.line2,
+    [record.suburb, record.city].filter((entry) => typeof entry === 'string' && entry.trim()).join(', '),
+    [record.province || record.region, record.postal_code || record.postcode]
+      .filter((entry) => typeof entry === 'string' && entry.trim())
+      .join(', '),
+    record.country,
+  ].filter((entry): entry is string => typeof entry === 'string' && Boolean(entry.trim()))
+  if (structured.length) return compactAddressLines(structured, 28)
+  const display = typeof record.display === 'string' ? record.display : formatInvoiceAddress(value)
+  if (!display) return []
+  return compactAddressLines(display.split(',').map((part) => part.trim()).filter(Boolean), 28)
+}
+
 export function buildInvoicePdfDefinition(input: {
   invoice: InvoicePdfInvoice
   issuer: InvoicePdfIssuer | null
@@ -130,28 +172,39 @@ export function buildInvoicePdfDefinition(input: {
   const practiceAddress = formatInvoiceAddress(snapshottedMainAddress)
     || formatInvoiceAddress(issuer?.practice_address)
     || formatInvoiceAddress(issuer?.location_address)
+  const practiceAddressLines = formatInvoiceAddressLines(snapshottedMainAddress).length
+    ? formatInvoiceAddressLines(snapshottedMainAddress)
+    : formatInvoiceAddressLines(issuer?.practice_address).length
+      ? formatInvoiceAddressLines(issuer?.practice_address)
+      : formatInvoiceAddressLines(issuer?.location_address)
   const practiceLocationName = metadataText(snapshottedMainLocation, 'name') || issuer?.location_name || ''
   const practiceEmail = metadataText(snapshottedMainLocation, 'email') || issuer?.practice_email || ''
   const practicePhone = metadataText(snapshottedMainLocation, 'phone') || issuer?.practice_phone || ''
   const billingAddress = formatInvoiceAddress(party?.billing_address)
+  const billingAddressLines = formatInvoiceAddressLines(party?.billing_address)
+  const practiceNumber = resolvedPracticeNumber(issuer)
+  const medicalAid = medicalAidFromContext(party?.medical_aid_context)
+  const paymentReference = issuer?.payment_reference_instruction?.trim()
+    || issuer?.payment_instructions?.trim()
+    || 'Use your SURNAME as reference'
+  const invoiceToName = party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured'
 
   return {
     title: 'Invoice',
     subtitle: practiceName,
     documentNumber: invoiceName,
-    generatedAt: input.generatedAt || formatInvoicePdfDate(new Date().toISOString()),
+    generatedAt: input.generatedAt || formatClockDateTime(new Date().toISOString()),
     sections: [
       {
         title: 'To',
         rows: [
-          ['Responsible party', party?.responsible_party_name || party?.patient_full_name || 'Not set'],
+          ['Invoice to', invoiceToName],
           ['Billing email', party?.billing_email ?? 'Not set'],
           ['Billing phone', party?.billing_phone ?? 'Not set'],
           ['Billing address', billingAddress || 'Not set'],
           ['Patient', party?.patient_full_name ?? 'Not captured'],
           ['Patient number', party?.patient_number ?? 'Not set'],
           ['DOB', formatInvoicePdfDate(party?.patient_date_of_birth)],
-          ['ICD-10', party?.patient_icd10_code ?? 'Not set'],
         ],
       },
       {
@@ -162,7 +215,8 @@ export function buildInvoicePdfDefinition(input: {
           ['Email', issuer?.practice_email ?? 'Not set'],
           ['Phone', issuer?.practice_phone ?? 'Not set'],
           ['Therapist', issuer?.therapist_name ?? 'Not captured'],
-          ['Practice number', issuer?.therapist_practice_number ?? 'Not set'],
+          ['Profession', issuer?.therapist_profession ?? 'Not set'],
+          ['Practice number', practiceNumber || 'Not set'],
           ['Banking', [issuer?.bank_account_holder, issuer?.bank_name, issuer?.bank_account_number, issuer?.bank_branch_code].filter(Boolean).join(' | ') || 'Not set'],
         ],
       },
@@ -180,17 +234,16 @@ export function buildInvoicePdfDefinition(input: {
       headers: ['Item description', 'Unit price', 'Qty', 'Total'],
       rows: input.lines.map((line) => ({
         columns: [
-          [
-            line.procedure_name,
-            line.description,
-            [formatInvoicePdfDate(line.service_date), line.procedure_code, line.icd10_code ?? party?.patient_icd10_code]
-              .filter(Boolean)
-              .join(' | '),
-          ].filter(Boolean).join(' - '),
+          line.procedure_name || line.description || 'Service',
           formatInvoicePdfMoney(line.unit_price, line.currency_code),
           String(line.quantity),
           formatInvoicePdfMoney(line.line_total, line.currency_code),
         ],
+        notes: [
+          line.procedure_name && line.description ? line.description : '',
+          line.service_date ? formatInvoicePdfDate(line.service_date) : '',
+          formatInvoiceLineCode(line.icd10_code, line.procedure_code),
+        ].filter(Boolean),
       })),
     },
     totals: [
@@ -204,8 +257,11 @@ export function buildInvoicePdfDefinition(input: {
     invoiceLayout: {
       practiceName,
       practiceDetails: [
-        practiceLocationName ? `Main location: ${practiceLocationName}` : '',
-        practiceAddress,
+        issuer?.therapist_name || '',
+        issuer?.therapist_profession || '',
+        practiceNumber ? `Practice number: ${practiceNumber}` : '',
+        practiceLocationName,
+        ...practiceAddressLines,
         practiceEmail,
         practicePhone,
         issuer?.practice_website ?? '',
@@ -214,14 +270,28 @@ export function buildInvoicePdfDefinition(input: {
           issuer?.practice_vat_number ? `VAT: ${issuer.practice_vat_number}` : '',
         ].filter(Boolean).join(' | '),
       ],
-      recipientName: party?.responsible_party_name || party?.patient_full_name || 'Billing party not captured',
+      recipientName: invoiceToName,
       recipientDetails: [
-        billingAddress,
+        ...billingAddressLines,
         party?.billing_email ?? '',
         party?.billing_phone ?? '',
-        party?.patient_full_name ? `Patient: ${party.patient_full_name}` : '',
+      ],
+      invoiceToLines: [
+        ...billingAddressLines,
+        party?.billing_email ?? '',
+        party?.billing_phone ?? '',
+      ],
+      patientLines: [
+        party?.patient_full_name || '',
+        party?.patient_date_of_birth ? `DOB: ${formatInvoicePdfDate(party.patient_date_of_birth)}` : '',
         party?.patient_number ? `Patient no: ${party.patient_number}` : '',
       ],
+      medicalAidLines: medicalAid ? [
+        medicalAid.schemeAndPlan,
+        medicalAid.membershipNumber ? `Membership ${medicalAid.membershipNumber}` : '',
+        medicalAid.mainMemberName ? `Main member ${medicalAid.mainMemberName}` : '',
+        medicalAid.mainMemberIdNumber ? `ID ${medicalAid.mainMemberIdNumber}` : '',
+      ].filter(Boolean) : [],
       invoiceDate: formatInvoicePdfDate(input.invoice.invoice_date),
       dueDate: formatInvoicePdfDate(input.invoice.due_date),
       amountDue: formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code),
@@ -231,9 +301,13 @@ export function buildInvoicePdfDefinition(input: {
         issuer?.bank_account_number ? `Account number: ${issuer.bank_account_number}` : '',
         issuer?.bank_branch_code ? `Branch code: ${issuer.bank_branch_code}` : '',
         issuer?.bank_account_type ? `Account type: ${formatLabel(issuer.bank_account_type)}` : '',
-        `Reference: ${invoiceName}`,
+        paymentReference,
       ],
-      terms: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Payment is due by the date shown above.',
+      terms: issuer?.invoice_footer?.trim()
+        || (issuer?.payment_instructions?.trim() && issuer.payment_instructions.trim() !== paymentReference
+          ? issuer.payment_instructions.trim()
+          : '')
+        || 'Payment is due by the date shown above.',
       accentColour: metadataText(issuer?.branding, 'primary_colour') || '#2B9A9A',
       logoPosition: 'top_left',
     },
