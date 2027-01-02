@@ -585,6 +585,56 @@ a.ui-button:focus-visible {
   color: var(--indigo);
 }
 
+.ui-file-upload {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ui-file-upload-label {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+.ui-file-upload-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: white;
+  font-family: var(--font-family-base);
+}
+
+.ui-file-upload-button {
+  flex: 0 0 auto;
+  min-height: 36px;
+}
+
+.ui-file-upload-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-file-upload-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .ui-search-bar {
   display: grid;
   gap: var(--space-1);

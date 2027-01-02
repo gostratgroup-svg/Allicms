@@ -24,6 +24,7 @@ import { useNow } from '../lib/useNow'
 import type { Database, Json } from '../lib/database.types'
 import { supabase } from '../lib/supabase'
 import { therapistColourStyle } from '../lib/therapistCalendarColour'
+import { serviceDefaultIcd10 } from '../lib/serviceIcd10'
 
 type BookingRow = Database['public']['Tables']['bookings']['Row']
 type BookingUpdate = Database['public']['Tables']['bookings']['Update']
@@ -195,7 +196,7 @@ function getEmptyProcedureDraft(priceItem?: PriceListItemRow): ProcedureDraft {
     price_list_item_id: priceItem?.id,
     procedure_name: priceItem?.procedure_name ?? '',
     procedure_code: priceItem?.procedure_code ?? '',
-    icd10_code: priceItem ? icd10CodeFromMetadata(priceItem.metadata) : '',
+    icd10_code: priceItem ? serviceDefaultIcd10(priceItem) : '',
     description: priceItem?.description ?? '',
     unit_price: String(priceItem?.price ?? 0),
     quantity: '1',
@@ -223,7 +224,7 @@ function SessionProcedureCombobox({ items, disabled = false, onSelect }: Session
     return items.filter((item) => [
       item.procedure_code,
       item.procedure_name,
-      icd10CodeFromMetadata(item.metadata),
+      serviceDefaultIcd10(item),
     ].some((value) => value?.toLowerCase().includes(query)))
   }, [items, search])
 
@@ -294,7 +295,7 @@ function SessionProcedureCombobox({ items, disabled = false, onSelect }: Session
               onClick={() => chooseItem(item)}
             >
               <strong>{item.procedure_code || 'No code'} · {item.procedure_name}</strong>
-              <span>{icd10CodeFromMetadata(item.metadata) ? `ICD-10 ${icd10CodeFromMetadata(item.metadata)} · ` : ''}{formatMoney(item.price)}</span>
+              <span>{serviceDefaultIcd10(item) ? `ICD-10 ${serviceDefaultIcd10(item)} · ` : ''}{formatMoney(item.price)}</span>
             </button>
           ))}
           {filteredItems.length === 0 && <p>No matching configured procedures.</p>}
@@ -778,7 +779,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
         canReadPricing
           ? supabaseClient
               .from('price_list_items')
-              .select('id, tenant_id, price_list_id, procedure_name, procedure_code, description, price, duration_minutes, is_active, metadata, deleted_at, created_at, updated_at')
+              .select('id, tenant_id, price_list_id, procedure_name, procedure_code, icd10_code, description, price, duration_minutes, is_active, metadata, deleted_at, created_at, updated_at')
               .eq('tenant_id', tenantId)
               .is('deleted_at', null)
               .eq('is_active', true)

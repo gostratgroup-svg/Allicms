@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
+import { FileUploadField } from '../components/FileUploadField'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { formatClockDateTime } from '../lib/formatTime'
@@ -2281,26 +2282,24 @@ function AttachmentsSection(props: {
         ))}
       </RecordList>
       {props.canManage && <div className="settings-form-grid patients-form-grid">
-        <label className="wide-field">
-          <span>Upload file</span>
-          <input
-            type="file"
-            accept="application/pdf,image/png,image/jpeg"
-            onChange={(event) => {
-              const file = event.target.files?.[0] ?? null
-              props.onFileChange(file)
-              if (file) {
-                props.onChange({
-                  ...props.formState,
-                  file_name: file.name,
-                  mime_type: file.type,
-                  file_size_bytes: String(file.size),
-                })
-              }
-            }}
-          />
-          {props.selectedFile && <small>{props.selectedFile.name} selected ({formatFileSize(props.selectedFile.size)})</small>}
-        </label>
+        <FileUploadField
+          className="wide-field"
+          label="Upload file"
+          accept="application/pdf,image/png,image/jpeg"
+          fileName={props.selectedFile?.name}
+          helper={props.selectedFile ? `${props.selectedFile.name} selected (${formatFileSize(props.selectedFile.size)})` : undefined}
+          onFile={(file) => {
+            props.onFileChange(file)
+            if (file) {
+              props.onChange({
+                ...props.formState,
+                file_name: file.name,
+                mime_type: file.type,
+                file_size_bytes: String(file.size),
+              })
+            }
+          }}
+        />
         <label><span>File name</span><input value={props.formState.file_name} onChange={(event) => props.onChange({ ...props.formState, file_name: event.target.value })} /></label>
         <label><span>Category</span><select value={props.formState.attachment_category} onChange={(event) => props.onChange({ ...props.formState, attachment_category: event.target.value })}>{['assessment_file', 'clinical_image', 'report', 'external_document', 'supporting_document', 'other'].map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
         <label><span>Encounter</span><select value={props.formState.clinical_encounter_id} onChange={(event) => props.onChange({ ...props.formState, clinical_encounter_id: event.target.value })}><option value="">None</option>{props.encounters.map((encounter) => <option value={encounter.id} key={encounter.id}>{formatLabel(encounter.encounter_type)}</option>)}</select></label>

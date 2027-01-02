@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AccessibleModal } from '../components/AccessibleModal'
+import { FileUploadField } from '../components/FileUploadField'
 import { Button } from '../components/ui'
 import { showErrorNotice, showSuccessNotice, showWarningNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -220,8 +221,8 @@ export function PatientImportPanel({
   return (
     <>
       <div className="patients-import-actions">
+        <span className="patients-import-actions-spacer" aria-hidden="true">Import</span>
         <Button variant="secondary" onClick={() => setOpen(true)}>Import patients</Button>
-        <Button variant="secondary" onClick={downloadPatientImportTemplate}>Download template</Button>
       </div>
       {open && (
         <AccessibleModal title="Import patients" eyebrow="Patients" onClose={close} className="patient-import-modal" closeDisabled={saving || sending} closeLabel="Close patient import">
@@ -231,10 +232,12 @@ export function PatientImportPanel({
               <>
                 <div className="patient-import-file-row">
                   <Button variant="secondary" onClick={downloadPatientImportTemplate}>Download template</Button>
-                  <label className="patient-import-file">
-                    <span>Spreadsheet</span>
-                    <input type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={(event) => void onFile(event.target.files?.[0] ?? null)} />
-                  </label>
+                  <FileUploadField
+                    className="patient-import-file"
+                    label="Spreadsheet"
+                    accept=".csv,.xlsx,.xls,text/csv"
+                    onFile={(file) => void onFile(file)}
+                  />
                 </div>
                 {headers.length > 0 && headers[0] !== 'Preview' && (
                   <details className="patient-import-mapping">

@@ -89,8 +89,22 @@
   .super-admin-console-toolbar .ui-search-bar,
   .patients-filter-row .ui-search-bar,
   .patients-filter-row label,
+  .patients-import-actions,
   .super-admin-filter {
     min-width: 0;
+  }
+
+  .patients-import-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .patients-import-actions .ui-button {
+    width: 100%;
+  }
+
+  .patients-import-actions-spacer {
+    display: none;
   }
 
   .super-admin-console-toolbar .ui-search-bar input,

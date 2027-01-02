@@ -755,6 +755,10 @@ export function PracticeTherapistsPage() {
               <EditableField className="wide-field" label="Bio" isEditing={showTherapistFields} value={therapistForm.bio}>
                 <textarea value={therapistForm.bio} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bio', event.target.value)} />
               </EditableField>
+              <div className="wide-field">
+                <strong>Own bank account</strong>
+                <p className="onboarding-hint">Turn this on later by entering the therapist bank details. They override the practice bank on invoices. Leave blank to keep practice banking.</p>
+              </div>
               <EditableField label="Own account name" isEditing={showTherapistFields} value={therapistForm.bank_account_holder}>
                 <input value={therapistForm.bank_account_holder} disabled={isTherapistReadOnly} onChange={(event) => updateTherapistField('bank_account_holder', event.target.value)} placeholder="Leave blank to use practice banking" />
               </EditableField>

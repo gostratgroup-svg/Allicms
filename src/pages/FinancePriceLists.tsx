@@ -9,6 +9,10 @@ import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database, Json } from '../lib/database.types'
 import { PriceListImportPanel } from './PriceListImportPanel'
+import { ServiceDurationSelect } from '../components/ServiceDurationSelect'
+import { parseServiceDurationMinutes } from '../lib/serviceDuration'
+import { metadataWithIcd10Code, normalizeServiceIcd10, serviceDefaultIcd10 } from '../lib/serviceIcd10'
+import { validateIcd10Codes } from '../lib/icd10'
 
 type PriceListRow = Database['public']['Tables']['price_lists']['Row']
 type PriceListInsert = Database['public']['Tables']['price_lists']['Insert']
@@ -31,6 +35,7 @@ type PriceListItemFormState = {
   icd10_code: string
   description: string
   price: string
+  duration_minutes: string
   is_active: boolean
 }
 
@@ -48,6 +53,7 @@ const emptyPriceListItemForm: PriceListItemFormState = {
   icd10_code: '',
   description: '',
   price: '0',
+  duration_minutes: '',
   is_active: true,
 }
 
@@ -56,28 +62,6 @@ const priceListTypeOptions = ['', 'Cash Rates', 'Medical Aid Rates', 'School Rat
 function emptyToNull(value: string) {
   const trimmedValue = value.trim()
   return trimmedValue.length > 0 ? trimmedValue : null
-}
-
-function jsonObject(value: Json): { [key: string]: Json | undefined } {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-}
-
-function icd10CodeFromMetadata(metadata: Json) {
-  const value = jsonObject(metadata).icd10_code
-  return typeof value === 'string' ? value : ''
-}
-
-function metadataWithIcd10Code(metadata: Json, value: string): Json {
-  const nextMetadata = { ...jsonObject(metadata) }
-  const icd10Code = value.trim().toUpperCase()
-
-  if (icd10Code) {
-    nextMetadata.icd10_code = icd10Code
-  } else {
-    delete nextMetadata.icd10_code
-  }
-
-  return nextMetadata
 }
 
 function formFromPriceList(priceList: PriceListRow | null): PriceListFormState {
@@ -98,9 +82,10 @@ function formFromPriceListItem(item: PriceListItemRow | null): PriceListItemForm
   return {
     procedure_name: item.procedure_name,
     procedure_code: item.procedure_code ?? '',
-    icd10_code: icd10CodeFromMetadata(item.metadata),
+    icd10_code: serviceDefaultIcd10(item),
     description: item.description ?? '',
     price: String(item.price),
+    duration_minutes: item.duration_minutes == null ? '' : String(item.duration_minutes),
     is_active: item.is_active,
   }
 }
@@ -124,8 +109,13 @@ function toPriceListItemPayload(
     price_list_id: priceListId,
     procedure_name: formState.procedure_name.trim(),
     procedure_code: emptyToNull(formState.procedure_code),
+    icd10_code: emptyToNull(normalizeServiceIcd10(formState.icd10_code)),
     description: emptyToNull(formState.description),
     price: Number(formState.price || 0),
+    duration_minutes: (() => {
+      const minutes = parseServiceDurationMinutes(formState.duration_minutes)
+      return minutes == null || Number.isNaN(minutes) ? null : minutes
+    })(),
     is_active: formState.is_active,
     metadata: metadataWithIcd10Code(existingMetadata, formState.icd10_code),
   }
@@ -137,8 +127,8 @@ function formatMoney(value: number) {
 
 function formatProcedureCodes(item: PriceListItemRow) {
   const codes = [
+    serviceDefaultIcd10(item) ? `ICD-10 ${serviceDefaultIcd10(item)}` : '',
     item.procedure_code ? `Procedure ${item.procedure_code}` : '',
-    icd10CodeFromMetadata(item.metadata) ? `ICD-10 ${icd10CodeFromMetadata(item.metadata)}` : '',
   ].filter(Boolean)
 
   return codes.length > 0 ? codes.join(' · ') : 'No codes'
@@ -232,6 +222,7 @@ export function FinancePriceListsPage() {
             description,
             price,
             duration_minutes,
+            icd10_code,
             is_active,
             metadata,
             deleted_at,
@@ -412,6 +403,9 @@ export function FinancePriceListsPage() {
 
     if (!itemForm.procedure_name.trim()) return 'Procedure name is required.'
     if (!Number.isFinite(price) || price < 0) return 'Price cannot be negative.'
+    const icd10Error = validateIcd10Codes(itemForm.icd10_code)
+    if (icd10Error) return icd10Error
+    if (Number.isNaN(parseServiceDurationMinutes(itemForm.duration_minutes))) return 'Choose a duration from the list.'
 
     return ''
   }
@@ -640,11 +634,8 @@ export function FinancePriceListsPage() {
                 </div>}
 
                 {(isCreatingItem || selectedItem) && <div className="settings-form-grid finance-procedure-form">
-                  <EditableField label="Procedure name" isEditing={showItemFields} value={itemForm.procedure_name}>
+                  <EditableField label="Name" isEditing={showItemFields} value={itemForm.procedure_name}>
                     <input value={itemForm.procedure_name} disabled={isItemReadOnly} onChange={(event) => updateItemField('procedure_name', event.target.value)} />
-                  </EditableField>
-                  <EditableField label="Procedure code" isEditing={showItemFields} value={itemForm.procedure_code}>
-                    <input value={itemForm.procedure_code} disabled={isItemReadOnly} onChange={(event) => updateItemField('procedure_code', event.target.value)} />
                   </EditableField>
                   <EditableField label="ICD-10 code" isEditing={showItemFields} value={itemForm.icd10_code || 'Not captured'}>
                     <input
@@ -653,8 +644,18 @@ export function FinancePriceListsPage() {
                       onChange={(event) => updateItemField('icd10_code', event.target.value)}
                     />
                   </EditableField>
+                  <EditableField label="Procedure code" isEditing={showItemFields} value={itemForm.procedure_code}>
+                    <input value={itemForm.procedure_code} disabled={isItemReadOnly} onChange={(event) => updateItemField('procedure_code', event.target.value)} />
+                  </EditableField>
                   <EditableField label="Price" isEditing={showItemFields} value={formatMoney(Number(itemForm.price || 0))}>
                     <input type="number" min="0" step="0.01" value={itemForm.price} disabled={isItemReadOnly} onChange={(event) => updateItemField('price', event.target.value)} />
+                  </EditableField>
+                  <EditableField label="Duration" isEditing={showItemFields} value={itemForm.duration_minutes ? `${itemForm.duration_minutes} min` : 'Not set'}>
+                    <ServiceDurationSelect
+                      value={itemForm.duration_minutes}
+                      disabled={isItemReadOnly}
+                      onChange={(value) => updateItemField('duration_minutes', value)}
+                    />
                   </EditableField>
                   <EditableField label="Status" isEditing={showItemFields} value={itemForm.is_active ? 'Active' : 'Inactive'}>
                     <select value={itemForm.is_active ? 'active' : 'inactive'} disabled={isItemReadOnly} onChange={(event) => updateItemField('is_active', event.target.value === 'active')}>

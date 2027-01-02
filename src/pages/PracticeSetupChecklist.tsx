@@ -7,6 +7,12 @@ import { supabase } from '../lib/supabase'
 import { extractBrandPalette } from '../lib/logoBrandPalette'
 import { PracticeBrandPreviewGallery } from './PracticeBranding'
 import { PriceListImportPanel } from './PriceListImportPanel'
+import { FileUploadField } from '../components/FileUploadField'
+import { ServiceDurationSelect } from '../components/ServiceDurationSelect'
+import { parseServiceDurationMinutes } from '../lib/serviceDuration'
+import { metadataWithIcd10Code, normalizeServiceIcd10, serviceDefaultIcd10 } from '../lib/serviceIcd10'
+import { validateIcd10Codes } from '../lib/icd10'
+import type { Json } from '../lib/database.types'
 
 const FIXED_LOGO_POSITION = 'top_left'
 
@@ -249,32 +255,29 @@ export function BrandingStep({ tenantId, displayName, onSaved }: { tenantId: str
     <form onSubmit={(event) => void save(event)}>
       <h2>Branding</h2>
       <p>Upload your logo (optional) and choose your colours. This is how your invoices will look.</p>
-      <label>
-        <span>Logo</span>
-        <input
-          type="file"
-          accept="image/png,image/jpeg"
-          disabled={extractingPalette || saving}
-          onChange={(event) => {
-            const file = event.target.files?.[0] ?? null
-            setLogoFile(file)
-            setColoursPickedFromLogo(false)
-            if (!file) return
-            setExtractingPalette(true)
-            setError('')
-            void extractBrandPalette(file).then((palette) => {
-              setPrimaryColour(palette.primary)
-              setSecondaryColour(palette.secondary)
-              setAccentColour(palette.accent)
-              setColoursPickedFromLogo(true)
-            }).catch((paletteError: unknown) => {
-              setError(paletteError instanceof Error ? paletteError.message : 'Logo colours could not be picked. You can choose them manually.')
-            }).finally(() => {
-              setExtractingPalette(false)
-            })
-          }}
-        />
-      </label>
+      <FileUploadField
+        label="Logo"
+        accept="image/png,image/jpeg"
+        disabled={extractingPalette || saving}
+        fileName={logoFile?.name}
+        onFile={(file) => {
+          setLogoFile(file)
+          setColoursPickedFromLogo(false)
+          if (!file) return
+          setExtractingPalette(true)
+          setError('')
+          void extractBrandPalette(file).then((palette) => {
+            setPrimaryColour(palette.primary)
+            setSecondaryColour(palette.secondary)
+            setAccentColour(palette.accent)
+            setColoursPickedFromLogo(true)
+          }).catch((paletteError: unknown) => {
+            setError(paletteError instanceof Error ? paletteError.message : 'Logo colours could not be picked. You can choose them manually.')
+          }).finally(() => {
+            setExtractingPalette(false)
+          })
+        }}
+      />
       {extractingPalette && <p className="onboarding-hint">Picking colours from your logo…</p>}
       {coloursPickedFromLogo && <p className="onboarding-hint">Colours picked from your logo, change any you like</p>}
       <div className="setup-branding-colours">
@@ -299,7 +302,7 @@ export function BrandingStep({ tenantId, displayName, onSaved }: { tenantId: str
   )
 }
 
-function BankingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Promise<void> }) {
+export function BankingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Promise<void> }) {
   const [bankName, setBankName] = useState('')
   const [holder, setHolder] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
@@ -307,10 +310,6 @@ function BankingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => P
   const [prefix, setPrefix] = useState('INV')
   const [startingNumber, setStartingNumber] = useState('1')
   const [terms, setTerms] = useState('7')
-  const [therapistBank, setTherapistBank] = useState(false)
-  const [therapistHolder, setTherapistHolder] = useState('')
-  const [therapistBankName, setTherapistBankName] = useState('')
-  const [therapistAccount, setTherapistAccount] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -341,21 +340,6 @@ function BankingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => P
         allow_therapist_bank_accounts: true,
       }).eq('tenant_id', tenantId)
       if (billing.error) throw new Error(billing.error.message)
-      if (therapistBank && therapistAccount.trim()) {
-        const therapist = await client.from('therapist_profiles').select('id').eq('tenant_id', tenantId).is('deleted_at', null).limit(1).maybeSingle()
-        if (therapist.data?.id) {
-          await client.from('bank_accounts').insert({
-            tenant_id: tenantId,
-            owner_type: 'therapist',
-            owner_id: therapist.data.id,
-            bank_name: therapistBankName.trim() || bankName.trim(),
-            account_holder: therapistHolder.trim() || holder.trim(),
-            account_number: therapistAccount.trim(),
-            is_default: true,
-            is_active: true,
-          })
-        }
-      }
       await onSaved()
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Banking could not be saved.')
@@ -375,15 +359,6 @@ function BankingStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => P
       <label><span>Invoice prefix</span><input value={prefix} onChange={(event) => setPrefix(event.target.value)} /></label>
       <label><span>Starting invoice number</span><input value={startingNumber} onChange={(event) => setStartingNumber(event.target.value)} /></label>
       <label><span>Payment terms (days)</span><input value={terms} onChange={(event) => setTerms(event.target.value)} /></label>
-      <label className="onboarding-check"><input type="checkbox" checked={therapistBank} onChange={(event) => setTherapistBank(event.target.checked)} /> A therapist will bill with their own bank account</label>
-      {therapistBank && (
-        <>
-          <p>Therapist billing is turned on. You can add the therapist bank now, or later from Practice banking after the therapist profile exists.</p>
-          <label><span>Therapist bank</span><input value={therapistBankName} onChange={(event) => setTherapistBankName(event.target.value)} /></label>
-          <label><span>Therapist account holder</span><input value={therapistHolder} onChange={(event) => setTherapistHolder(event.target.value)} /></label>
-          <label><span>Therapist account number</span><input value={therapistAccount} onChange={(event) => setTherapistAccount(event.target.value)} /></label>
-        </>
-      )}
       {error && <p className="onboarding-error">{error}</p>}
       <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save banking'}</button>
     </form>
@@ -461,12 +436,15 @@ type SavedService = {
   id: string
   procedure_name: string
   procedure_code: string | null
+  icd10_code: string | null
   price: number
   duration_minutes: number | null
+  metadata: Json
 }
 
 const emptyServiceDraft = {
   procedure_name: '',
+  icd10_code: '',
   procedure_code: '',
   price: '',
   duration_minutes: '',
@@ -476,7 +454,7 @@ function formatServicePrice(value: number) {
   return new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(value)
 }
 
-function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Promise<void> }) {
+export function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Promise<void> }) {
   const [listName, setListName] = useState('Practice rates')
   const [priceListId, setPriceListId] = useState('')
   const [services, setServices] = useState<SavedService[]>([])
@@ -491,7 +469,7 @@ function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Pr
     if (!client) return [] as SavedService[]
     const { data, error: loadError } = await client
       .from('price_list_items')
-      .select('id, procedure_name, procedure_code, price, duration_minutes')
+      .select('id, procedure_name, procedure_code, icd10_code, price, duration_minutes, metadata')
       .eq('price_list_id', listId)
       .is('deleted_at', null)
       .eq('is_active', true)
@@ -500,7 +478,10 @@ function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Pr
       setError(loadError.message)
       return [] as SavedService[]
     }
-    const next = (data ?? []) as SavedService[]
+    const next = ((data ?? []) as SavedService[]).map((service) => ({
+      ...service,
+      icd10_code: serviceDefaultIcd10(service) || null,
+    }))
     setServices(next)
     return next
   }
@@ -559,6 +540,7 @@ function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Pr
     setEditingId(service.id)
     setDraft({
       procedure_name: service.procedure_name,
+      icd10_code: serviceDefaultIcd10(service),
       procedure_code: service.procedure_code ?? '',
       price: String(service.price),
       duration_minutes: service.duration_minutes == null ? '' : String(service.duration_minutes),
@@ -572,29 +554,38 @@ function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Pr
     if (!client || !tenantId) return
     const procedureName = draft.procedure_name.trim()
     const price = Number(draft.price)
-    const duration = draft.duration_minutes.trim() ? Number(draft.duration_minutes) : null
+    const duration = parseServiceDurationMinutes(draft.duration_minutes)
+    const icd10Error = validateIcd10Codes(draft.icd10_code)
     if (!procedureName) {
       setError('Enter a service name.')
+      return
+    }
+    if (icd10Error) {
+      setError(icd10Error)
       return
     }
     if (!draft.price.trim() || !Number.isFinite(price) || price < 0) {
       setError('Enter a price in ZAR.')
       return
     }
-    if (duration != null && (!Number.isInteger(duration) || duration <= 0)) {
-      setError('Duration must be a whole number of minutes.')
+    if (Number.isNaN(duration)) {
+      setError('Choose a duration from the list.')
       return
     }
     setSaving(true)
     setError('')
     try {
       const listId = await ensurePriceList()
+      const existing = services.find((service) => service.id === editingId)
+      const icd10Code = normalizeServiceIcd10(draft.icd10_code) || null
       const payload = {
         procedure_name: procedureName,
         procedure_code: draft.procedure_code.trim() || null,
+        icd10_code: icd10Code,
         price,
         duration_minutes: duration,
         is_active: true,
+        metadata: metadataWithIcd10Code(existing?.metadata ?? {}, draft.icd10_code),
       }
       const result = editingId
         ? await client.from('price_list_items').update(payload).eq('id', editingId).eq('tenant_id', tenantId)
@@ -642,10 +633,11 @@ function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Pr
       <button type="button" onClick={openCreate}>+ Add service</button>
       {formOpen && (
         <div className="setup-service-form">
-          <label><span>Service name *</span><input value={draft.procedure_name} onChange={(event) => setDraft((current) => ({ ...current, procedure_name: event.target.value }))} /></label>
-          <label><span>Code</span><input value={draft.procedure_code} onChange={(event) => setDraft((current) => ({ ...current, procedure_code: event.target.value }))} /></label>
-          <label><span>Price in ZAR *</span><input inputMode="decimal" value={draft.price} onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} /></label>
-          <label><span>Duration in minutes</span><input inputMode="numeric" value={draft.duration_minutes} onChange={(event) => setDraft((current) => ({ ...current, duration_minutes: event.target.value }))} /></label>
+          <label><span>Name *</span><input value={draft.procedure_name} onChange={(event) => setDraft((current) => ({ ...current, procedure_name: event.target.value }))} /></label>
+          <label><span>ICD-10 code</span><input value={draft.icd10_code} onChange={(event) => setDraft((current) => ({ ...current, icd10_code: event.target.value }))} placeholder="Z50.1" /></label>
+          <label><span>Procedure code</span><input value={draft.procedure_code} onChange={(event) => setDraft((current) => ({ ...current, procedure_code: event.target.value }))} /></label>
+          <label><span>Price *</span><input inputMode="decimal" value={draft.price} onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} /></label>
+          <label><span>Duration</span><ServiceDurationSelect value={draft.duration_minutes} onChange={(value) => setDraft((current) => ({ ...current, duration_minutes: value }))} /></label>
           <div className="setup-service-form-actions">
             <button type="button" disabled={saving} onClick={() => void saveService()}>{saving ? 'Saving…' : editingId ? 'Save service' : 'Add service'}</button>
             <button type="button" className="setup-secondary-button" onClick={() => { setFormOpen(false); setEditingId(''); setDraft(emptyServiceDraft) }}>Cancel</button>
@@ -659,7 +651,7 @@ function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Pr
               <div>
                 <strong>{service.procedure_name}</strong>
                 <span>
-                  {[service.procedure_code, formatServicePrice(service.price), service.duration_minutes ? `${service.duration_minutes} min` : '']
+                  {[serviceDefaultIcd10(service), service.procedure_code, formatServicePrice(service.price), service.duration_minutes ? `${service.duration_minutes} min` : '']
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -684,8 +676,10 @@ function PricesStep({ tenantId, onSaved }: { tenantId: string; onSaved: () => Pr
             price_list_id: listId,
             procedure_name: row.procedure_name,
             procedure_code: row.procedure_code || null,
+            icd10_code: row.icd10_code ? normalizeServiceIcd10(row.icd10_code) || null : null,
             price: Number(row.price),
             duration_minutes: row.duration_minutes ? Number(row.duration_minutes) : null,
+            metadata: metadataWithIcd10Code({}, row.icd10_code || ''),
             is_active: true,
           })))
           if (inserted.error) throw new Error(inserted.error.message)
@@ -720,7 +714,7 @@ const emptyTherapistDraft = {
   practice_number: '',
 }
 
-function TherapistStep({
+export function TherapistStep({
   tenantId,
   displayName,
   profileEmail,

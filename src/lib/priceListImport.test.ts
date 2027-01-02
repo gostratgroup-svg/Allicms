@@ -3,12 +3,13 @@ import test from 'node:test'
 import { autoMatchHeaders, parseCsv, previewPriceRows } from './priceListImport.ts'
 
 test('obvious spreadsheet headings are matched', () => {
-  const mapping = autoMatchHeaders(['Service', 'Tariff code', 'Fee', 'Minutes'])
+  const mapping = autoMatchHeaders(['Service', 'ICD-10 code', 'Procedure code', 'Fee', 'Minutes'])
   assert.deepEqual(mapping, {
     procedure_name: 0,
-    procedure_code: 1,
-    price: 2,
-    duration_minutes: 3,
+    icd10_code: 1,
+    procedure_code: 2,
+    price: 3,
+    duration_minutes: 4,
   })
 })
 

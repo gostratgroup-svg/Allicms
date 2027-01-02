@@ -27,6 +27,7 @@ import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus
 import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
 import type { Database, Json } from '../lib/database.types'
+import { metadataWithIcd10Code, serviceDefaultIcd10 } from '../lib/serviceIcd10'
 import { WrapUpTodayButton } from '../components/WrapUpTodayButton'
 import { WrapUpTodayQueue } from '../components/WrapUpTodayQueue'
 import { OnboardingOutstandingNotice } from '../components/OnboardingOutstandingNotice'
@@ -351,7 +352,7 @@ function ProcedureCombobox({ items, selectedItemId, disabled = false, onSelect, 
     return items.filter((item) => [
       item.procedure_code,
       item.procedure_name,
-      icd10CodeFromMetadata(item.metadata),
+      serviceDefaultIcd10(item),
     ].some((value) => value?.toLowerCase().includes(query)))
   }, [items, search, selectedLabel])
 
@@ -430,7 +431,7 @@ function ProcedureCombobox({ items, selectedItemId, disabled = false, onSelect, 
               onClick={() => chooseItem(item)}
             >
               <strong>{item.procedure_code || 'No code'} · {item.procedure_name}</strong>
-              <span>{icd10CodeFromMetadata(item.metadata) ? `ICD-10 ${icd10CodeFromMetadata(item.metadata)} · ` : ''}{formatMoney(item.price)}</span>
+              <span>{serviceDefaultIcd10(item) ? `ICD-10 ${serviceDefaultIcd10(item)} · ` : ''}{formatMoney(item.price)}</span>
             </button>
           ))}
           {filteredItems.length === 0 && <p>No matching configured procedures.</p>}
@@ -638,7 +639,9 @@ function getSelectionSignature(selection: ProcedureSelection, item: PriceListIte
     lineTotal,
     selection.booking_procedure_id ? selection.duration_minutes ?? item?.duration_minutes ?? '' : item?.duration_minutes ?? '',
     selection.currency_code ?? 'ZAR',
-    icd10CodeFromMetadata(selection.booking_procedure_id ? selection.metadata ?? item?.metadata : item?.metadata),
+    selection.booking_procedure_id
+      ? (icd10CodeFromMetadata(selection.metadata) || serviceDefaultIcd10(item))
+      : serviceDefaultIcd10(item),
   ].join('|')
 }
 
@@ -1092,7 +1095,7 @@ export function BookingsPage() {
         canReadPricing
           ? supabaseClient
               .from('price_list_items')
-              .select('id, tenant_id, price_list_id, procedure_name, procedure_code, description, price, duration_minutes, is_active, metadata, deleted_at, created_at, updated_at')
+              .select('id, tenant_id, price_list_id, procedure_name, procedure_code, icd10_code, description, price, duration_minutes, is_active, metadata, deleted_at, created_at, updated_at')
               .eq('tenant_id', tenantId)
               .is('deleted_at', null)
               .eq('is_active', true)
@@ -2012,7 +2015,12 @@ export function BookingsPage() {
             duration_minutes: selection.booking_procedure_id ? selection.duration_minutes ?? item?.duration_minutes ?? null : item?.duration_minutes ?? null,
             currency_code: selection.currency_code ?? 'ZAR',
             is_billable: true,
-            metadata: selection.booking_procedure_id ? selection.metadata ?? item?.metadata ?? {} : item?.metadata ?? {},
+            metadata: metadataWithIcd10Code(
+              selection.booking_procedure_id ? selection.metadata ?? item?.metadata ?? {} : item?.metadata ?? {},
+              selection.booking_procedure_id
+                ? (icd10CodeFromMetadata(selection.metadata) || serviceDefaultIcd10(item))
+                : serviceDefaultIcd10(item),
+            ),
             created_by_profile_id: profile?.id ?? null,
             updated_by_profile_id: profile?.id ?? null,
           }
@@ -2680,7 +2688,9 @@ export function BookingsPage() {
                           const quantity = Number(selection.quantity)
                           const procedureCode = selection.booking_procedure_id ? selection.procedure_code ?? item?.procedure_code : item?.procedure_code
                           const procedureName = selection.booking_procedure_id ? selection.procedure_name ?? item?.procedure_name : item?.procedure_name
-                          const icd10Code = icd10CodeFromMetadata(selection.booking_procedure_id ? selection.metadata ?? item?.metadata : item?.metadata)
+                          const icd10Code = selection.booking_procedure_id
+                            ? (icd10CodeFromMetadata(selection.metadata) || serviceDefaultIcd10(item))
+                            : serviceDefaultIcd10(item)
                           const price = (selection.unit_price ?? item?.price ?? 0) * (Number.isFinite(quantity) ? quantity : 0)
                           return (
                             <tr key={selection.booking_procedure_id ?? `procedure-row-${index}`}>

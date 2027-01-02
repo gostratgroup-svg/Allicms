@@ -1089,7 +1089,7 @@
 
 .patients-filter-row {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -1100,13 +1100,21 @@
   min-width: min(100%, 280px);
 }
 
+.patients-filter-row .ui-search-bar input,
+.patients-filter-row select,
+.patients-filter-row .ui-button {
+  box-sizing: border-box;
+  min-height: 38px;
+  height: 38px;
+}
+
 .patients-filter-row .ui-search-bar input {
   width: 100%;
 }
 
 .patients-filter-row label {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .patients-filter-row label span {
@@ -1119,20 +1127,28 @@
 
 .patients-filter-row select {
   min-width: 180px;
-  min-height: 38px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: white;
   color: var(--ink);
   font: inherit;
-  padding: var(--space-2) var(--space-3);
+  padding: 0 var(--space-3);
 }
 
 .patients-import-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: var(--space-2);
+  align-content: end;
   margin-left: auto;
+}
+
+.patients-import-actions-spacer {
+  visibility: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
 }
 
 .patient-import-modal {
@@ -1154,13 +1170,18 @@
 .patient-import-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: end;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.patient-import-file-row > .ui-button {
+  min-height: 56px;
+  height: 56px;
 }
 
 .patient-import-file {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   flex: 1 1 220px;
 }
 
@@ -1190,8 +1211,7 @@
 
 .patient-import-mapping-grid input,
 .patient-import-mapping-grid select,
-.patient-import-edit-grid input,
-.patient-import-file input {
+.patient-import-edit-grid input {
   min-height: 38px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
