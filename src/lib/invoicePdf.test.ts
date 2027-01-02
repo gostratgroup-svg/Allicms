@@ -109,9 +109,30 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
     party: null,
     lines: [],
   })
-  assert.equal(timedDefinition.generatedAt, formatClockDateTime(timedDefinition.generatedAt))
   assert.match(timedDefinition.generatedAt || '', /\d{2}:\d{2}/)
   assert.doesNotMatch(timedDefinition.generatedAt || '', /am|pm/i)
+  assert.equal(
+    buildInvoicePdfDefinition({
+      invoice: {
+        invoice_number: 'INV-1001',
+        invoice_date: '2026-07-01',
+        due_date: '2026-07-08',
+        invoice_status: 'awaiting_payment',
+        payment_status: 'unpaid',
+        currency_code: 'ZAR',
+        subtotal_amount: 850,
+        tax_total: 0,
+        total_amount: 850,
+        amount_paid: 0,
+        balance_due: 850,
+      },
+      issuer: null,
+      party: null,
+      lines: [],
+      generatedAt: formatClockDateTime('2027-01-02T12:30:00.000Z'),
+    }).generatedAt,
+    '02 Jan 2027, 14:30',
+  )
 
   const vatDefinition = buildInvoicePdfDefinition({
     invoice: {
