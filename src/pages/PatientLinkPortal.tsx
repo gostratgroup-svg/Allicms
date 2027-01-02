@@ -11,6 +11,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
 import { PatientLinkOnboardingFlow } from '../components/PatientLinkOnboardingFlow'
 import type { PracticeFormQuestionDraft } from '../lib/practiceForms'
+import { formatClockDateTimeRange } from '../lib/formatTime'
 
 export type PatientLinkContext = {
   access_state: string
@@ -1420,12 +1421,7 @@ function formatDate(value?: string | null) {
 }
 
 function formatDateTimeRange(start?: string | null, end?: string | null) {
-  if (!start) return ''
-  const startDate = new Date(start)
-  const startText = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(startDate)
-  if (!end) return startText
-  const endText = new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(end))
-  return `${startText} – ${endText}`
+  return formatClockDateTimeRange(start, end, 'Africa/Johannesburg')
 }
 
 function formatMoney(value: number, currency?: string | null) {

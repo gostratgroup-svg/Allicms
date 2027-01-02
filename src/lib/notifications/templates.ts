@@ -1,3 +1,5 @@
+import { formatClockTime } from '../formatTime.ts'
+
 export const NOTIFICATION_FROM_EMAIL = 'notifications@allidesk.co.za'
 export const PATIENT_LINK_ORIGIN = 'https://allidesk.co.za/p/'
 
@@ -338,12 +340,7 @@ export function formatAppointmentWhen(startAtIso: string, timeZone: string) {
     month: 'long',
     year: 'numeric',
   }).format(start)
-  const time = new Intl.DateTimeFormat('en-ZA', {
-    timeZone: zone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(start)
+  const time = formatClockTime(start, zone, '')
 
   return { date, time }
 }

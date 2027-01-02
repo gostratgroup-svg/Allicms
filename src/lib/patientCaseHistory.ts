@@ -1,4 +1,5 @@
 import type { Json } from './database.types.ts'
+import { formatClockTime } from './formatTime.ts'
 
 export type HistorySessionCard = {
   sessionId: string | null
@@ -55,12 +56,12 @@ export function formatHistoryTimeRange(startAt: string | null, endAt: string | n
   if (!startAt) return 'Time not recorded'
   const start = new Date(startAt)
   if (Number.isNaN(start.getTime())) return 'Time not recorded'
-  const date = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium' }).format(start)
-  const startTime = new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(start)
+  const date = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeZone: 'Africa/Johannesburg' }).format(start)
+  const startTime = formatClockTime(start)
   if (!endAt) return `${date} · ${startTime}`
   const end = new Date(endAt)
   if (Number.isNaN(end.getTime())) return `${date} · ${startTime}`
-  const endTime = new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(end)
+  const endTime = formatClockTime(end)
   return `${date} · ${startTime} – ${endTime}`
 }
 

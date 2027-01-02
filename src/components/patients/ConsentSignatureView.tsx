@@ -1,4 +1,5 @@
 import { signatureImageSrc } from '../../lib/patientLinkSignature'
+import { formatClockDateTime } from '../../lib/formatTime'
 
 type ConsentSignatureViewProps = {
   signedByName?: string | null
@@ -30,5 +31,5 @@ export function ConsentSignatureView({ signedByName, signedAt, signatureUrl }: C
 function formatSignedAt(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })
+  return formatClockDateTime(date, undefined, value)
 }

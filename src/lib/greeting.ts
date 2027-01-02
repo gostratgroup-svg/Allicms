@@ -90,6 +90,7 @@ export function formatSidebarDateTime(date: Date, timeZone?: string | null) {
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
+      hour12: false,
       timeZone: zone,
     })
     return `${datePart} · ${timePart}`

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Json } from './database.types'
 import { readFunctionInvokeError } from './functionErrors'
+import { formatClockDateTime } from './formatTime'
 import {
   collectSuperAdminQueueSignals,
   STUCK_PENDING_HOURS,
@@ -664,5 +665,5 @@ export function formatWhen(value: string | null | undefined) {
   if (!value) return 'Not yet'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })
+  return formatClockDateTime(date, undefined, value)
 }
