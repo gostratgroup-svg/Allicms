@@ -11,6 +11,7 @@ export const CONSUMED_WORKFLOW_EVENT_TYPES = [
   'practice_onboarding_invited',
   'practice_staff_invited',
   'feedback_communication',
+  'platform_invoice_sent',
 ] as const
 
 export const PENDING_COMMUNICATION_STATUSES = ['ready', 'scheduled', 'processing'] as const

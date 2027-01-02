@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "pr": 56,
+      "mergedAt": "2027-01-02T09:00:00.000Z",
+      "title": "You can now see your AlliDesk plan and invoices",
+      "description": "Practice admins can check the monthly AlliDesk cost and download AlliDesk invoices. This is separate from invoices to patients.",
+      "steps": [
+        "Open Practice, then Practice Setup.",
+        "Choose AlliDesk plan.",
+        "Check the plan, user count and monthly cost.",
+        "Download an AlliDesk invoice when one has been sent."
+      ],
+      "area": "Practice"
+    },
+    {
       "pr": 53,
       "mergedAt": "2027-01-02T07:00:00.000Z",
       "title": "You can now import existing patients from a spreadsheet",

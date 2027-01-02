@@ -24,6 +24,8 @@ import {
   type SuperAdminStaffMember,
   type SuperAdminTenantDetail,
 } from '../lib/superAdmin'
+import { formatPlanCostSummary, type PracticePlanCost } from '../lib/platformBilling'
+import { getSuperAdminPracticePlanCost } from '../lib/platformBillingClient'
 
 type DetailTab = 'setup' | 'users' | 'activity'
 
@@ -140,7 +142,14 @@ export function SuperAdminTenantPage() {
 
 function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetail; onUpdated: () => Promise<void> }) {
   const [status, setStatus] = useState(detail.tenant.tenant_status)
-  const [planCode, setPlanCode] = useState(detail.subscription?.plan_code || 'starter')
+  const [planCode, setPlanCode] = useState(detail.subscription?.plan_code === 'free' ? 'free' : 'paid')
+  const [planCost, setPlanCost] = useState<PracticePlanCost | null>(null)
+
+  useEffect(() => {
+    void getSuperAdminPracticePlanCost(detail.tenant.id)
+      .then(setPlanCost)
+      .catch(() => setPlanCost(null))
+  }, [detail.tenant.id, detail.subscription?.plan_code, detail.health.staff_active_count])
   const [saving, setSaving] = useState(false)
   const statementDay = typeof detail.billing_settings?.monthly_statement_day === 'number'
     ? detail.billing_settings.monthly_statement_day
@@ -177,7 +186,12 @@ function SetupHealthPanel({ detail, onUpdated }: { detail: SuperAdminTenantDetai
           <div><dt>Trading name</dt><dd>{detail.practice_profile?.trading_name || detail.tenant.trading_name || 'Not set'}</dd></div>
           <div><dt>Main email</dt><dd>{detail.practice_profile?.main_email || detail.tenant.primary_contact_email || 'Not set'}</dd></div>
           <div><dt>Billing cycle</dt><dd>{billingCycleLabel}</dd></div>
-          <div><dt>Plan</dt><dd>{detail.subscription?.plan_name || 'No plan'}</dd></div>
+          <div><dt>Plan</dt><dd>{planCost?.plan_name || detail.subscription?.plan_name || 'No plan'}</dd></div>
+          <div><dt>Active users</dt><dd>{planCost?.active_user_count ?? detail.health.staff_active_count}</dd></div>
+          <div><dt>Monthly cost</dt><dd>{planCost ? formatPlanCostSummary(planCost) : 'Loading...'}</dd></div>
+          {typeof planCost?.pending_invite_count === 'number' && planCost.pending_invite_count > 0 && (
+            <div><dt>Pending invites</dt><dd>{planCost.pending_invite_count} not billed until they join</dd></div>
+          )}
           <div><dt>Subscription</dt><dd>{detail.subscription?.subscription_status || 'None'}</dd></div>
         </dl>
         <div className="super-admin-status-form">

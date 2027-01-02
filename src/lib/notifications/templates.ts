@@ -17,6 +17,7 @@ export const EMAIL_KINDS = [
   'practice_onboarding_reminder',
   'practice_staff_invite',
   'feedback_communication',
+  'platform_invoice_available',
 ] as const
 
 export type EmailKind = (typeof EMAIL_KINDS)[number]
@@ -25,6 +26,7 @@ export const PRACTICE_FACING_EMAIL_KINDS = [
   'practice_onboarding_invite',
   'practice_onboarding_reminder',
   'practice_staff_invite',
+  'platform_invoice_available',
 ] as const
 
 export function isPracticeFacingKind(kind: EmailKind) {
@@ -216,6 +218,22 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
     automationTriggerKey: 'feedback_communication',
     body: '{{custom_body}}',
   },
+  platform_invoice_available: {
+    templateKey: 'platform_invoice_available',
+    subject: 'AlliDesk invoice {{invoice_number}}',
+    automationTriggerKey: 'platform_invoice_sent',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      'Your AlliDesk invoice for {{practice_name}} is ready.',
+      '',
+      'Invoice: {{invoice_number}}',
+      'Amount due: {{amount_due}}',
+      'Due date: {{due_date}}',
+      '',
+      'The invoice PDF is attached. Pay by EFT and use the invoice number as the reference.',
+    ].join('\n'),
+  },
   patient_link_resent: {
     templateKey: 'patient_link_resent',
     subject: 'Your Patient Link',
@@ -259,6 +277,7 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_reminder') return 'practice_onboarding_reminder'
   if (kind === 'practice_staff_invite') return 'practice_staff_invite'
   if (kind === 'feedback_communication') return 'feedback_communication'
+  if (kind === 'platform_invoice_available') return 'platform_invoice_available'
   return 'payment_due'
 }
 
@@ -288,6 +307,7 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_reminder') return 'Practice details reminder'
   if (kind === 'practice_staff_invite') return 'Practice invitation'
   if (kind === 'feedback_communication') return 'Message from your practice'
+  if (kind === 'platform_invoice_available') return 'AlliDesk invoice'
   return 'Appointment booked'
 }
 

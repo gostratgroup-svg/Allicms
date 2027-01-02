@@ -35,6 +35,8 @@ export type PdfDefinition = {
     invoiceToLines?: string[]
     patientLines?: string[]
     medicalAidLines?: string[]
+    documentLabel?: string
+    supportFooter?: boolean
   }
 }
 
@@ -135,7 +137,8 @@ function hexToPdfRgb(value: string | undefined, fallback = '0.13 0.55 0.55') {
     .join(' ')
 }
 
-function addInvoiceSupportFooter(pageContent: string) {
+function addInvoiceSupportFooter(pageContent: string, enabled = true) {
+  if (!enabled) return pageContent
   const allideskBlue = hexToPdfRgb('#281878')
   let footer = drawLine(margin, 46, pageWidth - margin, 46)
   footer += drawText('This practice is supported by', 394, 24, 7)
@@ -163,7 +166,7 @@ function buildInvoicePages(definition: PdfDefinition) {
     content += drawRoundedRect(margin, 755, 28, 28, 8, accent)
     content += drawColouredText(layout.practiceName.slice(0, 1).toUpperCase(), margin + 9, 764, 12, 'F2', '1 1 1')
     content += drawColouredText(wrapText(layout.practiceName, 32)[0], margin + 38, 774, continuation ? 14 : 16, 'F2', accent)
-    content += drawText(continuation ? 'Invoice continued' : 'Practice invoice', margin + 38, 757, 8, 'F1')
+    content += drawText(continuation ? 'Invoice continued' : (layout.documentLabel || 'Practice invoice'), margin + 38, 757, 8, 'F1')
     content += drawText(definition.title.toUpperCase(), 405, 770, continuation ? 20 : 27, 'F2')
     if (definition.documentNumber) content += drawText(definition.documentNumber, 405, 749, 10, 'F2')
     content += drawText(`Invoice date  ${layout.invoiceDate}`, 405, 733, 8)
@@ -252,7 +255,7 @@ function buildInvoicePages(definition: PdfDefinition) {
     const noteLines = (row.notes ?? []).flatMap((note) => wrapText(note, columnWidths[0] + 4)).slice(0, 3)
     const rowHeight = Math.max(28, descriptionLines.length * 11 + noteLines.length * 10 + 10)
     if (y - rowHeight < 190) {
-      pages.push(addInvoiceSupportFooter(content))
+      pages.push(addInvoiceSupportFooter(content, layout.supportFooter !== false))
       content = ''
       drawPageHeader(true)
     }
@@ -271,7 +274,7 @@ function buildInvoicePages(definition: PdfDefinition) {
   })
 
   if (y < 220) {
-    pages.push(addInvoiceSupportFooter(content))
+    pages.push(addInvoiceSupportFooter(content, layout.supportFooter !== false))
     content = ''
     drawPageHeader(true)
   }
@@ -300,7 +303,7 @@ function buildInvoicePages(definition: PdfDefinition) {
       content += drawText(line, margin, 86 - index * 11, 7)
     })
   }
-  pages.push(addInvoiceSupportFooter(content))
+  pages.push(addInvoiceSupportFooter(content, layout.supportFooter !== false))
   return pages
 }
 

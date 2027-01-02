@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.110.0'
 import { buildFinancialPdfBytes } from '../../../src/lib/financePdf.ts'
 import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename, type InvoicePdfIssuer, type InvoicePdfLine, type InvoicePdfParty } from '../../../src/lib/invoicePdf.ts'
+import { buildPlatformInvoicePdfDefinition, platformInvoiceFilename, type PlatformInvoice } from '../../../src/lib/platformBilling.ts'
 import { resolveInvoiceRecipient, resolveNotificationRecipient, type BookingContactEmail } from '../../../src/lib/notifications/bookingContact.ts'
 import { readBookingNotificationRecipients } from '../../../src/lib/bookingNotificationContacts.ts'
 import { fromHeader, renderBrandedEmail } from '../../../src/lib/notifications/emailLayout.ts'
@@ -38,6 +39,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'practice_onboarding_invited',
   'practice_staff_invited',
   'feedback_communication',
+  'platform_invoice_sent',
 ] as const
 
 const NOTIFICATION_JOB_TYPES = [
@@ -240,6 +242,7 @@ async function prepareEvent(supabase: SupabaseClient, event: OutboxEvent): Promi
   if (event.event_type === 'invoice_issued') return prepareInvoice(supabase, event.tenant_id, event.invoice_id, 'invoice_available', event.idempotency_key)
   if (event.event_type === 'statement_available') return prepareStatement(supabase, event)
   if (event.event_type === 'feedback_communication') return prepareFeedbackCommunication(supabase, event)
+  if (event.event_type === 'platform_invoice_sent') return preparePlatformInvoiceEmail(supabase, event)
   if (!event.booking_id) return 'skipped'
   return prepareBooking(supabase, {
     tenantId: event.tenant_id,
@@ -329,6 +332,73 @@ async function preparePracticeEmail(
     last_error: missingRecipient ? 'missing_recipient_email' : null,
     error_summary: missingRecipient ? 'missing_recipient_email' : null,
     idempotency_key: `request:${kind}:${idempotencyKey}`,
+  })
+  if (error && error.code !== '23505') throw new Error(error.message)
+  return missingRecipient ? 'skipped' : 'queued'
+}
+
+async function preparePlatformInvoiceEmail(
+  supabase: SupabaseClient,
+  event: OutboxEvent,
+): Promise<'queued' | 'blocked' | 'skipped'> {
+  const invoiceId = typeof event.payload?.platform_invoice_id === 'string'
+    ? event.payload.platform_invoice_id
+    : event.source_record_id
+  if (!invoiceId) return 'skipped'
+
+  const invoiceResult = await supabase
+    .from('platform_invoices')
+    .select('id, tenant_id, invoice_number, total_amount, due_date, recipient_email, recipient_name, practice_name, currency_code')
+    .eq('id', invoiceId)
+    .eq('tenant_id', event.tenant_id)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (invoiceResult.error) throw new Error(invoiceResult.error.message)
+  const invoice = invoiceResult.data as {
+    invoice_number: string | null
+    total_amount: number | string
+    due_date: string
+    recipient_email: string | null
+    recipient_name: string | null
+    practice_name: string
+    currency_code: string
+  } | null
+  if (!invoice) return 'skipped'
+
+  const recipientEmail = (invoice.recipient_email || payloadText(event.payload ?? {}, 'recipient_email')).trim().toLowerCase()
+  const rendered = renderBrandedEmail({
+    kind: 'platform_invoice_available',
+    practiceName: invoice.practice_name,
+    merge: {
+      contact_name: invoice.recipient_name || 'there',
+      practice_name: invoice.practice_name,
+      invoice_number: invoice.invoice_number || 'AlliDesk invoice',
+      amount_due: formatAmount(invoice.total_amount, invoice.currency_code || 'ZAR'),
+      due_date: formatDueDate(invoice.due_date, 'Africa/Johannesburg'),
+    },
+  })
+
+  const missingRecipient = !recipientEmail.includes('@')
+  const status = missingRecipient ? 'cancelled' : 'ready'
+  const { error } = await supabase.from('communication_requests').insert({
+    tenant_id: event.tenant_id,
+    recipient_type: 'tenant_admin',
+    recipient_email: missingRecipient ? null : recipientEmail,
+    channel: 'email',
+    template_key: templateKeyForKind('platform_invoice_available'),
+    template_version: 'email-v1',
+    approved_merge_fields: {
+      ...rendered.merge,
+      email_kind: 'platform_invoice_available',
+      platform_invoice_id: invoiceId,
+      reply_to: '',
+    },
+    subject: rendered.subject,
+    status,
+    delivery_status: status === 'ready' ? 'pending' : null,
+    last_error: missingRecipient ? 'missing_recipient_email' : null,
+    error_summary: missingRecipient ? 'missing_recipient_email' : null,
+    idempotency_key: `request:platform_invoice_available:${event.idempotency_key}`,
   })
   if (error && error.code !== '23505') throw new Error(error.message)
   return missingRecipient ? 'skipped' : 'queued'
@@ -944,9 +1014,14 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
     return 'skipped' as const
   }
 
-  const attachment = (kind === 'invoice_available' || kind === 'payment_due') && request.related_invoice_id
-    ? await ensureInvoicePdfAttachment(supabase, request.tenant_id, request.related_invoice_id)
-    : null
+  const platformInvoiceId = typeof request.approved_merge_fields?.platform_invoice_id === 'string'
+    ? request.approved_merge_fields.platform_invoice_id
+    : ''
+  const attachment = kind === 'platform_invoice_available' && platformInvoiceId
+    ? await ensurePlatformInvoicePdfAttachment(supabase, platformInvoiceId)
+    : (kind === 'invoice_available' || kind === 'payment_due') && request.related_invoice_id
+      ? await ensureInvoicePdfAttachment(supabase, request.tenant_id, request.related_invoice_id)
+      : null
 
   let providerMessageId: string | null = null
   if (dryRun) {
@@ -955,7 +1030,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
       request_id: request.id,
       template_key: templateKey,
       to,
-      from: fromHeader(practiceName),
+      from: fromHeader(kind === 'platform_invoice_available' ? 'AlliDesk' : practiceName),
       reply_to: merge.reply_to || null,
       subject: request.subject || rendered.subject,
       text: rendered.text,
@@ -963,7 +1038,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
     }))
   } else {
     providerMessageId = await sendWithResend(resendApiKey, {
-      from: fromHeader(practiceName),
+      from: fromHeader(kind === 'platform_invoice_available' ? 'AlliDesk' : practiceName),
       to,
       replyTo: merge.reply_to || null,
       subject: request.subject || rendered.subject,
@@ -1077,6 +1152,23 @@ async function ensureInvoicePdfAttachment(supabase: SupabaseClient, tenantId: st
   }
 
   return { filename, bytes }
+}
+
+async function ensurePlatformInvoicePdfAttachment(supabase: SupabaseClient, invoiceId: string): Promise<InvoicePdfAttachment> {
+  const invoiceResult = await supabase
+    .from('platform_invoices')
+    .select('*')
+    .eq('id', invoiceId)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (invoiceResult.error) throw new Error(invoiceResult.error.message)
+  const invoice = invoiceResult.data as PlatformInvoice | null
+  if (!invoice) throw new Error('platform_invoice_pdf_missing')
+  const definition = buildPlatformInvoicePdfDefinition(invoice)
+  return {
+    filename: platformInvoiceFilename(invoice),
+    bytes: buildFinancialPdfBytes(definition),
+  }
 }
 
 function bytesToBase64(bytes: Uint8Array) {
