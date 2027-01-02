@@ -43,6 +43,7 @@ export const helpGuides: HelpGuide[] = [
     },
     steps: [
       'Open Overview and review today’s bookings, the Wrap up today button beside Open calendar when sessions still need wrap-up, Practice actions and unpaid accounts.',
+      'Click a booking on Overview to open that week on the calendar, with the appointment highlighted.',
       'Open Bookings to see the calendar and the day’s appointments.',
       'Open Patients to find a Patient File.',
       'Open Finance to review invoices, payments and Patient Accounts.',

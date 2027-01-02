@@ -532,6 +532,11 @@
   box-shadow: var(--shadow-md);
 }
 
+.practice-calendar-event.is-highlighted {
+  z-index: 5;
+  box-shadow: 0 0 0 3px var(--indigo), var(--shadow-md);
+}
+
 .therapist-calendar-colour-legend {
   display: flex;
   flex-wrap: wrap;

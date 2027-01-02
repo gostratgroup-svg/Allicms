@@ -314,6 +314,16 @@
     ],
     "area": "Finance"
   },
+  "55": {
+    "title": "You can now open a booking from Overview on the week calendar",
+    "description": "Clicking today’s appointment takes you to that week, with the booking highlighted so it is easy to find.",
+    "steps": [
+      "Open Overview.",
+      "Click a booking under Today’s bookings.",
+      "Bookings opens in Week view on that week, with the appointment highlighted."
+    ],
+    "area": "Bookings"
+  },
   "53": {
     "title": "You can now import existing patients from a spreadsheet",
     "description": "A practice moving to AlliDesk can add its current patients in one go. Each patient still confirms their details and signs consent on Patient Link.",

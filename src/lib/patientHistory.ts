@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types.ts'
+import { formatClockDateTime } from './formatTime.ts'
 
 export type PatientHistoryInsert = Database['public']['Tables']['patient_history_events']['Insert']
 
@@ -15,13 +16,7 @@ export function formatHistoryActorName(profile: {
 export function formatHistoryOccurredAt(iso: string) {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatClockDateTime(date, undefined, iso)
 }
 
 export function buildInvoiceConfirmedHistoryTitle(invoiceNumber: string, actorName: string) {

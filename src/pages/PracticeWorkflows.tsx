@@ -6,6 +6,7 @@ import { Button, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import type { Database, Json } from '../lib/database.types'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { formatClockDateTime } from '../lib/formatTime'
 
 type WorkflowDefinitionRow = Database['public']['Tables']['workflow_definitions']['Row']
 type WorkflowDefinitionInsert = Database['public']['Tables']['workflow_definitions']['Insert']
@@ -92,11 +93,7 @@ function slugify(value: string) {
 }
 
 function formatDateTime(value: string | null) {
-  if (!value) return 'Not set'
-  return new Intl.DateTimeFormat('en-ZA', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
+  return formatClockDateTime(value)
 }
 
 function formatLabel(value: string | null | undefined) {

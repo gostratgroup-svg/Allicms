@@ -6,6 +6,7 @@ import { Button, Card, SearchBar, StatusBadge, Tabs } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Database, Json } from '../lib/database.types'
+import { formatClockDateTime } from '../lib/formatTime'
 
 type TemplateRow = {
   id: string
@@ -441,8 +442,7 @@ function formatLabel(value: string | null | undefined) {
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return 'Not set'
-  return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return formatClockDateTime(value)
 }
 
 function formatDate(value: string | null | undefined) {
@@ -2165,8 +2165,8 @@ function renderPreviewField(field: FieldRow, options: OptionRow[]) {
   if (field.field_type === 'boolean') return <input type="checkbox" disabled />
   if (field.field_type === 'long_text') return <textarea disabled placeholder={field.placeholder ?? 'Example note text'} />
   if (field.field_type === 'date') return <input type="date" disabled />
-  if (field.field_type === 'time') return <input type="time" disabled />
-  if (field.field_type === 'datetime') return <input type="datetime-local" disabled />
+  if (field.field_type === 'time') return <input type="time" lang="en-GB" disabled />
+  if (field.field_type === 'datetime') return <input type="datetime-local" lang="en-GB" disabled />
   if (['number', 'decimal', 'measurement'].includes(field.field_type)) return <input type="number" disabled placeholder={field.allowed_units[0] ?? '0'} />
   if (readOnlyFieldTypes.includes(field.field_type)) return <input disabled value="Advanced field - inspection only" readOnly />
   return <input disabled placeholder={field.placeholder ?? 'Example response'} />

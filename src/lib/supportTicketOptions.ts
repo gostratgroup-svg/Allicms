@@ -103,16 +103,4 @@ export function screenshotExtension(file: File) {
   return 'jpg'
 }
 
-export function formatSupportTicketWhen(value: string) {
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return ''
-  return new Intl.DateTimeFormat('en-ZA', {
-    timeZone: 'Africa/Johannesburg',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(parsed)
-}
+export { formatClockDateTime as formatSupportTicketWhen } from './formatTime.ts'

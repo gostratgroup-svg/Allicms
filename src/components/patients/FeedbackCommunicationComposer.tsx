@@ -22,6 +22,7 @@ import { isValidEmailAddress } from '../../lib/notifications/bookingContact'
 import { savePracticeResource } from '../../lib/resourcesClient'
 import { emptyResourceDraft, toShareableResource, type ShareableResource } from '../../lib/resources'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { formatClockDateTime } from '../../lib/formatTime'
 
 type Contact = {
   id: string
@@ -407,7 +408,7 @@ export function FeedbackCommunicationList({
             <div>
               <strong>{item.subject}</strong>
               <span>
-                {new Date(item.created_at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}
+                {formatClockDateTime(item.created_at)}
                 {' · '}
                 {item.author_display_name}
                 {recipients.length ? ` · ${recipients.join(', ')}` : ''}
@@ -428,7 +429,7 @@ export function FeedbackCommunicationList({
           <div>
             <strong>{note.note_title || 'Feedback & Communication'}</strong>
             <span>
-              {new Date(note.finalised_at ?? note.created_at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}
+              {formatClockDateTime(note.finalised_at ?? note.created_at)}
               {' · '}
               Earlier session feedback
               {note.session_id ? ' · Linked session' : ''}
