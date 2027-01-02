@@ -1217,7 +1217,9 @@ function InvoicesView({ invoices, portalData }: { invoices: InvoiceSummary[]; po
                 <div key={`${line.procedure_code}-${index}`}>
                   <span>
                     {line.procedure_name || line.description || 'Visit'}
-                    {formatInvoiceLineCode(line.icd10_code, line.procedure_code) ? ` · ${formatInvoiceLineCode(line.icd10_code, line.procedure_code)}` : ''}
+                    {formatInvoiceLineCode(line.icd10_code, line.procedure_code) && (
+                      <small>{formatInvoiceLineCode(line.icd10_code, line.procedure_code)}</small>
+                    )}
                   </span>
                   <strong>{formatMoney(line.line_total ?? 0, line.currency_code ?? invoice.currency_code)}</strong>
                 </div>

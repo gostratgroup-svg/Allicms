@@ -1154,7 +1154,7 @@
 
 .practice-brand-invoice-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 152px;
+  grid-template-columns: minmax(0, 1fr) 230px;
   gap: var(--space-6);
   padding: var(--space-3) var(--space-4) var(--space-4);
 }
@@ -1182,6 +1182,7 @@
 .practice-brand-invoice-summary dt,
 .practice-brand-invoice-summary dd {
   margin: 0;
+  white-space: nowrap;
 }
 
 .practice-brand-invoice-template > footer {

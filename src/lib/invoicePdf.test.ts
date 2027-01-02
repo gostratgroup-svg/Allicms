@@ -41,6 +41,7 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
       bank_account_type: 'cheque',
       invoice_footer: 'Payment is due by the date shown above.',
       payment_instructions: null,
+      payment_reference_instruction: 'Use your SURNAME as reference',
       branding: { primary_colour: '#23176F' },
       snapshot: {},
     },
@@ -83,9 +84,15 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
   assert.match(pdf, /INV-1001/)
   assert.match(pdf, /Example Practice/)
   assert.match(pdf, /Follow-up session/)
-  assert.match(pdf, /Z50.1/)
+  assert.match(pdf, /Z50\.1 \\\(66108\\\)/)
+  assert.doesNotMatch(pdf, /\| Z50\.1/)
   assert.match(pdf, /0123456/)
   assert.match(pdf, /Bankmed/)
+  assert.match(pdf, /\(BALANCE\)/)
+  assert.doesNotMatch(pdf, /OUTSTANDING BALANCE/)
+  assert.equal((pdf.match(/Use your SURNAME as reference/g) ?? []).length, 1)
+  assert.equal(definition.invoiceLayout?.terms?.includes('SURNAME'), false)
+  assert.equal(definition.table?.rows[0]?.notes?.includes('Z50.1 (66108)'), true)
   assert.match(pdf, /\(TAX\)/)
   assert.doesNotMatch(pdf, /\(VAT\)/)
   assert.equal(definition.totals.some((row) => row[0] === 'Tax'), true)

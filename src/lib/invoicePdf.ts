@@ -120,6 +120,39 @@ export function formatInvoiceAddress(value: unknown) {
     .join(', ')
 }
 
+function compactAddressLines(parts: string[], maxChars = 30) {
+  const lines: string[] = []
+  let current = ''
+  parts.forEach((part) => {
+    const next = current ? `${current}, ${part}` : part
+    if (next.length > maxChars && current) {
+      lines.push(current)
+      current = part
+    } else {
+      current = next
+    }
+  })
+  if (current) lines.push(current)
+  return lines
+}
+
+export function formatInvoiceAddressLines(value: unknown) {
+  const record = metadataRecord(value)
+  const structured = [
+    record.address_line_1 || record.line1 || record.street,
+    record.address_line_2 || record.line2,
+    [record.suburb, record.city].filter((entry) => typeof entry === 'string' && entry.trim()).join(', '),
+    [record.province || record.region, record.postal_code || record.postcode]
+      .filter((entry) => typeof entry === 'string' && entry.trim())
+      .join(', '),
+    record.country,
+  ].filter((entry): entry is string => typeof entry === 'string' && Boolean(entry.trim()))
+  if (structured.length) return compactAddressLines(structured, 28)
+  const display = typeof record.display === 'string' ? record.display : formatInvoiceAddress(value)
+  if (!display) return []
+  return compactAddressLines(display.split(',').map((part) => part.trim()).filter(Boolean), 28)
+}
+
 export function buildInvoicePdfDefinition(input: {
   invoice: InvoicePdfInvoice
   issuer: InvoicePdfIssuer | null
@@ -139,10 +172,16 @@ export function buildInvoicePdfDefinition(input: {
   const practiceAddress = formatInvoiceAddress(snapshottedMainAddress)
     || formatInvoiceAddress(issuer?.practice_address)
     || formatInvoiceAddress(issuer?.location_address)
+  const practiceAddressLines = formatInvoiceAddressLines(snapshottedMainAddress).length
+    ? formatInvoiceAddressLines(snapshottedMainAddress)
+    : formatInvoiceAddressLines(issuer?.practice_address).length
+      ? formatInvoiceAddressLines(issuer?.practice_address)
+      : formatInvoiceAddressLines(issuer?.location_address)
   const practiceLocationName = metadataText(snapshottedMainLocation, 'name') || issuer?.location_name || ''
   const practiceEmail = metadataText(snapshottedMainLocation, 'email') || issuer?.practice_email || ''
   const practicePhone = metadataText(snapshottedMainLocation, 'phone') || issuer?.practice_phone || ''
   const billingAddress = formatInvoiceAddress(party?.billing_address)
+  const billingAddressLines = formatInvoiceAddressLines(party?.billing_address)
   const practiceNumber = resolvedPracticeNumber(issuer)
   const medicalAid = medicalAidFromContext(party?.medical_aid_context)
   const paymentReference = issuer?.payment_reference_instruction?.trim()
@@ -195,17 +234,16 @@ export function buildInvoicePdfDefinition(input: {
       headers: ['Item description', 'Unit price', 'Qty', 'Total'],
       rows: input.lines.map((line) => ({
         columns: [
-          [
-            line.procedure_name,
-            line.description,
-            [formatInvoicePdfDate(line.service_date), formatInvoiceLineCode(line.icd10_code, line.procedure_code)]
-              .filter(Boolean)
-              .join(' | '),
-          ].filter(Boolean).join(' - '),
+          line.procedure_name || line.description || 'Service',
           formatInvoicePdfMoney(line.unit_price, line.currency_code),
           String(line.quantity),
           formatInvoicePdfMoney(line.line_total, line.currency_code),
         ],
+        notes: [
+          line.procedure_name && line.description ? line.description : '',
+          line.service_date ? formatInvoicePdfDate(line.service_date) : '',
+          formatInvoiceLineCode(line.icd10_code, line.procedure_code),
+        ].filter(Boolean),
       })),
     },
     totals: [
@@ -213,7 +251,7 @@ export function buildInvoicePdfDefinition(input: {
       [input.invoice.vat_registered ? 'VAT' : 'Tax', formatInvoicePdfMoney(input.invoice.tax_total, input.invoice.currency_code)],
       ['Total', formatInvoicePdfMoney(input.invoice.total_amount, input.invoice.currency_code)],
       ['Paid', formatInvoicePdfMoney(input.invoice.amount_paid, input.invoice.currency_code)],
-      ['Outstanding balance', formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code)],
+      ['Balance', formatInvoicePdfMoney(input.invoice.balance_due, input.invoice.currency_code)],
     ],
     footer: issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Thank you for choosing our practice.',
     invoiceLayout: {
@@ -222,8 +260,8 @@ export function buildInvoicePdfDefinition(input: {
         issuer?.therapist_name || '',
         issuer?.therapist_profession || '',
         practiceNumber ? `Practice number: ${practiceNumber}` : '',
-        practiceLocationName ? `Main location: ${practiceLocationName}` : '',
-        practiceAddress,
+        practiceLocationName,
+        ...practiceAddressLines,
         practiceEmail,
         practicePhone,
         issuer?.practice_website ?? '',
@@ -234,12 +272,12 @@ export function buildInvoicePdfDefinition(input: {
       ],
       recipientName: invoiceToName,
       recipientDetails: [
-        billingAddress,
+        ...billingAddressLines,
         party?.billing_email ?? '',
         party?.billing_phone ?? '',
       ],
       invoiceToLines: [
-        billingAddress,
+        ...billingAddressLines,
         party?.billing_email ?? '',
         party?.billing_phone ?? '',
       ],
@@ -265,7 +303,11 @@ export function buildInvoicePdfDefinition(input: {
         issuer?.bank_account_type ? `Account type: ${formatLabel(issuer.bank_account_type)}` : '',
         paymentReference,
       ],
-      terms: [paymentReference, issuer?.invoice_footer ?? issuer?.payment_instructions ?? 'Payment is due by the date shown above.'].filter(Boolean).join(' '),
+      terms: issuer?.invoice_footer?.trim()
+        || (issuer?.payment_instructions?.trim() && issuer.payment_instructions.trim() !== paymentReference
+          ? issuer.payment_instructions.trim()
+          : '')
+        || 'Payment is due by the date shown above.',
       accentColour: metadataText(issuer?.branding, 'primary_colour') || '#2B9A9A',
       logoPosition: 'top_left',
     },

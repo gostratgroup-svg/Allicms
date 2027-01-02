@@ -1,5 +1,6 @@
 type PdfLineItem = {
   columns: string[]
+  notes?: string[]
 }
 
 type PdfSection = {
@@ -54,7 +55,19 @@ function wrapText(value: string, maxChars: number) {
   const words = ascii(value || '').split(/\s+/).filter(Boolean)
   const lines: string[] = []
   let current = ''
-  words.forEach((word) => {
+  const pushWord = (word: string) => {
+    if (word.length > maxChars) {
+      if (current) {
+        lines.push(current)
+        current = ''
+      }
+      for (let index = 0; index < word.length; index += maxChars) {
+        const chunk = word.slice(index, index + maxChars)
+        if (chunk.length === maxChars) lines.push(chunk)
+        else current = chunk
+      }
+      return
+    }
     const next = current ? `${current} ${word}` : word
     if (next.length > maxChars && current) {
       lines.push(current)
@@ -62,9 +75,14 @@ function wrapText(value: string, maxChars: number) {
     } else {
       current = next
     }
-  })
+  }
+  words.forEach(pushWord)
   if (current) lines.push(current)
   return lines.length ? lines : ['']
+}
+
+function pdfTextWidth(text: string, size: number, bold = false) {
+  return ascii(text).length * size * (bold ? 0.56 : 0.5)
 }
 
 function drawText(text: string, x: number, y: number, size = 10, font = 'F1') {
@@ -132,32 +150,71 @@ function buildInvoicePages(definition: PdfDefinition) {
     content += drawText(`Due date      ${layout.dueDate}`, 405, 720, 8)
 
     if (!continuation) {
-      content += drawColouredText('FROM', margin, 700, 7, 'F2', accent)
-      let fromY = 686
-      layout.practiceDetails.filter(Boolean).slice(0, 9).forEach((line) => {
-        wrapText(line, 36).slice(0, 2).forEach((wrapped) => {
-          content += drawText(wrapped, margin, fromY, 8)
-          fromY -= 11
-        })
-      })
-      content += drawColouredText('INVOICE TO', 250, 700, 7, 'F2', accent)
-      content += drawText(wrapText(layout.recipientName, 22)[0], 250, 686, 8, 'F2')
-      ;(layout.invoiceToLines ?? layout.recipientDetails).filter(Boolean).slice(0, 3).forEach((line, index) => {
-        content += drawText(wrapText(line, 22)[0], 250, 674 - index * 11, 7)
-      })
-      content += drawColouredText('PATIENT', 370, 700, 7, 'F2', accent)
-      ;(layout.patientLines ?? []).filter(Boolean).slice(0, 4).forEach((line, index) => {
-        content += drawText(wrapText(line, 20)[0], 370, 686 - index * 11, index === 0 ? 8 : 7, index === 0 ? 'F2' : 'F1')
-      })
-      if (layout.medicalAidLines?.length) {
-        content += drawColouredText('MEDICAL AID', 470, 700, 7, 'F2', accent)
-        layout.medicalAidLines.filter(Boolean).slice(0, 4).forEach((line, index) => {
-          content += drawText(wrapText(line, 18)[0], 470, 686 - index * 11, 7)
+      const drawColumn = (
+        title: string,
+        x: number,
+        lines: Array<{ text: string; size?: number; font?: string }>,
+        maxChars: number,
+        minY: number,
+        maxLines: number,
+      ) => {
+        content += drawColouredText(title, x, 700, 7, 'F2', accent)
+        let lineY = 686
+        let drawn = 0
+        lines.forEach((line) => {
+          wrapText(line.text, maxChars).forEach((wrapped) => {
+            if (drawn >= maxLines || lineY < minY) return
+            content += drawText(wrapped, x, lineY, line.size ?? 7, line.font ?? 'F1')
+            lineY -= 11
+            drawn += 1
+          })
         })
       }
-      content += drawFillRect(390, 562, 157, 50, accent)
-      content += drawColouredText('TOTAL DUE', 405, 592, 7, 'F2', '1 1 1')
-      content += drawColouredText(layout.amountDue, 405, 572, 14, 'F2', '1 1 1')
+
+      drawColumn(
+        'FROM',
+        margin,
+        layout.practiceDetails.filter(Boolean).map((text) => ({ text, size: 8 })),
+        28,
+        556,
+        12,
+      )
+      drawColumn(
+        'INVOICE TO',
+        198,
+        [
+          { text: layout.recipientName, size: 8, font: 'F2' },
+          ...(layout.invoiceToLines ?? layout.recipientDetails).filter(Boolean).map((text) => ({ text })),
+        ],
+        26,
+        556,
+        8,
+      )
+      drawColumn(
+        'PATIENT',
+        328,
+        (layout.patientLines ?? []).filter(Boolean).map((text, index) => ({
+          text,
+          size: index === 0 ? 8 : 7,
+          font: index === 0 ? 'F2' : 'F1',
+        })),
+        18,
+        618,
+        5,
+      )
+      if (layout.medicalAidLines?.length) {
+        drawColumn(
+          'MEDICAL AID',
+          428,
+          layout.medicalAidLines.filter(Boolean).map((text) => ({ text })),
+          24,
+          618,
+          5,
+        )
+      }
+      content += drawFillRect(390, 558, 157, 50, accent)
+      content += drawColouredText('TOTAL DUE', 405, 588, 7, 'F2', '1 1 1')
+      content += drawColouredText(layout.amountDue, 405, 568, 14, 'F2', '1 1 1')
     }
 
     y = 522
@@ -171,8 +228,9 @@ function buildInvoicePages(definition: PdfDefinition) {
   drawPageHeader()
 
   tableRows.forEach((row) => {
-    const descriptionLines = wrapText(row.columns[0] ?? '', columnWidths[0]).slice(0, 4)
-    const rowHeight = Math.max(26, descriptionLines.length * 10 + 10)
+    const descriptionLines = wrapText(row.columns[0] ?? '', columnWidths[0]).slice(0, 3)
+    const noteLines = (row.notes ?? []).flatMap((note) => wrapText(note, columnWidths[0] + 4)).slice(0, 3)
+    const rowHeight = Math.max(28, descriptionLines.length * 11 + noteLines.length * 10 + 10)
     if (y - rowHeight < 190) {
       pages.push(addInvoiceSupportFooter(content))
       content = ''
@@ -180,7 +238,10 @@ function buildInvoicePages(definition: PdfDefinition) {
     }
     content += drawLine(margin, y + 8, pageWidth - margin, y + 8)
     descriptionLines.forEach((line, index) => {
-      content += drawText(line, columnX[0], y - index * 11, index === 0 ? 8 : 7, index === 0 ? 'F2' : 'F1')
+      content += drawText(line, columnX[0], y - index * 11, 8, 'F2')
+    })
+    noteLines.forEach((line, index) => {
+      content += drawText(line, columnX[0], y - descriptionLines.length * 11 - index * 10, 7, 'F1')
     })
     row.columns.slice(1, 4).forEach((column, index) => {
       const safeValue = wrapText(column, columnWidths[index + 1])[0]
@@ -198,11 +259,13 @@ function buildInvoicePages(definition: PdfDefinition) {
   content += drawLine(margin, y + 8, pageWidth - margin, y + 8)
   const totals = definition.totals ?? []
   const totalsY = y - 14
+  const totalsRight = pageWidth - margin
   totals.forEach(([label, value], index) => {
     const lineY = totalsY - index * 14
     const isLast = index === totals.length - 1
-    content += drawText(label.toUpperCase(), 380, lineY, isLast ? 9 : 8, 'F2')
-    content += drawText(value, 480, lineY, isLast ? 10 : 8, 'F2')
+    const valueSize = isLast ? 10 : 8
+    content += drawText(label.toUpperCase(), 368, lineY, isLast ? 9 : 8, 'F2')
+    content += drawText(value, totalsRight - pdfTextWidth(value, valueSize, true), lineY, valueSize, 'F2')
   })
 
   content += drawColouredText('PAYMENT DETAILS', margin, totalsY, 7, 'F2', accent)
