@@ -95,7 +95,7 @@ export const helpGuides: HelpGuide[] = [
     topic: 'Patients',
     title: 'Patient Files And Patient Link',
     summary: 'Open a Patient File, copy Patient Link when you need to send it yourself, and keep Case Management notes together.',
-    keywords: ['patient file', 'patient link', 'copy patient link', 'guardian', 'onboarding', 'intake', 'forms', 'case management'],
+    keywords: ['patient file', 'patient link', 'copy patient link', 'guardian', 'onboarding', 'intake', 'forms', 'case management', 'import patients', 'spreadsheet'],
     media: {
       kind: 'video',
       src: '/help/videos/patients.mp4',
@@ -108,6 +108,7 @@ export const helpGuides: HelpGuide[] = [
       'Open Personal Details for contact, guardian, medical aid, alerts and consents.',
       'Open Case Management for Process Notes and Session Feedback.',
       'Open History to review the patient record. Use Copy Patient Link to send the link yourself. Patient Link onboarding is sent from the stored email.',
+      'To move existing patients across, click Import patients, download the template, check the preview, then import. Send Patient Link emails now or later.',
     ],
   },
   {

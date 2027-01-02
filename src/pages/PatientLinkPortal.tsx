@@ -41,6 +41,7 @@ export type PatientLinkIntake = {
   ok?: boolean
   requires_intake?: boolean
   details_submitted?: boolean
+  details_prefilled?: boolean
   requires_forms?: boolean
   forms?: PatientLinkForm[]
   patient?: {

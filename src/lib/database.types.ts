@@ -10661,6 +10661,7 @@ export type Database = {
           gender: string | null
           id: string
           id_number: string | null
+          imported_at: string | null
           intake_completed_at: string | null
           intake_sent_at: string | null
           intake_started_at: string | null
@@ -10694,6 +10695,7 @@ export type Database = {
           gender?: string | null
           id?: string
           id_number?: string | null
+          imported_at?: string | null
           intake_completed_at?: string | null
           intake_sent_at?: string | null
           intake_started_at?: string | null
@@ -10727,6 +10729,7 @@ export type Database = {
           gender?: string | null
           id?: string
           id_number?: string | null
+          imported_at?: string | null
           intake_completed_at?: string | null
           intake_sent_at?: string | null
           intake_started_at?: string | null
@@ -15344,6 +15347,10 @@ export type Database = {
       }
       get_patient_onboarding_status: {
         Args: { target_patient_id: string }
+        Returns: Json
+      }
+      import_practice_patients: {
+        Args: { patients_input: Json; target_tenant_id: string }
         Returns: Json
       }
       get_practice_form: {

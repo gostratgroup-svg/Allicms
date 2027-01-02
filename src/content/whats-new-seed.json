@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "pr": 53,
+      "mergedAt": "2027-01-02T07:00:00.000Z",
+      "title": "You can now import existing patients from a spreadsheet",
+      "description": "A practice moving to AlliDesk can add its current patients in one go. Each patient still confirms their details and signs consent on Patient Link.",
+      "steps": [
+        "Open Patients and click Import patients.",
+        "Download the template, fill in the patient details, then upload the file.",
+        "Check any rows with errors or likely duplicates, then import.",
+        "Send Patient Link emails now, or later from each Patient File."
+      ],
+      "area": "Patients"
+    },
+    {
       "pr": 41,
       "mergedAt": "2027-01-01T19:44:14.000Z",
       "title": "You can now follow a shorter onboarding notice and a clearer Patient Link",

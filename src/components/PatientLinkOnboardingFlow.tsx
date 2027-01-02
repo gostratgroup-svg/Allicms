@@ -7,7 +7,10 @@ import {
   emptyOnboardingAnswers,
   formSubmitAnswers,
   intakeSubmitPayload,
+  onboardingStepHelp,
+  onboardingStepTitle,
   onboardingSteps,
+  onboardingWelcomeCopy,
   validateOnboardingStep,
   type PatientLinkOnboardingAnswers,
   type PatientLinkOnboardingForm,
@@ -57,30 +60,6 @@ function seedAnswers(intake: PatientLinkIntake): PatientLinkOnboardingAnswers {
   }
 }
 
-function stepTitle(step: PatientLinkOnboardingStepId, forms: PatientLinkOnboardingForm[]) {
-  if (step === 'about') return 'What should we call you?'
-  if (step === 'contact') return 'How can the practice reach you?'
-  if (step === 'address') return 'Where do you live?'
-  if (step === 'medical') return 'Do you have medical aid?'
-  if (step === 'guardian') return 'Who is responsible for accounts?'
-  if (step === 'consent') return 'A quick consent before we finish'
-  if (step === 'review') return 'Does this all look right?'
-  if (step.startsWith('form:')) return forms.find((form) => `form:${form.form_id}` === step)?.name ?? 'A few more questions'
-  return 'Welcome'
-}
-
-function stepHelp(step: PatientLinkOnboardingStepId, forms: PatientLinkOnboardingForm[]) {
-  if (step === 'about') return 'We’ll use this name on your file. Your date of birth helps the practice prepare.'
-  if (step === 'contact') return 'These details are already filled in if the practice has them. Change anything that is out of date.'
-  if (step === 'address') return 'This stays with the practice for care and billing.'
-  if (step === 'medical') return 'If you have medical aid, we’ll ask for the scheme details next.'
-  if (step === 'guardian') return 'Choose yourself if you look after your own account.'
-  if (step === 'consent') return 'Tick the consent box, type your full name, then sign in the box.'
-  if (step === 'review') return 'You can edit any section before you submit.'
-  if (step.startsWith('form:')) return forms.find((form) => `form:${form.form_id}` === step)?.description || 'Please complete these questions so the practice can prepare.'
-  return ''
-}
-
 export function PatientLinkOnboardingFlow({
   intake,
   logoSrc,
@@ -91,6 +70,8 @@ export function PatientLinkOnboardingFlow({
 }: PatientLinkOnboardingFlowProps) {
   const forms = intake.forms ?? []
   const detailsSubmitted = Boolean(intake.details_submitted)
+  const confirmDetails = Boolean(intake.details_prefilled) && !detailsSubmitted
+  const welcome = onboardingWelcomeCopy(confirmDetails)
   const steps = useMemo(() => onboardingSteps({ detailsSubmitted, forms }), [detailsSubmitted, forms])
   const initialIndex = Math.max(0, steps.findIndex((step) => step === startStep))
   const [stepIndex, setStepIndex] = useState(initialIndex === -1 ? 0 : initialIndex)
@@ -168,15 +149,17 @@ export function PatientLinkOnboardingFlow({
         {step === 'welcome' ? (
           <div className="external-patient-link-welcome">
             {logoSrc ? <img src={logoSrc} alt={practiceName} /> : <div className="external-patient-link-logo-fallback">{practiceName.slice(0, 1)}</div>}
-            <h2 ref={headingRef} tabIndex={-1}>Welcome, {firstName}!</h2>
-            <p>Let's get all your details ready before we get going. It takes about 3 minutes.</p>
-            <Button type="button" onClick={() => void goNext()}>Start</Button>
+            <h2 ref={headingRef} tabIndex={-1}>
+              {confirmDetails ? `Welcome, ${firstName} — ${welcome.titleSuffix}` : `Welcome, ${firstName}!`}
+            </h2>
+            <p>{welcome.body}</p>
+            <Button type="button" onClick={() => void goNext()}>{welcome.startLabel}</Button>
           </div>
         ) : (
           <>
             <span>Before your visit</span>
-            <h2 ref={headingRef} tabIndex={-1}>{stepTitle(step, forms)}</h2>
-            <p>{stepHelp(step, forms)}</p>
+            <h2 ref={headingRef} tabIndex={-1}>{onboardingStepTitle(step, forms, confirmDetails)}</h2>
+            <p>{onboardingStepHelp(step, forms, confirmDetails)}</p>
 
             {step === 'about' && (
               <div className="external-patient-link-flow-fields">
