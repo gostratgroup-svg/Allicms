@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "pr": 56,
+      "pr": 58,
       "mergedAt": "2027-01-02T09:00:00.000Z",
       "title": "You can now see your AlliDesk plan and invoices",
       "description": "Practice admins can check the monthly AlliDesk cost and download AlliDesk invoices. This is separate from invoices to patients.",
