@@ -1,8 +1,9 @@
-export type PriceImportField = 'procedure_name' | 'procedure_code' | 'price' | 'duration_minutes'
+export type PriceImportField = 'procedure_name' | 'icd10_code' | 'procedure_code' | 'price' | 'duration_minutes'
 
 export type PriceImportRow = {
   rowNumber: number
   procedure_name: string
+  icd10_code: string
   procedure_code: string
   price: string
   duration_minutes: string
@@ -11,15 +12,16 @@ export type PriceImportRow = {
 
 const HEADER_ALIASES: Record<PriceImportField, string[]> = {
   procedure_name: ['procedure_name', 'procedure', 'service', 'service_name', 'name', 'description', 'item'],
+  icd10_code: ['icd10_code', 'icd_10_code', 'icd10', 'icd_10', 'diagnosis_code'],
   procedure_code: ['procedure_code', 'code', 'tariff', 'tariff_code', 'billing_code'],
   price: ['price', 'amount', 'fee', 'rate', 'charge'],
   duration_minutes: ['duration_minutes', 'duration', 'minutes', 'mins', 'length'],
 }
 
 export const PRICE_IMPORT_TEMPLATE = [
-  'procedure_name,procedure_code,price,duration_minutes',
-  'Initial assessment,ASM001,850,60',
-  'Follow-up session,THR002,650,45',
+  'procedure_name,icd10_code,procedure_code,price,duration_minutes',
+  'Initial assessment,Z50.1,ASM001,850,60',
+  'Follow-up session,Z50.1,THR002,650,45',
 ].join('\n')
 
 function normaliseHeader(value: string) {
@@ -91,6 +93,7 @@ export function previewPriceRows(
       return column === undefined ? '' : (cells[column] ?? '').trim()
     }
     const procedure_name = read('procedure_name')
+    const icd10_code = read('icd10_code')
     const procedure_code = read('procedure_code')
     const price = read('price').replace(/[R,\s]/g, '')
     const duration_minutes = read('duration_minutes')
@@ -103,6 +106,7 @@ export function previewPriceRows(
     return {
       rowNumber: index + 2,
       procedure_name,
+      icd10_code,
       procedure_code,
       price,
       duration_minutes,

@@ -226,7 +226,7 @@ export function InvoiceDraftReview({
           <div className="invoice-review-lines">
             <div className="invoice-review-line-head" aria-hidden="true">
               <span>Description</span>
-              <span>ICD-10</span>
+              <span>ICD-10 code</span>
               <span>Qty</span>
               <span>Unit price</span>
               <span>VAT</span>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { FileUploadField } from '../components/FileUploadField'
 import { Button, Card, StatusBadge } from '../components/ui'
 import { ErrorState, LoadingState } from '../components/UiState'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
@@ -155,15 +156,14 @@ function HelpSupportHome({ preview }: { preview?: HelpSupportPreview }) {
               onChange={(event) => setDescription(event.target.value)}
             />
           </label>
-          <label className="wide-field">
-            <span>Screenshot (optional)</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => setScreenshot(event.target.files?.[0] ?? null)}
-            />
-            <small className="field-helper">{screenshot ? screenshot.name : 'JPG, PNG or WebP, up to 5 MB'}</small>
-          </label>
+          <FileUploadField
+            className="wide-field"
+            label="Screenshot (optional)"
+            accept="image/jpeg,image/png,image/webp"
+            fileName={screenshot?.name}
+            helper="JPG, PNG or WebP, up to 5 MB"
+            onFile={setScreenshot}
+          />
           <p className="help-support-auto wide-field">We attach your practice, name, role, current page and browser so you do not have to type them.</p>
           <div className="help-support-form-actions wide-field">
             <Button type="submit" disabled={saving}>{saving ? 'Sending…' : 'Send ticket'}</Button>

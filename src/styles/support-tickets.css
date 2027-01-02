@@ -17,9 +17,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.help-support-form input[type='file'] {
-  padding: var(--space-2);
-  background: white;
+.help-support-form .ui-file-upload {
+  width: 100%;
 }
 
 .help-support-form .field-helper,

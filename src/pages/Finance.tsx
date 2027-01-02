@@ -6,6 +6,7 @@ import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseIcon, FinanceIcon } from '../components/icons'
 import { CloseButton } from '../components/CloseButton'
+import { FileUploadField } from '../components/FileUploadField'
 import { InvoiceDraftReview } from '../components/finance/InvoiceDraftReview'
 import { formatInvoiceLineCode } from '../lib/icd10'
 import { medicalAidFromContext, resolvedPracticeNumber } from '../lib/invoiceDocument'
@@ -3453,7 +3454,7 @@ export function FinancePage({ embeddedPatientAccountId }: FinancePageProps = {})
                 <label><span>Payer</span><input value={paymentForm.payer_name} onChange={(event) => setPaymentForm((current) => ({ ...current, payer_name: event.target.value }))} /></label>
                 <label className="wide-field"><span>Payment reference</span><input value={paymentForm.payment_reference} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_reference: event.target.value }))} /></label>
                 <label className="wide-field"><span>Notes</span><textarea value={paymentForm.notes} onChange={(event) => setPaymentForm((current) => ({ ...current, notes: event.target.value }))} /></label>
-                <label className="wide-field finance-proof-upload"><span>Proof of payment (optional)</span><input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setPaymentProofFile(event.target.files?.[0] ?? null)} /><small>PDF, JPG or PNG · maximum 15 MB</small></label>
+                <FileUploadField className="wide-field finance-proof-upload" label="Proof of payment (optional)" accept="application/pdf,image/jpeg,image/png" helper="PDF, JPG or PNG · maximum 15 MB" onFile={setPaymentProofFile} />
               </div>
 
               <div className={`finance-payment-outcome ${invoicePaymentRemaining > 0 ? 'is-short' : 'is-settled'}`}>

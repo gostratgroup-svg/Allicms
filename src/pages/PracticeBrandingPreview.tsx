@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { FileUploadField } from '../components/FileUploadField'
 import { PracticeBrandPreviewGallery } from './PracticeBranding'
 
 export function PracticeBrandingPreviewPage() {
@@ -15,17 +16,11 @@ export function PracticeBrandingPreviewPage() {
           <span>Practice Setup</span>
           <h3>Branding</h3>
         </div>
-        <label>
-          <span>Upload logo</span>
-          <input
-            type="file"
-            accept="image/png,image/jpeg"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              setLogoUrl(file ? URL.createObjectURL(file) : '')
-            }}
-          />
-        </label>
+        <FileUploadField
+          label="Upload logo"
+          accept="image/png,image/jpeg"
+          onFile={(file) => setLogoUrl(file ? URL.createObjectURL(file) : '')}
+        />
         <PracticeBrandPreviewGallery
           displayName="Harbour Kids Therapy"
           logoUrl={logoUrl}

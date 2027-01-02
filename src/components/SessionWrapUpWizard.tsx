@@ -36,6 +36,7 @@ import {
 } from '../lib/sessionWrapUp'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { formatIcd10Codes, parseIcd10Codes, validateIcd10Codes } from '../lib/icd10'
+import { prefillWrapUpIcd10, serviceDefaultIcd10 } from '../lib/serviceIcd10'
 
 type SessionRow = Database['public']['Tables']['sessions']['Row']
 type BookingRow = Database['public']['Tables']['bookings']['Row']
@@ -67,6 +68,7 @@ export type SessionWrapUpPreview = {
     procedure_name: string
     procedure_code: string | null
     icd10_code?: string | null
+    service_default_icd10?: string | null
     quantity: number
     unit_price: number
     line_total: number
@@ -159,7 +161,7 @@ export function SessionWrapUpWizard({
     id: line.id,
     quantity: String(line.quantity),
     unitPrice: String(line.unit_price),
-    icd10Code: line.icd10_code ?? '',
+    icd10Code: prefillWrapUpIcd10(line.icd10_code, line.service_default_icd10),
   })))
   const [previousIcd10Codes, setPreviousIcd10Codes] = useState<string[]>(preview?.previousIcd10Codes ?? [])
   const [processNote, setProcessNote] = useState(preview?.processNote ?? '')
@@ -234,11 +236,17 @@ export function SessionWrapUpWizard({
       issuerSnapshot: issuerResult.data ?? null,
     }
     setInvoiceDetail(detail)
+    const itemIds = detail.lines.map((line) => line.source_price_list_item_id).filter((id): id is string => Boolean(id))
+    const serviceDefaults = new Map<string, string>()
+    if (itemIds.length && supabase) {
+      const items = await supabase.from('price_list_items').select('id, icd10_code, metadata').in('id', itemIds)
+      for (const item of items.data ?? []) serviceDefaults.set(item.id, serviceDefaultIcd10(item))
+    }
     setLineEdits(detail.lines.map((line) => ({
       id: line.id,
       quantity: String(line.quantity),
       unitPrice: String(line.unit_price),
-      icd10Code: line.icd10_code ?? '',
+      icd10Code: prefillWrapUpIcd10(line.icd10_code, line.source_price_list_item_id ? serviceDefaults.get(line.source_price_list_item_id) : ''),
     })))
     if (detail.invoice.patient_id && supabase) {
       const recent = await supabase.rpc('patient_recent_icd10_codes', { target_patient_id: detail.invoice.patient_id })
@@ -821,8 +829,8 @@ export function SessionWrapUpWizard({
                     <thead>
                       <tr>
                         <th>Service</th>
-                        <th>Tariff</th>
-                        <th>ICD-10</th>
+                        <th>Procedure code</th>
+                        <th>ICD-10 code</th>
                         <th>Qty</th>
                         <th>Price</th>
                         <th>Total</th>

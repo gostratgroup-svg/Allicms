@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useAuth } from '../auth/AuthContext'
+import { useOptionalAuth } from '../auth/AuthContext'
 import { CloseButton } from '../components/CloseButton'
+import { FileUploadField } from '../components/FileUploadField'
 import { Button } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { onboardingClient } from '../lib/onboardingClient'
@@ -14,7 +15,7 @@ type PriceListImportPanelProps = {
 }
 
 export function PriceListImportPanel({ onImported, defaultListName = 'Imported rates', saveRows }: PriceListImportPanelProps) {
-  const { activeTenant } = useAuth()
+  const activeTenant = useOptionalAuth()?.activeTenant ?? null
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const openButtonRef = useRef<HTMLButtonElement>(null)
@@ -116,8 +117,10 @@ export function PriceListImportPanel({ onImported, defaultListName = 'Imported r
           price_list_id: created.data.id,
           procedure_name: row.procedure_name,
           procedure_code: row.procedure_code || null,
+          icd10_code: row.icd10_code || null,
           price: Number(row.price),
           duration_minutes: row.duration_minutes ? Number(row.duration_minutes) : null,
+          metadata: row.icd10_code ? { icd10_code: row.icd10_code } : {},
           is_active: true,
         })))
         if (inserted.error) throw new Error(inserted.error.message)
@@ -153,8 +156,8 @@ export function PriceListImportPanel({ onImported, defaultListName = 'Imported r
             <div className="price-import-modal-body">
               <p>Choose a file, check any flagged rows, then save the valid services.</p>
               <label><span>Price list name</span><input value={listName} onChange={(event) => setListName(event.target.value)} /></label>
-              <label><span>File</span><input type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={(event) => void onFile(event.target.files?.[0] ?? null)} /></label>
-              {headers.length > 0 && (['procedure_name', 'procedure_code', 'price', 'duration_minutes'] as PriceImportField[]).map((field) => (
+              <FileUploadField label="File" accept=".csv,.xlsx,.xls,text/csv" onFile={(file) => void onFile(file)} />
+              {headers.length > 0 && (['procedure_name', 'icd10_code', 'procedure_code', 'price', 'duration_minutes'] as PriceImportField[]).map((field) => (
                 <label key={field}>
                   <span>{field.replaceAll('_', ' ')}</span>
                   <select

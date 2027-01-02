@@ -11841,6 +11841,7 @@ export type Database = {
           deleted_at: string | null
           description: string | null
           duration_minutes: number | null
+          icd10_code: string | null
           id: string
           is_active: boolean
           metadata: Json
@@ -11856,6 +11857,7 @@ export type Database = {
           deleted_at?: string | null
           description?: string | null
           duration_minutes?: number | null
+          icd10_code?: string | null
           id?: string
           is_active?: boolean
           metadata?: Json
@@ -11871,6 +11873,7 @@ export type Database = {
           deleted_at?: string | null
           description?: string | null
           duration_minutes?: number | null
+          icd10_code?: string | null
           id?: string
           is_active?: boolean
           metadata?: Json

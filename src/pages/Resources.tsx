@@ -5,6 +5,7 @@ import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { CloseButton } from '../components/CloseButton'
 import { DownloadIcon, LinkIcon, PencilIcon, RefreshIcon, TrashIcon } from '../components/icons'
+import { FileUploadField } from '../components/FileUploadField'
 import { Button, IconButton, SearchBar, StatusBadge } from '../components/ui'
 import { useEscapeToClose } from '../lib/useEscapeToClose'
 import { BrandedDocument } from '../components/resources/BrandedDocument'
@@ -736,10 +737,13 @@ export function ResourcesPage() {
                 <input value={draft.tags} placeholder="home programme, school" onChange={(event) => setDraft((current) => ({ ...current, tags: event.target.value }))} />
               </label>
               {draft.resource_type === 'file' && !editing && (
-                <label className="wide-field">
-                  <span>File</span>
-                  <input type="file" accept={RESOURCE_FILE_ACCEPT} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-                </label>
+                <FileUploadField
+                  className="wide-field"
+                  label="File"
+                  accept={RESOURCE_FILE_ACCEPT}
+                  fileName={file?.name}
+                  onFile={setFile}
+                />
               )}
               {(draft.resource_type === 'link' || draft.resource_type === 'video') && (
                 <label className="wide-field">

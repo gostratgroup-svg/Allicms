@@ -6,6 +6,7 @@ import { EditSaveControls } from '../components/EditSaveControls'
 import { EyeIcon } from '../components/icons'
 import { CloseButton } from '../components/CloseButton'
 import { ErrorState, LoadingState } from '../components/UiState'
+import { FileUploadField } from '../components/FileUploadField'
 import { Button, Card } from '../components/ui'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -467,15 +468,15 @@ export function PracticeBrandingPage() {
               {logoPreviewUrl ? <img className="practice-logo-thumb" src={logoPreviewUrl} alt="Practice logo" /> : <strong>No logo yet</strong>}
             </div>
             {showEditableFields && (
-              <label>
-                <span>Upload logo</span>
-                <input
-                  type="file"
+              <>
+                <FileUploadField
+                  label="Upload logo"
                   accept="image/png,image/jpeg"
                   disabled={isReadOnly}
-                  onChange={(event) => selectLogoFile(event.target.files?.[0] ?? null)}
+                  fileName={logoFile?.name}
+                  helper={logoFile ? (extractingPalette ? 'Picking colours from your logo…' : `${logoFile.name} selected (${formatFileSize(logoFile.size)}).`) : undefined}
+                  onFile={selectLogoFile}
                 />
-                {logoFile && <small className="field-helper">{extractingPalette ? 'Picking colours from your logo…' : `${logoFile.name} selected (${formatFileSize(logoFile.size)}).`}</small>}
                 <div className="practice-logo-guidance" aria-label="Recommended logo specifications">
                   <span><b aria-hidden="true">✓</b> Square: 800 × 800 px or larger</span>
                   <span><b aria-hidden="true">✓</b> Rectangular: 1200 × 600 px or larger</span>
@@ -489,7 +490,7 @@ export function PracticeBrandingPage() {
                     </strong>
                   )}
                 </div>
-              </label>
+              </>
             )}
             <EditableField label="Primary colour" isEditing={showEditableFields} value={formState.primary_colour}>
               <input type="color" value={formState.primary_colour} disabled={isReadOnly} onChange={(event) => updateField('primary_colour', event.target.value)} />
