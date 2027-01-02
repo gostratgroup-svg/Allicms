@@ -18,6 +18,7 @@ import {
   type HistorySessionCard,
 } from '../../lib/patientCaseHistory'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { formatClockDateTime } from '../../lib/formatTime'
 import { therapistColourStyle } from '../../lib/therapistCalendarColour'
 
 type PatientHistoryEventRow = Database['public']['Tables']['patient_history_events']['Row']
@@ -249,7 +250,7 @@ export function PatientHistoryFeed({
                 <strong>Communication sent</strong>
                 <StatusBadge tone="info">{detail?.deliveryStatus || 'Email status unknown'}</StatusBadge>
               </div>
-              <span>{new Date(event.occurred_at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+              <span>{formatClockDateTime(event.occurred_at)}</span>
               <p>From {detail?.sender || 'Practice staff'}</p>
               <p>To {detail?.recipients.length ? detail.recipients.join(', ') : 'No recipient recorded'}</p>
               <p><strong>{detail?.subject || event.event_title}</strong></p>
@@ -278,7 +279,7 @@ export function PatientHistoryFeed({
                 <strong>{event.event_title}</strong>
                 {isPaidEvent && <span>Paid</span>}
               </div>
-              <span>{new Date(event.occurred_at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+              <span>{formatClockDateTime(event.occurred_at)}</span>
             </div>
             {event.event_body && <p>{event.event_body}</p>}
           </article>

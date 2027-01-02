@@ -17,6 +17,7 @@ import { ConsentSignatureView } from '../components/patients/ConsentSignatureVie
 import { CopyPatientLinkButton } from '../components/patients/CopyPatientLinkButton'
 import { PatientLinkAccessControls } from '../components/patients/PatientLinkAccessControls'
 import { type FeedbackCommunicationRow } from '../lib/feedbackCommunication'
+import { formatClockDateTime } from '../lib/formatTime'
 import {
   defaultCaseSection,
   resolvePatientFileLocation,
@@ -269,8 +270,7 @@ function getPatientStatus(status: string) {
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return 'Not recorded'
-  return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return formatClockDateTime(value, undefined, 'Not recorded')
 }
 
 function isValidEmail(value: string) {

@@ -28,6 +28,8 @@ test('communication history is recognised from the PR 25 event type', () => {
 
 test('history session cards format time, place and delivery status', () => {
   assert.match(formatHistoryTimeRange('2027-01-01T10:00:00+02:00', '2027-01-01T11:00:00+02:00'), /2027/)
+  assert.match(formatHistoryTimeRange('2027-01-01T10:00:00+02:00', '2027-01-01T11:00:00+02:00'), /10:00 – 11:00/)
+  assert.doesNotMatch(formatHistoryTimeRange('2027-01-01T14:30:00+02:00', '2027-01-01T15:15:00+02:00'), /am|pm/i)
   assert.equal(formatHistoryPlace({ appointmentMode: 'online' }), 'Online')
   assert.equal(formatHistoryPlace({ appointmentMode: 'in_person', roomLabel: 'Room 2' }), 'Room 2')
   assert.equal(summariseDeliveryStatus(['accepted', 'accepted']), 'Email sent')

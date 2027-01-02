@@ -16,6 +16,7 @@ import { RichTextComposer } from '../components/RichTextComposer'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { getPracticeTimeZone } from '../lib/overview'
+import { formatClockDateTime, formatClockTime } from '../lib/formatTime'
 import { buildPersonalTodoInsert, personalTodoSaveErrorMessage } from '../lib/personalTodos'
 import { loadClinicalNoteForSession, saveClinicalNoteComposer, skipProcessNoteForSession } from '../lib/processNotes'
 import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus'
@@ -110,15 +111,8 @@ function formatPatientName(patient: PatientRow | null | undefined) {
   return `${patient.first_name} ${patient.last_name}`.trim()
 }
 
-function formatDateTime(dateValue: string | null) {
-  if (!dateValue) return 'Not set'
-  return new Date(dateValue).toLocaleString([], {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+function formatDateTime(dateValue: string | null, timeZone?: string | null) {
+  return formatClockDateTime(dateValue, timeZone)
 }
 
 function toDateTimeLocal(dateValue: string | null) {
@@ -1956,12 +1950,12 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                     key={item.id}
                   >
                     <div className="booking-agenda-time">
-                      <strong>{booking?.start_at ? new Date(booking.start_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No time'}</strong>
+                      <strong>{formatClockTime(booking?.start_at, practiceTimeZone)}</strong>
                       <span>{booking?.duration_minutes ?? 0} min</span>
                     </div>
                     <div>
                       <strong>{formatPatientName(patient)}</strong>
-                      <span>{therapist?.display_name ?? 'No therapist'} · {formatDateTime(booking?.start_at ?? null)}</span>
+                      <span>{therapist?.display_name ?? 'No therapist'} · {formatDateTime(booking?.start_at ?? null, practiceTimeZone)}</span>
                     </div>
                     <StatusBadge tone={displayedStatus.tone}>{displayedStatus.label}</StatusBadge>
                   </button>
@@ -2084,7 +2078,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 <label><span>Responsible party</span><input value={selectedResponsibleParty?.full_name ?? 'Not captured'} readOnly /></label>
                 <label><span>Therapist</span><select value={sessionDetailsForm.therapist_profile_id} disabled={saving} onChange={(event) => setSessionDetailsForm((current) => ({ ...current, therapist_profile_id: event.target.value }))}><option value="">Select therapist</option>{therapists.map((therapist) => <option value={therapist.id} key={therapist.id}>{therapist.display_name}{therapist.is_active ? '' : ' · inactive'}</option>)}</select></label>
                 <label><span>Location</span><select value={sessionDetailsForm.practice_location_id} disabled={saving} onChange={(event) => setSessionDetailsForm((current) => ({ ...current, practice_location_id: event.target.value }))}><option value="">Select location</option>{locations.map((location) => <option value={location.id} key={location.id}>{location.location_name}{location.is_active ? '' : ' · inactive'}</option>)}</select></label>
-                <label><span>Scheduled start</span><input type="datetime-local" step="900" value={sessionDetailsForm.scheduled_start_at} disabled={saving} onChange={(event) => setSessionDetailsForm((current) => ({ ...current, scheduled_start_at: event.target.value }))} /></label>
+                <label><span>Scheduled start</span><input type="datetime-local" lang="en-GB" step="900" value={sessionDetailsForm.scheduled_start_at} disabled={saving} onChange={(event) => setSessionDetailsForm((current) => ({ ...current, scheduled_start_at: event.target.value }))} /></label>
                 <label><span>Duration</span><select value={sessionDetailsForm.duration_minutes} disabled={saving} onChange={(event) => setSessionDetailsForm((current) => ({ ...current, duration_minutes: event.target.value }))}>{sessionDurationOptions.map((duration) => <option value={duration} key={duration}>{duration} minutes</option>)}</select></label>
                 <label><span>Session type</span><select value={sessionDetailsForm.session_type} disabled={saving} onChange={(event) => setSessionDetailsForm((current) => ({ ...current, session_type: event.target.value }))}>{sessionTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
                 <label><span>Mode</span><select value={sessionDetailsForm.session_modality} disabled={saving} onChange={(event) => setSessionDetailsForm((current) => ({ ...current, session_modality: event.target.value }))}>{sessionModalities.map((mode) => <option value={mode} key={mode}>{formatLabel(mode)}</option>)}</select></label>
@@ -2095,7 +2089,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 <div><span>Responsible party</span><strong>{selectedResponsibleParty?.full_name ?? 'Not captured'}</strong><small>{selectedResponsibleParty?.phone ?? selectedResponsibleParty?.email ?? 'No contact detail'}</small></div>
                 <div><span>Therapist</span><strong>{selectedTherapist?.display_name ?? 'No therapist'}</strong><small>{selectedTherapist?.profession ?? 'No profession'}</small></div>
                 <div><span>Location</span><strong>{selectedLocation?.location_name ?? 'No location'}</strong><small>{selectedBooking.room_label ?? selectedLocation?.room_venue_notes ?? ''}</small></div>
-                <div><span>Scheduled start</span><strong>{formatDateTime(selectedBooking.start_at)}</strong></div>
+                <div><span>Scheduled start</span><strong>{formatDateTime(selectedBooking.start_at, practiceTimeZone)}</strong></div>
                 <div><span>Duration</span><strong>{selectedBooking.duration_minutes ?? 0} min</strong></div>
                 <div><span>Type / modality</span><strong>{formatLabel(selectedBooking.booking_type)} · {formatLabel(selectedBooking.appointment_mode)}</strong></div>
               </div>
@@ -2208,7 +2202,7 @@ export function SessionsPage({ embeddedBookingId, onSessionStatusChange, onBooki
                 <aside className="session-initial-patient-note" aria-label="Initial patient note">
                   <span>Initial patient note</span>
                   <p>{selectedInitialPatientNote.event_body}</p>
-                  <small>Captured during patient creation · {formatDateTime(selectedInitialPatientNote.occurred_at)}</small>
+                  <small>Captured during patient creation · {formatDateTime(selectedInitialPatientNote.occurred_at, practiceTimeZone)}</small>
                 </aside>
               )}
               <div className="session-note-types">

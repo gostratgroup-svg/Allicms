@@ -18,6 +18,7 @@ import {
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import type { FeedbackCommunicationRow } from '../../lib/feedbackCommunication'
 import { FeedbackCommunicationComposer, FeedbackCommunicationList } from './FeedbackCommunicationComposer'
+import { formatClockDateTime } from '../../lib/formatTime'
 import { PatientHistoryFeed } from './PatientHistoryFeed'
 import type { HistoryCommunicationDetail, HistorySessionCard } from '../../lib/patientCaseHistory'
 
@@ -64,8 +65,7 @@ function formatLabel(value: string) {
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return 'Not recorded'
-  return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return formatClockDateTime(value, undefined, 'Not recorded')
 }
 
 export function PatientCaseManagement({

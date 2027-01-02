@@ -13,6 +13,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
 import { PatientLinkOnboardingFlow } from '../components/PatientLinkOnboardingFlow'
 import type { PracticeFormQuestionDraft } from '../lib/practiceForms'
+import { formatClockDateTime, formatClockDateTimeRange } from '../lib/formatTime'
 
 export type PatientLinkContext = {
   access_state: string
@@ -1201,7 +1202,7 @@ function InvoicesView({ invoices, portalData }: { invoices: InvoiceSummary[]; po
           <div className="external-patient-link-row">
             <div>
               <h3>{invoice.invoice_number ?? 'Invoice'}</h3>
-              <p>{[formatDate(invoice.invoice_date ?? invoice.issued_at), invoice.due_date ? `Due ${formatDate(invoice.due_date)}` : ''].filter(Boolean).join(' · ')}</p>
+              <p>{[invoice.issued_at ? formatClockDateTime(invoice.issued_at) : formatDate(invoice.invoice_date), invoice.due_date ? `Due ${formatDate(invoice.due_date)}` : ''].filter(Boolean).join(' · ')}</p>
             </div>
             <div>
               {friendlyLabel(invoice.payment_status ?? invoice.invoice_status) && (
@@ -1406,7 +1407,10 @@ function PracticeContactLinks({ practice }: { practice?: PracticeSummary }) {
 
 function downloadInvoicePdf(invoice: InvoiceSummary, portalData: PatientLinkPortalData | null) {
   const invoiceName = invoice.invoice_number || 'invoice'
-  const file = buildFinancialPdfFile(buildInvoicePdfDefinition(invoicePdfInput(invoice, portalData)), safePdfFilename(`invoice-${invoiceName}`))
+  const file = buildFinancialPdfFile(buildInvoicePdfDefinition({
+    ...invoicePdfInput(invoice, portalData),
+    generatedAt: formatClockDateTime(new Date().toISOString()),
+  }), safePdfFilename(`invoice-${invoiceName}`))
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url
@@ -1447,12 +1451,7 @@ function formatDate(value?: string | null) {
 }
 
 function formatDateTimeRange(start?: string | null, end?: string | null) {
-  if (!start) return ''
-  const startDate = new Date(start)
-  const startText = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(startDate)
-  if (!end) return startText
-  const endText = new Intl.DateTimeFormat('en-ZA', { timeStyle: 'short' }).format(new Date(end))
-  return `${startText} – ${endText}`
+  return formatClockDateTimeRange(start, end, 'Africa/Johannesburg')
 }
 
 function formatMoney(value: number, currency?: string | null) {

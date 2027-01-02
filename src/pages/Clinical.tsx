@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useAuthorization } from '../auth/permissions'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiState'
 import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
+import { formatClockDateTime } from '../lib/formatTime'
 import {
   ClinicalDocumentationWorkspace,
   type ClinicalCopyForwardEvent,
@@ -493,8 +494,7 @@ function formatLabel(value: string | null | undefined) {
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return 'Not set'
-  return new Date(value).toLocaleString([], { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return formatClockDateTime(value)
 }
 
 function formatDate(value: string | null | undefined) {
@@ -2025,7 +2025,7 @@ function ClinicalEncountersSection(props: {
           <label><span>Type</span><select disabled={!props.canManage || props.saving} value={props.formState.encounter_type} onChange={(event) => props.onChange({ ...props.formState, encounter_type: event.target.value })}>{encounterTypes.map((type) => <option value={type} key={type}>{formatLabel(type)}</option>)}</select></label>
           <label><span>Status</span><select disabled={!props.canManage || props.saving} value={props.formState.encounter_status} onChange={(event) => props.onChange({ ...props.formState, encounter_status: event.target.value })}>{['draft', 'in_progress', 'completed', 'cancelled'].map((status) => <option value={status} key={status}>{formatLabel(status)}</option>)}</select></label>
           <label><span>Visibility</span><select disabled={!props.canManage || props.saving} value={props.formState.clinical_visibility} onChange={(event) => props.onChange({ ...props.formState, clinical_visibility: event.target.value })}>{visibilityOptions.map((option) => <option value={option} key={option}>{formatLabel(option)}</option>)}</select></label>
-          <label><span>Occurred at</span><input type="datetime-local" disabled={!props.canManage || props.saving} value={props.formState.occurred_at} onChange={(event) => props.onChange({ ...props.formState, occurred_at: event.target.value })} /></label>
+          <label><span>Occurred at</span><input type="datetime-local" lang="en-GB" disabled={!props.canManage || props.saving} value={props.formState.occurred_at} onChange={(event) => props.onChange({ ...props.formState, occurred_at: event.target.value })} /></label>
           <label><span>Related booking</span><select disabled={!props.canManage || props.saving} value={props.formState.booking_id} onChange={(event) => props.onChange({ ...props.formState, booking_id: event.target.value })}><option value="">None</option>{props.bookings.map((booking) => <option value={booking.id} key={booking.id}>{formatDateTime(booking.start_at)} · {formatLabel(booking.booking_type)}</option>)}</select></label>
           <label><span>Related session</span><select disabled={!props.canManage || props.saving} value={props.formState.session_id} onChange={(event) => props.onChange({ ...props.formState, session_id: event.target.value })}><option value="">None</option>{props.sessions.map((session) => <option value={session.id} key={session.id}>{formatDateTime(session.scheduled_start_at)} · {getDisplayedSessionStatus({ sessionStatus: session.session_status, startAt: session.scheduled_start_at, endAt: session.scheduled_end_at, now, timeZone: props.timeZone }).label}</option>)}</select></label>
           <label><span>Practitioner</span><select disabled={!props.canManage || props.saving} value={props.formState.responsible_therapist_profile_id} onChange={(event) => props.onChange({ ...props.formState, responsible_therapist_profile_id: event.target.value })}><option value="">Not assigned</option>{props.therapists.map((therapist) => <option value={therapist.id} key={therapist.id}>{therapist.display_name}</option>)}</select></label>

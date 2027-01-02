@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildFinancialPdfBytes } from './financePdf.ts'
 import { buildInvoicePdfDefinition, safePdfFilename } from './invoicePdf.ts'
+import { formatClockDateTime } from './formatTime.ts'
 
 test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
   const definition = buildInvoicePdfDefinition({
@@ -89,6 +90,28 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
   assert.doesNotMatch(pdf, /\(VAT\)/)
   assert.equal(definition.totals.some((row) => row[0] === 'Tax'), true)
   assert.equal(safePdfFilename('invoice-INV-1001'), 'invoice-inv-1001.pdf')
+
+  const timedDefinition = buildInvoicePdfDefinition({
+    invoice: {
+      invoice_number: 'INV-1001',
+      invoice_date: '2026-07-01',
+      due_date: '2026-07-08',
+      invoice_status: 'awaiting_payment',
+      payment_status: 'unpaid',
+      currency_code: 'ZAR',
+      subtotal_amount: 850,
+      tax_total: 0,
+      total_amount: 850,
+      amount_paid: 0,
+      balance_due: 850,
+    },
+    issuer: null,
+    party: null,
+    lines: [],
+  })
+  assert.equal(timedDefinition.generatedAt, formatClockDateTime(timedDefinition.generatedAt))
+  assert.match(timedDefinition.generatedAt || '', /\d{2}:\d{2}/)
+  assert.doesNotMatch(timedDefinition.generatedAt || '', /am|pm/i)
 
   const vatDefinition = buildInvoicePdfDefinition({
     invoice: {

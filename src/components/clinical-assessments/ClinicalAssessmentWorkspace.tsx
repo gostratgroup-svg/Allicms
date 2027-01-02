@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { EmptyState } from '../UiState'
 import { Button, Card, SearchBar, StatusBadge } from '../ui'
 import type { Json } from '../../lib/database.types'
+import { formatClockDateTime } from '../../lib/formatTime'
 
 export type AssessmentPatient = {
   id: string
@@ -465,8 +466,7 @@ function formatDate(value: string | null | undefined) {
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return 'Not set'
-  return new Date(value).toLocaleString([], { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return formatClockDateTime(value)
 }
 
 function isWithinEffectiveDates(effectiveFrom: string | null | undefined, effectiveUntil: string | null | undefined, today: string) {
@@ -1113,8 +1113,8 @@ function renderResponseInput(args: {
     )
   }
   if (item.item_type === 'date') return <input disabled={!editable} type="date" value={inputValue} onChange={(event) => onChange(event.target.value)} />
-  if (item.item_type === 'time') return <input disabled={!editable} type="time" value={inputValue} onChange={(event) => onChange(event.target.value)} />
-  if (item.item_type === 'datetime') return <input disabled={!editable} type="datetime-local" value={inputValue} onChange={(event) => onChange(event.target.value)} />
+  if (item.item_type === 'time') return <input disabled={!editable} type="time" lang="en-GB" value={inputValue} onChange={(event) => onChange(event.target.value)} />
+  if (item.item_type === 'datetime') return <input disabled={!editable} type="datetime-local" lang="en-GB" value={inputValue} onChange={(event) => onChange(event.target.value)} />
   return <input disabled={!editable} value={inputValue} placeholder={item.placeholder ?? ''} onChange={(event) => onChange(event.target.value)} />
 }
 

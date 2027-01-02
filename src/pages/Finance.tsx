@@ -25,6 +25,7 @@ import { buildFinancialPdfFile } from '../lib/financePdf'
 import { buildInvoicePdfDefinition, invoiceDisplayName, safePdfFilename } from '../lib/invoicePdf'
 import { createSignedDocumentUrl, resolvePracticeLogoSrc, uploadDocumentFile } from '../lib/storageDocuments'
 import { supabase } from '../lib/supabase'
+import { formatClockDateTime } from '../lib/formatTime'
 
 type InvoiceRow = Database['public']['Tables']['invoices']['Row']
 type InvoiceUpdate = Database['public']['Tables']['invoices']['Update']
@@ -174,8 +175,7 @@ function formatDate(value: string | null | undefined) {
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return 'Not set'
-  return new Date(value).toLocaleString([], { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return formatClockDateTime(value)
 }
 
 function formatMoney(value: number | null | undefined, currency = 'ZAR') {

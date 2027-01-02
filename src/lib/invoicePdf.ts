@@ -1,6 +1,7 @@
 import type { PdfDefinition } from './financePdf.ts'
 import { formatInvoiceLineCode } from './icd10.ts'
 import { medicalAidFromContext, resolvedPracticeNumber } from './invoiceDocument.ts'
+import { formatClockDateTime } from './formatTime.ts'
 
 export type InvoicePdfInvoice = {
   invoice_number: string | null
@@ -153,7 +154,7 @@ export function buildInvoicePdfDefinition(input: {
     title: 'Invoice',
     subtitle: practiceName,
     documentNumber: invoiceName,
-    generatedAt: input.generatedAt || formatInvoicePdfDate(new Date().toISOString()),
+    generatedAt: input.generatedAt || formatClockDateTime(new Date().toISOString()),
     sections: [
       {
         title: 'To',

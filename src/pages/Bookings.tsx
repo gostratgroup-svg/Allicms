@@ -22,6 +22,7 @@ import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSkippedProcessNote } from '../lib/processNotes'
 import { getPracticeTimeZone } from '../lib/overview'
+import { clockPartsInTimeZone, formatClockDateTime, formatClockTime } from '../lib/formatTime'
 import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus'
 import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
@@ -480,20 +481,12 @@ function combineDateTime(dateValue: string, timeValue: string) {
   return new Date(`${dateValue}T${timeValue}:00`)
 }
 
-function formatTime(dateValue: string | null) {
-  if (!dateValue) return 'No time'
-  return new Date(dateValue).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+function formatTime(dateValue: string | null, timeZone?: string | null) {
+  return formatClockTime(dateValue, timeZone)
 }
 
-function formatDateTime(dateValue: string | null) {
-  if (!dateValue) return 'Not set'
-  return new Date(dateValue).toLocaleString([], {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+function formatDateTime(dateValue: string | null, timeZone?: string | null) {
+  return formatClockDateTime(dateValue, timeZone)
 }
 
 function formatMoney(value: number) {
@@ -540,25 +533,29 @@ function getCalendarSlot(clientY: number, rect: DOMRect, calendarStartHour: numb
   }
 }
 
-function layoutCalendarBookings(bookings: BookingRow[], calendarStartHour: number, calendarEndHour: number): CalendarBookingLayout[] {
+function bookingMinutesInTimeZone(dateValue: string, timeZone: string) {
+  return clockPartsInTimeZone(dateValue, timeZone)?.minutes ?? 0
+}
+
+function bookingDateKeyInTimeZone(dateValue: string, timeZone: string) {
+  return clockPartsInTimeZone(dateValue, timeZone)?.dateKey ?? formatDateInput(new Date(dateValue))
+}
+
+function layoutCalendarBookings(bookings: BookingRow[], calendarStartHour: number, calendarEndHour: number, timeZone: string): CalendarBookingLayout[] {
   const positioned: Array<{ booking: BookingRow; start: number; end: number; column: number }> = []
   const columnEnds: number[] = []
 
   bookings
     .filter((booking) => booking.start_at && booking.end_at)
     .filter((booking) => {
-      const startDate = new Date(booking.start_at as string)
-      const endDate = new Date(booking.end_at as string)
-      const start = startDate.getHours() * 60 + startDate.getMinutes()
-      const end = endDate.getHours() * 60 + endDate.getMinutes()
+      const start = bookingMinutesInTimeZone(booking.start_at as string, timeZone)
+      const end = bookingMinutesInTimeZone(booking.end_at as string, timeZone)
       return end > calendarStartHour * 60 && start < calendarEndHour * 60
     })
     .sort((left, right) => (left.start_at ?? '').localeCompare(right.start_at ?? ''))
     .forEach((booking) => {
-      const startDate = new Date(booking.start_at as string)
-      const endDate = new Date(booking.end_at as string)
-      const start = startDate.getHours() * 60 + startDate.getMinutes()
-      const end = endDate.getHours() * 60 + endDate.getMinutes()
+      const start = bookingMinutesInTimeZone(booking.start_at as string, timeZone)
+      const end = bookingMinutesInTimeZone(booking.end_at as string, timeZone)
       let column = columnEnds.findIndex((columnEnd) => columnEnd <= start)
       if (column === -1) column = columnEnds.length
       columnEnds[column] = end
@@ -658,8 +655,8 @@ function getWorkflowEventTypeForStatus(status: string) {
   return 'status_changed'
 }
 
-function getPatientHistoryCopy(eventType: string, booking: BookingRow, patientName: string) {
-  const bookingTime = `${formatDateTime(booking.start_at)} to ${formatTime(booking.end_at)}`
+function getPatientHistoryCopy(eventType: string, booking: BookingRow, patientName: string, timeZone?: string | null) {
+  const bookingTime = `${formatDateTime(booking.start_at, timeZone)} to ${formatTime(booking.end_at, timeZone)}`
 
   if (eventType === 'booking_created') {
     return {
@@ -704,9 +701,10 @@ function getPatientHistoryCopy(eventType: string, booking: BookingRow, patientNa
   }
 }
 
-function formFromBooking(booking: BookingRow | null, note: BookingNoteRow | null): BookingFormState {
+function formFromBooking(booking: BookingRow | null, note: BookingNoteRow | null, timeZone?: string | null): BookingFormState {
   if (!booking) return emptyBookingForm
   const startAt = booking.start_at ? new Date(booking.start_at) : new Date()
+  const startParts = clockPartsInTimeZone(startAt, timeZone)
 
   return {
     patient_id: booking.patient_id,
@@ -717,8 +715,8 @@ function formFromBooking(booking: BookingRow | null, note: BookingNoteRow | null
     booking_type: booking.booking_type,
     booking_source: booking.booking_source,
     appointment_mode: booking.appointment_mode,
-    booking_date: formatDateInput(startAt),
-    start_time: startAt.toTimeString().slice(0, 5),
+    booking_date: startParts?.dateKey ?? formatDateInput(startAt),
+    start_time: startParts?.time ?? startAt.toTimeString().slice(0, 5),
     duration_minutes: String(booking.duration_minutes ?? 60),
     patient_facing_title: booking.patient_facing_title ?? '',
     patient_facing_notes: booking.patient_facing_notes ?? '',
@@ -763,6 +761,8 @@ export function BookingsPage() {
   const [calendarMode, setCalendarMode] = useState<CalendarMode>(() => (
     typeof window !== 'undefined' && window.innerWidth <= 760 ? 'day' : 'week'
   ))
+  const [highlightedBookingId, setHighlightedBookingId] = useState<string | null>(null)
+  const calendarScrollRef = useRef<HTMLDivElement | null>(null)
   const [therapistFilter, setTherapistFilter] = useState('all')
   const [locationFilter, setLocationFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -908,7 +908,7 @@ export function BookingsPage() {
     return bookings
       .filter((booking) => {
         if (booking.booking_status === 'cancelled') return false
-        const bookingDate = booking.start_at ? formatDateInput(new Date(booking.start_at)) : ''
+        const bookingDate = booking.start_at ? bookingDateKeyInTimeZone(booking.start_at, practiceTimeZone) : ''
         const matchesDate = dateKeys.has(bookingDate)
         const matchesTherapist = therapistFilter === 'all' || booking.therapist_profile_id === therapistFilter
         const matchesLocation = locationFilter === 'all' || booking.practice_location_id === locationFilter
@@ -919,7 +919,7 @@ export function BookingsPage() {
         return matchesDate && matchesTherapist && matchesLocation && matchesStatus
       })
       .sort((left, right) => (left.start_at ?? '').localeCompare(right.start_at ?? ''))
-  }, [bookings, locationFilter, statusFilter, therapistFilter, visibleDates])
+  }, [bookings, locationFilter, practiceTimeZone, statusFilter, therapistFilter, visibleDates])
   const legendTherapists = useMemo(() => {
     if (therapistFilter !== 'all') return []
     const visibleIds = new Set(filteredBookings.map((booking) => booking.therapist_profile_id).filter(Boolean))
@@ -927,16 +927,17 @@ export function BookingsPage() {
     return shown.length > 1 ? shown : []
   }, [filteredBookings, therapistFilter, therapists])
   const visibleCalendarHours = useMemo(() => {
-    const starts = filteredBookings.filter((booking) => booking.start_at).map((booking) => new Date(booking.start_at as string).getHours())
+    const starts = filteredBookings.filter((booking) => booking.start_at).map((booking) => clockPartsInTimeZone(booking.start_at, practiceTimeZone)?.hour ?? 0)
     const ends = filteredBookings.filter((booking) => booking.end_at).map((booking) => {
-      const end = new Date(booking.end_at as string)
-      return Math.min(24, end.getHours() + (end.getMinutes() > 0 ? 1 : 0))
+      const end = clockPartsInTimeZone(booking.end_at, practiceTimeZone)
+      if (!end) return 0
+      return Math.min(24, end.hour + (end.minute > 0 ? 1 : 0))
     })
     return {
       start: Math.max(0, Math.min(defaultCalendarStartHour, ...starts)),
       end: Math.min(24, Math.max(defaultCalendarEndHour, ...ends)),
     }
-  }, [filteredBookings])
+  }, [filteredBookings, practiceTimeZone])
   const billableSessionIds = useMemo(
     () => new Set(sessionProcedureStatuses.filter((procedure) => procedure.is_billable).map((procedure) => procedure.session_id)),
     [sessionProcedureStatuses],
@@ -1246,7 +1247,7 @@ export function BookingsPage() {
     const note = bookingNotes.find((bookingNote) => bookingNote.booking_id === selectedBookingId && bookingNote.note_type === 'internal_admin') ?? null
     const booking = bookings.find((currentBooking) => currentBooking.id === selectedBookingId) ?? null
     if (!booking) return
-    setFormState(formFromBooking(booking, note))
+    setFormState(formFromBooking(booking, note, practiceTimeZone))
     const bookingPatient = patients.find((patient) => patient.id === booking.patient_id)
     const contacts = bookingPatient
       ? listBookingProfileContacts({ patient: bookingPatient, responsibleParties, emergencyContacts })
@@ -1277,7 +1278,7 @@ export function BookingsPage() {
           metadata: procedure.metadata,
         })),
     )
-  }, [bookingNotes, bookingProcedures, bookings, emergencyContacts, patients, responsibleParties, selectedBookingId])
+  }, [bookingNotes, bookingProcedures, bookings, emergencyContacts, patients, practiceTimeZone, responsibleParties, selectedBookingId])
 
   useEffect(() => {
     if (!isEditorOpen || selectedBookingId || !authenticatedTherapist) return
@@ -1357,18 +1358,30 @@ export function BookingsPage() {
     if (!requestedBookingId) return
 
     const requestedBooking = bookings.find((booking) => booking.id === requestedBookingId)
-    if (!requestedBooking) return
-
     const requestedDate = searchParams.get('date')
+    const requestedView = searchParams.get('view')
+    if (!requestedBooking && !requestedDate) return
+
     if (requestedDate) {
       setSelectedDate(requestedDate)
-    } else if (requestedBooking.start_at) {
+    } else if (requestedBooking?.start_at) {
       setSelectedDate(formatDateInTimeZone(new Date(requestedBooking.start_at), activeTenant?.time_zone))
     }
 
-    setSelectedBookingId(requestedBooking.id)
-    setIsEditorOpen(true)
-    setSessionPanelBookingId(null)
+    if (requestedView === 'week') {
+      setCalendarMode('week')
+      setHighlightedBookingId(requestedBooking?.id ?? requestedBookingId)
+      setSelectedBookingId(null)
+      setIsEditorOpen(false)
+      setSessionPanelBookingId(null)
+    } else if (requestedBooking) {
+      setSelectedBookingId(requestedBooking.id)
+      setIsEditorOpen(true)
+      setSessionPanelBookingId(null)
+    } else {
+      return
+    }
+
     setSaveError('')
     setSuccessMessage('')
     setIsEditorDirty(false)
@@ -1376,8 +1389,20 @@ export function BookingsPage() {
     const nextParams = new URLSearchParams(searchParams)
     nextParams.delete('booking')
     nextParams.delete('date')
+    nextParams.delete('view')
     setSearchParams(nextParams, { replace: true })
   }, [activeTenant?.time_zone, bookings, loading, searchParams, setSearchParams])
+
+  useEffect(() => {
+    if (!highlightedBookingId || loading) return
+    const frame = window.requestAnimationFrame(() => {
+      const target = calendarScrollRef.current?.querySelector(`[data-booking-id="${highlightedBookingId}"]`)
+      if (target instanceof HTMLElement) {
+        target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+      }
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [calendarMode, filteredBookings, highlightedBookingId, loading, selectedDate])
 
   const selectBooking = (booking: BookingRow) => {
     if (isEditorOpen && isEditorDirty && !window.confirm('Discard unsaved booking changes?')) return
@@ -1682,7 +1707,7 @@ export function BookingsPage() {
     if (existingResult.error) throw new Error('Patient history could not be checked before recording the booking event.')
 
     const patient = patients.find((currentPatient) => currentPatient.id === booking.patient_id)
-    const copy = getPatientHistoryCopy(eventType, booking, formatPatientName(patient))
+    const copy = getPatientHistoryCopy(eventType, booking, formatPatientName(patient), practiceTimeZone)
     const payload: PatientHistoryEventInsert = {
       tenant_id: activeTenant.id,
       patient_id: booking.patient_id,
@@ -1842,7 +1867,7 @@ export function BookingsPage() {
 
     if (conflict) {
       const conflictPatient = patients.find((currentPatient) => currentPatient.id === conflict.patient_id)
-      return `Conflict: ${selectedTherapist?.display_name ?? 'Therapist'} already has ${formatPatientName(conflictPatient)} from ${formatTime(conflict.start_at)} to ${formatTime(conflict.end_at)}.`
+      return `Conflict: ${selectedTherapist?.display_name ?? 'Therapist'} already has ${formatPatientName(conflictPatient)} from ${formatTime(conflict.start_at, practiceTimeZone)} to ${formatTime(conflict.end_at, practiceTimeZone)}.`
     }
 
     return ''
@@ -2064,7 +2089,7 @@ export function BookingsPage() {
           eventType,
           selectedBooking?.booking_status ?? null,
           eventType === 'booking_rescheduled'
-            ? `Booking rescheduled from ${formatDateTime(selectedBooking?.start_at ?? null)} to ${formatDateTime(savedBooking.start_at)}.`
+            ? `Booking rescheduled from ${formatDateTime(selectedBooking?.start_at ?? null, practiceTimeZone)} to ${formatDateTime(savedBooking.start_at, practiceTimeZone)}.`
             : eventType === 'booking_created'
               ? 'Booking created from booking workspace.'
               : `Booking status changed from ${formatLabel(selectedBooking?.booking_status ?? 'none')} to ${formatLabel(savedBooking.booking_status)}.`,
@@ -2275,7 +2300,7 @@ export function BookingsPage() {
             )
           })}
         </div>
-        <div className="practice-calendar-scroll">
+        <div className="practice-calendar-scroll" ref={calendarScrollRef}>
           <div className="practice-calendar-grid" style={{ gridTemplateColumns: `60px repeat(${visibleDates.length}, minmax(${calendarMode === 'day' ? '520px' : '150px'}, 1fr))`, height: `${(visibleCalendarHours.end - visibleCalendarHours.start) * calendarHourHeight}px` }}>
             <div className="practice-calendar-times">
               {Array.from({ length: visibleCalendarHours.end - visibleCalendarHours.start + 1 }, (_, index) => visibleCalendarHours.start + index).map((hour) => (
@@ -2284,8 +2309,8 @@ export function BookingsPage() {
             </div>
             {visibleDates.map((date) => {
               const dateKey = formatDateInput(date)
-              const dayBookings = filteredBookings.filter((booking) => booking.start_at && formatDateInput(new Date(booking.start_at)) === dateKey)
-              const layout = layoutCalendarBookings(dayBookings, visibleCalendarHours.start, visibleCalendarHours.end)
+              const dayBookings = filteredBookings.filter((booking) => booking.start_at && bookingDateKeyInTimeZone(booking.start_at, practiceTimeZone) === dateKey)
+              const layout = layoutCalendarBookings(dayBookings, visibleCalendarHours.start, visibleCalendarHours.end, practiceTimeZone)
               return (
                 <div className="practice-calendar-day-column" key={dateKey}>
                   <button
@@ -2370,14 +2395,15 @@ export function BookingsPage() {
                     const showControls = renderedMinutes >= 60
                     const patientName = formatPatientName(patient)
                     const serviceName = procedure?.procedure_name ?? booking.patient_facing_title ?? formatLabel(booking.booking_type)
-                    const appointmentLabel = `${patientName}, ${formatTime(booking.start_at)} to ${formatTime(booking.end_at)}, ${serviceName}, ${accessibleStatusLabel}`
+                    const appointmentLabel = `${patientName}, ${formatTime(booking.start_at, practiceTimeZone)} to ${formatTime(booking.end_at, practiceTimeZone)}, ${serviceName}, ${accessibleStatusLabel}`
                     const therapistColour = booking.therapist_profile_id ? therapistById.get(booking.therapist_profile_id)?.calendar_color : null
                     const colourStyle = therapistColourStyle(therapistColour)
+                    const isHighlighted = highlightedBookingId === booking.id
                     return (
-                      <article className={`practice-calendar-event density-${density} status-${booking.booking_status}${isCompletedSession ? ' completed-session' : ''}${isPastOrCompleted ? ' past-or-completed' : ''}${terminalStatusLabel && showControls ? ' has-status-label' : ''}${actionLabel ? ' has-action-marker' : ''}${financeFlag ? ' has-finance-flag' : ''}${colourStyle ? ' has-therapist-colour' : ''}`} style={{ top, height, left: `calc(${left}% + 3px)`, width: `calc(${width}% - 6px)`, ...colourStyle }} title={appointmentLabel} key={booking.id}>
-                        <button className="practice-calendar-event-open" type="button" onClick={() => { setSelectedDate(dateKey); openSessionPanel(booking) }} aria-label={`Open session for ${appointmentLabel}`}>
+                      <article data-booking-id={booking.id} className={`practice-calendar-event density-${density} status-${booking.booking_status}${isCompletedSession ? ' completed-session' : ''}${isPastOrCompleted ? ' past-or-completed' : ''}${terminalStatusLabel && showControls ? ' has-status-label' : ''}${actionLabel ? ' has-action-marker' : ''}${financeFlag ? ' has-finance-flag' : ''}${colourStyle ? ' has-therapist-colour' : ''}${isHighlighted ? ' is-highlighted' : ''}`} style={{ top, height, left: `calc(${left}% + 3px)`, width: `calc(${width}% - 6px)`, ...colourStyle }} title={appointmentLabel} key={booking.id}>
+                        <button className="practice-calendar-event-open" type="button" onClick={() => { setSelectedDate(dateKey); setHighlightedBookingId(booking.id); openSessionPanel(booking) }} aria-label={`Open session for ${appointmentLabel}`}>
                           <strong>{patientName}</strong>
-                          {showTime && <span className="practice-calendar-event-time">{formatTime(booking.start_at)} – {formatTime(booking.end_at)}</span>}
+                          {showTime && <span className="practice-calendar-event-time">{formatTime(booking.start_at, practiceTimeZone)} – {formatTime(booking.end_at, practiceTimeZone)}</span>}
                           {showService && <small className="practice-calendar-event-service">{serviceName}</small>}
                         </button>
                         {showControls && terminalStatusLabel && <span className="practice-calendar-event-status-label">{terminalStatusLabel}</span>}
@@ -2553,8 +2579,8 @@ export function BookingsPage() {
                 <div><span>Responsible party</span><strong>{selectedResponsibleParty?.full_name ?? 'Not captured'}</strong><small>{selectedResponsibleParty?.phone ?? selectedResponsibleParty?.email ?? 'No contact detail'}</small></div>
                 <div><span>Therapist</span><strong>{selectedTherapist?.display_name ?? 'No therapist'}</strong></div>
                 <div><span>Location</span><strong>{selectedLocation?.location_name ?? 'No location'}</strong><small>{selectedBooking.room_label ?? selectedLocation?.room_venue_notes ?? ''}</small></div>
-                <div><span>Start</span><strong>{formatDateTime(selectedBooking.start_at)}</strong></div>
-                <div><span>End</span><strong>{formatDateTime(selectedBooking.end_at)}</strong></div>
+                <div><span>Start</span><strong>{formatDateTime(selectedBooking.start_at, practiceTimeZone)}</strong></div>
+                <div><span>End</span><strong>{formatDateTime(selectedBooking.end_at, practiceTimeZone)}</strong></div>
                 <div><span>Duration</span><strong>{selectedBooking.duration_minutes ?? 0} min</strong></div>
                 <div><span>Status</span><strong>{getDisplayedSessionStatus({
                   sessionStatus: sessionStatuses.find((session) => session.booking_id === selectedBooking.id)?.session_status,
@@ -2568,8 +2594,8 @@ export function BookingsPage() {
                 <div><span>Source</span><strong>{formatLabel(selectedBooking.booking_source)}</strong></div>
                 <div><span>Mode</span><strong>{formatLabel(selectedBooking.appointment_mode)}</strong></div>
                 <div><span>Total snapshot</span><strong>{formatMoney(selectedBookingSnapshotTotal)}</strong></div>
-                <div><span>Created</span><strong>{formatDateTime(selectedBooking.created_at)}</strong></div>
-                <div><span>Updated</span><strong>{formatDateTime(selectedBooking.updated_at)}</strong></div>
+                <div><span>Created</span><strong>{formatDateTime(selectedBooking.created_at, practiceTimeZone)}</strong></div>
+                <div><span>Updated</span><strong>{formatDateTime(selectedBooking.updated_at, practiceTimeZone)}</strong></div>
               </div>
               {selectedBookingProcedures.length > 0 && (
                 <div className="booking-snapshot-list">
@@ -2705,7 +2731,7 @@ export function BookingsPage() {
                   ) : selectedBookingStatusHistory.map((history) => (
                     <article key={history.id}>
                       <strong>{formatLabel(history.event_type)}</strong>
-                      <span>{formatLabel(history.from_status ?? 'none')} to {formatLabel(history.to_status)} · {formatDateTime(history.created_at)}</span>
+                      <span>{formatLabel(history.from_status ?? 'none')} to {formatLabel(history.to_status)} · {formatDateTime(history.created_at, practiceTimeZone)}</span>
                       {history.event_reason && <p>{history.event_reason}</p>}
                     </article>
                   ))}
@@ -2717,7 +2743,7 @@ export function BookingsPage() {
                   ) : selectedBookingWorkflowEvents.map((event) => (
                     <article key={event.id}>
                       <strong>{formatLabel(event.event_type)}</strong>
-                      <span>{formatLabel(event.event_status)} · {formatDateTime(event.created_at)}</span>
+                      <span>{formatLabel(event.event_status)} · {formatDateTime(event.created_at, practiceTimeZone)}</span>
                       {event.error_message && <p>{event.error_message}</p>}
                     </article>
                   ))}
