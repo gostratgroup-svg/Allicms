@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  clockPartsInTimeZone,
   formatClockDateTime,
   formatClockDateTimeRange,
   formatClockTime,
@@ -31,6 +32,16 @@ test('time ranges use 24-hour clocks', () => {
     formatClockDateTimeRange('2027-01-02T12:30:00.000Z', '2027-01-02T13:15:00.000Z', 'Africa/Johannesburg'),
     /14:30 – 15:15/,
   )
+})
+
+test('clock parts follow the practice timezone rather than the browser clock', () => {
+  assert.deepEqual(clockPartsInTimeZone('2027-01-02T12:00:00.000Z', 'Africa/Johannesburg'), {
+    dateKey: '2027-01-02',
+    hour: 14,
+    minute: 0,
+    minutes: 14 * 60,
+    time: '14:00',
+  })
 })
 
 test('overview booking links open the week calendar', () => {

@@ -22,7 +22,7 @@ import { showErrorNotice, showSuccessNotice } from '../lib/appNotice'
 import { getMonthlyFinanceFlagsByPatient } from '../lib/financeFlags'
 import { isSkippedProcessNote } from '../lib/processNotes'
 import { getPracticeTimeZone } from '../lib/overview'
-import { formatClockDateTime, formatClockTime } from '../lib/formatTime'
+import { clockPartsInTimeZone, formatClockDateTime, formatClockTime } from '../lib/formatTime'
 import { getDisplayedSessionStatus, hasSessionEnded } from '../lib/sessionStatus'
 import { useNow } from '../lib/useNow'
 import { onboardingClient } from '../lib/onboardingClient'
@@ -533,25 +533,29 @@ function getCalendarSlot(clientY: number, rect: DOMRect, calendarStartHour: numb
   }
 }
 
-function layoutCalendarBookings(bookings: BookingRow[], calendarStartHour: number, calendarEndHour: number): CalendarBookingLayout[] {
+function bookingMinutesInTimeZone(dateValue: string, timeZone: string) {
+  return clockPartsInTimeZone(dateValue, timeZone)?.minutes ?? 0
+}
+
+function bookingDateKeyInTimeZone(dateValue: string, timeZone: string) {
+  return clockPartsInTimeZone(dateValue, timeZone)?.dateKey ?? formatDateInput(new Date(dateValue))
+}
+
+function layoutCalendarBookings(bookings: BookingRow[], calendarStartHour: number, calendarEndHour: number, timeZone: string): CalendarBookingLayout[] {
   const positioned: Array<{ booking: BookingRow; start: number; end: number; column: number }> = []
   const columnEnds: number[] = []
 
   bookings
     .filter((booking) => booking.start_at && booking.end_at)
     .filter((booking) => {
-      const startDate = new Date(booking.start_at as string)
-      const endDate = new Date(booking.end_at as string)
-      const start = startDate.getHours() * 60 + startDate.getMinutes()
-      const end = endDate.getHours() * 60 + endDate.getMinutes()
+      const start = bookingMinutesInTimeZone(booking.start_at as string, timeZone)
+      const end = bookingMinutesInTimeZone(booking.end_at as string, timeZone)
       return end > calendarStartHour * 60 && start < calendarEndHour * 60
     })
     .sort((left, right) => (left.start_at ?? '').localeCompare(right.start_at ?? ''))
     .forEach((booking) => {
-      const startDate = new Date(booking.start_at as string)
-      const endDate = new Date(booking.end_at as string)
-      const start = startDate.getHours() * 60 + startDate.getMinutes()
-      const end = endDate.getHours() * 60 + endDate.getMinutes()
+      const start = bookingMinutesInTimeZone(booking.start_at as string, timeZone)
+      const end = bookingMinutesInTimeZone(booking.end_at as string, timeZone)
       let column = columnEnds.findIndex((columnEnd) => columnEnd <= start)
       if (column === -1) column = columnEnds.length
       columnEnds[column] = end
@@ -697,9 +701,10 @@ function getPatientHistoryCopy(eventType: string, booking: BookingRow, patientNa
   }
 }
 
-function formFromBooking(booking: BookingRow | null, note: BookingNoteRow | null): BookingFormState {
+function formFromBooking(booking: BookingRow | null, note: BookingNoteRow | null, timeZone?: string | null): BookingFormState {
   if (!booking) return emptyBookingForm
   const startAt = booking.start_at ? new Date(booking.start_at) : new Date()
+  const startParts = clockPartsInTimeZone(startAt, timeZone)
 
   return {
     patient_id: booking.patient_id,
@@ -710,8 +715,8 @@ function formFromBooking(booking: BookingRow | null, note: BookingNoteRow | null
     booking_type: booking.booking_type,
     booking_source: booking.booking_source,
     appointment_mode: booking.appointment_mode,
-    booking_date: formatDateInput(startAt),
-    start_time: startAt.toTimeString().slice(0, 5),
+    booking_date: startParts?.dateKey ?? formatDateInput(startAt),
+    start_time: startParts?.time ?? startAt.toTimeString().slice(0, 5),
     duration_minutes: String(booking.duration_minutes ?? 60),
     patient_facing_title: booking.patient_facing_title ?? '',
     patient_facing_notes: booking.patient_facing_notes ?? '',
@@ -903,7 +908,7 @@ export function BookingsPage() {
     return bookings
       .filter((booking) => {
         if (booking.booking_status === 'cancelled') return false
-        const bookingDate = booking.start_at ? formatDateInput(new Date(booking.start_at)) : ''
+        const bookingDate = booking.start_at ? bookingDateKeyInTimeZone(booking.start_at, practiceTimeZone) : ''
         const matchesDate = dateKeys.has(bookingDate)
         const matchesTherapist = therapistFilter === 'all' || booking.therapist_profile_id === therapistFilter
         const matchesLocation = locationFilter === 'all' || booking.practice_location_id === locationFilter
@@ -914,7 +919,7 @@ export function BookingsPage() {
         return matchesDate && matchesTherapist && matchesLocation && matchesStatus
       })
       .sort((left, right) => (left.start_at ?? '').localeCompare(right.start_at ?? ''))
-  }, [bookings, locationFilter, statusFilter, therapistFilter, visibleDates])
+  }, [bookings, locationFilter, practiceTimeZone, statusFilter, therapistFilter, visibleDates])
   const legendTherapists = useMemo(() => {
     if (therapistFilter !== 'all') return []
     const visibleIds = new Set(filteredBookings.map((booking) => booking.therapist_profile_id).filter(Boolean))
@@ -922,16 +927,17 @@ export function BookingsPage() {
     return shown.length > 1 ? shown : []
   }, [filteredBookings, therapistFilter, therapists])
   const visibleCalendarHours = useMemo(() => {
-    const starts = filteredBookings.filter((booking) => booking.start_at).map((booking) => new Date(booking.start_at as string).getHours())
+    const starts = filteredBookings.filter((booking) => booking.start_at).map((booking) => clockPartsInTimeZone(booking.start_at, practiceTimeZone)?.hour ?? 0)
     const ends = filteredBookings.filter((booking) => booking.end_at).map((booking) => {
-      const end = new Date(booking.end_at as string)
-      return Math.min(24, end.getHours() + (end.getMinutes() > 0 ? 1 : 0))
+      const end = clockPartsInTimeZone(booking.end_at, practiceTimeZone)
+      if (!end) return 0
+      return Math.min(24, end.hour + (end.minute > 0 ? 1 : 0))
     })
     return {
       start: Math.max(0, Math.min(defaultCalendarStartHour, ...starts)),
       end: Math.min(24, Math.max(defaultCalendarEndHour, ...ends)),
     }
-  }, [filteredBookings])
+  }, [filteredBookings, practiceTimeZone])
   const billableSessionIds = useMemo(
     () => new Set(sessionProcedureStatuses.filter((procedure) => procedure.is_billable).map((procedure) => procedure.session_id)),
     [sessionProcedureStatuses],
@@ -1241,7 +1247,7 @@ export function BookingsPage() {
     const note = bookingNotes.find((bookingNote) => bookingNote.booking_id === selectedBookingId && bookingNote.note_type === 'internal_admin') ?? null
     const booking = bookings.find((currentBooking) => currentBooking.id === selectedBookingId) ?? null
     if (!booking) return
-    setFormState(formFromBooking(booking, note))
+    setFormState(formFromBooking(booking, note, practiceTimeZone))
     const bookingPatient = patients.find((patient) => patient.id === booking.patient_id)
     const contacts = bookingPatient
       ? listBookingProfileContacts({ patient: bookingPatient, responsibleParties, emergencyContacts })
@@ -1272,7 +1278,7 @@ export function BookingsPage() {
           metadata: procedure.metadata,
         })),
     )
-  }, [bookingNotes, bookingProcedures, bookings, emergencyContacts, patients, responsibleParties, selectedBookingId])
+  }, [bookingNotes, bookingProcedures, bookings, emergencyContacts, patients, practiceTimeZone, responsibleParties, selectedBookingId])
 
   useEffect(() => {
     if (!isEditorOpen || selectedBookingId || !authenticatedTherapist) return
@@ -2303,8 +2309,8 @@ export function BookingsPage() {
             </div>
             {visibleDates.map((date) => {
               const dateKey = formatDateInput(date)
-              const dayBookings = filteredBookings.filter((booking) => booking.start_at && formatDateInput(new Date(booking.start_at)) === dateKey)
-              const layout = layoutCalendarBookings(dayBookings, visibleCalendarHours.start, visibleCalendarHours.end)
+              const dayBookings = filteredBookings.filter((booking) => booking.start_at && bookingDateKeyInTimeZone(booking.start_at, practiceTimeZone) === dateKey)
+              const layout = layoutCalendarBookings(dayBookings, visibleCalendarHours.start, visibleCalendarHours.end, practiceTimeZone)
               return (
                 <div className="practice-calendar-day-column" key={dateKey}>
                   <button

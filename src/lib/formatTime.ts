@@ -73,6 +73,41 @@ export function formatClockDateTimeRange(
   return endText ? `${startText} – ${endText}` : startText
 }
 
+export function clockPartsInTimeZone(value: ClockValue, timeZone?: string | null) {
+  const date = parseClockValue(value)
+  if (!date) return null
+  const zone = resolveTimeZone(timeZone)
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date)
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+    let hour = Number(values.hour)
+    if (hour === 24) hour = 0
+    return {
+      dateKey: `${values.year}-${values.month}-${values.day}`,
+      hour,
+      minute: Number(values.minute),
+      minutes: hour * 60 + Number(values.minute),
+      time: `${String(hour).padStart(2, '0')}:${String(values.minute).padStart(2, '0')}`,
+    }
+  } catch {
+    return {
+      dateKey: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+      hour: date.getHours(),
+      minute: date.getMinutes(),
+      minutes: date.getHours() * 60 + date.getMinutes(),
+      time: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
+    }
+  }
+}
+
 export function overviewBookingCalendarHref(bookingId: string, dateKey: string) {
   const params = new URLSearchParams({
     booking: bookingId,
