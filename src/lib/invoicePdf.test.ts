@@ -81,6 +81,7 @@ test('invoice PDF bytes use the shared invoice layout and stay a PDF', () => {
   const bytes = buildFinancialPdfBytes(definition)
   const pdf = new TextDecoder().decode(bytes)
   assert.equal(pdf.startsWith('%PDF-1.4'), true)
+  assert.match(pdf, / c\n/)
   assert.match(pdf, /INV-1001/)
   assert.match(pdf, /Example Practice/)
   assert.match(pdf, /Follow-up session/)

@@ -101,6 +101,26 @@ function drawFillRect(x: number, y: number, width: number, height: number, rgb =
   return `${rgb} rg ${x} ${y} ${width} ${height} re f\n`
 }
 
+function drawRoundedRect(x: number, y: number, width: number, height: number, radius: number, rgb: string) {
+  const r = Math.min(radius, width / 2, height / 2)
+  const c = r * 0.5522847498
+  const right = x + width
+  const top = y + height
+  return [
+    `${rgb} rg`,
+    `${x + r} ${y} m`,
+    `${right - r} ${y} l`,
+    `${right - r + c} ${y} ${right} ${y + r - c} ${right} ${y + r} c`,
+    `${right} ${top - r} l`,
+    `${right} ${top - r + c} ${right - r + c} ${top} ${right - r} ${top} c`,
+    `${x + r} ${top} l`,
+    `${x + r - c} ${top} ${x} ${top - r + c} ${x} ${top - r} c`,
+    `${x} ${y + r} l`,
+    `${x} ${y + r - c} ${x + r - c} ${y} ${x + r} ${y} c`,
+    'f\n',
+  ].join('\n')
+}
+
 function addPage(pages: string[], current: string) {
   pages.push(current)
   return ''
@@ -140,7 +160,7 @@ function buildInvoicePages(definition: PdfDefinition) {
 
   const drawPageHeader = (continuation = false) => {
     content += drawFillRect(0, 548, pageWidth, 294, paleAccent)
-    content += drawFillRect(margin, 755, 28, 28, accent)
+    content += drawRoundedRect(margin, 755, 28, 28, 8, accent)
     content += drawColouredText(layout.practiceName.slice(0, 1).toUpperCase(), margin + 9, 764, 12, 'F2', '1 1 1')
     content += drawColouredText(wrapText(layout.practiceName, 32)[0], margin + 38, 774, continuation ? 14 : 16, 'F2', accent)
     content += drawText(continuation ? 'Invoice continued' : 'Practice invoice', margin + 38, 757, 8, 'F1')
@@ -212,7 +232,7 @@ function buildInvoicePages(definition: PdfDefinition) {
           5,
         )
       }
-      content += drawFillRect(390, 558, 157, 50, accent)
+      content += drawRoundedRect(390, 558, 157, 50, 12, accent)
       content += drawColouredText('TOTAL DUE', 405, 588, 7, 'F2', '1 1 1')
       content += drawColouredText(layout.amountDue, 405, 568, 14, 'F2', '1 1 1')
     }
