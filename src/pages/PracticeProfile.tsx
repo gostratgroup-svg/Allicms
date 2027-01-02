@@ -20,6 +20,7 @@ type PracticeProfileFormState = {
   business_registration_number: string
   tax_number: string
   vat_number: string
+  practice_number: string
   main_email: string
   main_phone: string
   website: string
@@ -35,6 +36,7 @@ const emptyPracticeProfileForm: PracticeProfileFormState = {
   business_registration_number: '',
   tax_number: '',
   vat_number: '',
+  practice_number: '',
   main_email: '',
   main_phone: '',
   website: '',
@@ -58,6 +60,7 @@ function formFromProfile(profile: PracticeProfileRow | null): PracticeProfileFor
     business_registration_number: profile.business_registration_number ?? '',
     tax_number: profile.tax_number ?? '',
     vat_number: profile.vat_number ?? '',
+    practice_number: profile.practice_number ?? '',
     main_email: profile.main_email ?? '',
     main_phone: profile.main_phone ?? '',
     website: profile.website ?? '',
@@ -80,6 +83,7 @@ function toPracticeProfilePayload(formState: PracticeProfileFormState): Omit<Pra
     business_registration_number: emptyToNull(formState.business_registration_number),
     tax_number: emptyToNull(formState.tax_number),
     vat_number: emptyToNull(formState.vat_number),
+    practice_number: emptyToNull(formState.practice_number),
     main_email: emptyToNull(formState.main_email),
     main_phone: emptyToNull(formState.main_phone),
     website: emptyToNull(normalizeWebsite(formState.website)),
@@ -136,6 +140,7 @@ export function PracticeProfilePage() {
           business_registration_number,
           tax_number,
           vat_number,
+          practice_number,
           main_email,
           main_phone,
           website,
@@ -278,6 +283,9 @@ export function PracticeProfilePage() {
           </EditableField>
           <EditableField label="VAT number" isEditing={showEditableFields} value={formState.vat_number}>
             <input value={formState.vat_number} disabled={isReadOnly} onChange={(event) => updateField('vat_number', event.target.value)} />
+          </EditableField>
+          <EditableField label="Practice number" isEditing={showEditableFields} value={formState.practice_number}>
+            <input value={formState.practice_number} disabled={isReadOnly} onChange={(event) => updateField('practice_number', event.target.value)} />
           </EditableField>
           <EditableField label="Main email" isEditing={showEditableFields} value={formState.main_email}>
             <input type="email" value={formState.main_email} disabled={isReadOnly} onChange={(event) => updateField('main_email', event.target.value)} />

@@ -638,6 +638,17 @@
   font-weight: 500;
 }
 
+.external-patient-link-lines span {
+  display: grid;
+  gap: 2px;
+}
+
+.external-patient-link-lines small {
+  color: var(--patient-link-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
 .external-patient-link-lines strong,
 .external-patient-link-totals strong {
   white-space: nowrap;

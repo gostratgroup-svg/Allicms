@@ -335,6 +335,17 @@
     ],
     "area": "Patients"
   },
+  "54": {
+    "title": "You can now include practice number, ICD-10 and medical aid details on invoices",
+    "description": "Invoices keep the usual AlliDesk layout and now show the practice number, ICD-10 codes, medical aid details when the patient has them, and the banking details that apply.",
+    "steps": [
+      "Open Practice Setup, then Practice Profile, and save the practice number.",
+      "Open Billing to save the payment reference instruction and invoice note.",
+      "Open Therapists & Team if a therapist uses their own practice number or bank account.",
+      "When you wrap up a session, add the ICD-10 codes, then confirm the invoice."
+    ],
+    "area": "Finance"
+  },
   "56": {
     "title": "You can now ask AlliDesk for help with a short ticket",
     "description": "Practice staff can send a short ticket from How it works. The AlliDesk team replies in the same place, and you can see whether the ticket is open, in progress, or resolved.",

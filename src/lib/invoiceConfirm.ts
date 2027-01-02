@@ -1,4 +1,5 @@
 import type { Database, Json } from './database.types'
+import { validateIcd10Codes } from './icd10.ts'
 
 type InvoiceRow = Database['public']['Tables']['invoices']['Row']
 type InvoiceLineRow = Database['public']['Tables']['invoice_lines']['Row']
@@ -139,6 +140,8 @@ export function validateInvoiceLineDraft(draft: InvoiceLineDraft) {
   if (taxRate < 0 || taxRate > 100) return 'Tax rate must be between 0 and 100.'
   if (order <= 0) return 'Line order must be greater than zero.'
   if (discount > quantity * unitPrice + adjustment) return 'Discount cannot be larger than the line amount.'
+  const icd10Error = validateIcd10Codes(draft.icd10_code)
+  if (icd10Error) return icd10Error
   return ''
 }
 

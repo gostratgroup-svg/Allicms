@@ -709,22 +709,23 @@ export function InvoiceBrandPreview({ displayName, logoUrl, primary, secondary =
           <div className="practice-brand-invoice-heading"><strong>INVOICE</strong><span>INV-000124</span><small>20 October 2026</small></div>
         </header>
         <div className="practice-brand-invoice-parties">
-          <div><span>Practice details</span><strong>{displayName}</strong>{practiceDetails.filter(Boolean).map((detail) => <small key={detail}>{detail}</small>)}</div>
-          <div><span>To</span><strong>Preview Patient</strong><small>24 Client Avenue, Johannesburg</small><small>patient@example.co.za</small></div>
+          <div><span>Practice details</span><strong>{displayName}</strong>{practiceDetails.filter(Boolean).map((detail) => <small key={detail}>{detail}</small>)}<small>Jane Smith</small><small>Occupational Therapist</small><small>Practice number: 0123456</small></div>
+          <div><span>Invoice to</span><strong>Preview Patient</strong><small>24 Client Avenue, Johannesburg</small><small>patient@example.co.za</small></div>
+          <div><span>Patient</span><strong>Preview Patient</strong><small>DOB: 12 Apr 2018</small></div>
         </div>
         <div className="practice-brand-invoice-total" style={{ background: accent }}><span>Total due</span><strong>{expanded ? 'R1,300.00' : 'R850.00'}</strong></div>
       </section>
       <div className="practice-brand-invoice-table">
         <div className="practice-brand-invoice-table-head" style={{ color: primary }}><span>Item description</span><span>Unit price</span><span>Qty</span><span>Total</span></div>
-        <div className="practice-brand-invoice-table-row"><span><strong>Physiotherapy session</strong><small>20 Oct 2026 · PT001</small></span><span>R850.00</span><span>1</span><strong>R850.00</strong></div>
-        {expanded && <div className="practice-brand-invoice-table-row"><span><strong>Initial assessment</strong><small>20 Oct 2026 · PT002</small></span><span>R450.00</span><span>1</span><strong>R450.00</strong></div>}
+        <div className="practice-brand-invoice-table-row"><span><strong>Physiotherapy session</strong><small>20 Oct 2026 · Z50.1 (PT001)</small></span><span>R850.00</span><span>1</span><strong>R850.00</strong></div>
+        {expanded && <div className="practice-brand-invoice-table-row"><span><strong>Initial assessment</strong><small>20 Oct 2026 · Z50.1 (PT002)</small></span><span>R450.00</span><span>1</span><strong>R450.00</strong></div>}
       </div>
       <div className="practice-brand-invoice-summary">
-        <div><span>Payment details</span>{bankDetails.map((detail, index) => index === 0 ? <strong key={detail}>{detail}</strong> : <small key={detail}>{detail}</small>)}<small>Reference: INV-000124</small></div>
-        <dl><div><dt>Subtotal</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div><div><dt>Tax</dt><dd>R0.00</dd></div><div><dt>Total due</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div></dl>
+        <div><span>Payment details</span>{bankDetails.map((detail, index) => index === 0 ? <strong key={detail}>{detail}</strong> : <small key={detail}>{detail}</small>)}<small>Use your SURNAME as reference</small></div>
+        <dl><div><dt>Subtotal</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div><div><dt>Tax</dt><dd>R0.00</dd></div><div><dt>Outstanding balance</dt><dd>{expanded ? 'R1,300.00' : 'R850.00'}</dd></div></dl>
       </div>
       <footer>
-        <div className="practice-brand-invoice-terms"><strong>Terms &amp; notes</strong><span>Payment is due within 7 days. Please use the invoice number as your payment reference.</span></div>
+        <div className="practice-brand-invoice-terms"><strong>Terms &amp; notes</strong><span>Payment is due within 7 days. Use your SURNAME as reference.</span></div>
         <div className="practice-brand-invoice-supported" aria-label="This practice is supported by AlliDesk."><span>This practice is supported by</span><img src="/assets/Allidesk_Blue_Logo%20copy.png" alt="AlliDesk" /><span aria-hidden="true">.</span></div>
       </footer>
     </article>

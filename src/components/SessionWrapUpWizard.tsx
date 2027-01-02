@@ -35,6 +35,7 @@ import {
   type WrapUpStep,
 } from '../lib/sessionWrapUp'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { formatIcd10Codes, parseIcd10Codes, validateIcd10Codes } from '../lib/icd10'
 
 type SessionRow = Database['public']['Tables']['sessions']['Row']
 type BookingRow = Database['public']['Tables']['bookings']['Row']
@@ -65,10 +66,12 @@ export type SessionWrapUpPreview = {
     id: string
     procedure_name: string
     procedure_code: string | null
+    icd10_code?: string | null
     quantity: number
     unit_price: number
     line_total: number
   }>
+  previousIcd10Codes?: string[]
   invoiceTotal: number
   processNote?: string
   startStep?: WrapUpStep
@@ -96,6 +99,7 @@ type LineEdit = {
   id: string
   quantity: string
   unitPrice: string
+  icd10Code: string
 }
 
 function formatLabel(value: string) {
@@ -151,7 +155,13 @@ export function SessionWrapUpWizard({
   const [actualEndAt, setActualEndAt] = useState('2027-01-01T15:00')
   const [attendanceOutcome, setAttendanceOutcome] = useState('attended')
   const [sessionOutcome, setSessionOutcome] = useState('completed_as_planned')
-  const [lineEdits, setLineEdits] = useState<LineEdit[]>([])
+  const [lineEdits, setLineEdits] = useState<LineEdit[]>(() => (preview?.invoiceLines ?? []).map((line) => ({
+    id: line.id,
+    quantity: String(line.quantity),
+    unitPrice: String(line.unit_price),
+    icd10Code: line.icd10_code ?? '',
+  })))
+  const [previousIcd10Codes, setPreviousIcd10Codes] = useState<string[]>(preview?.previousIcd10Codes ?? [])
   const [processNote, setProcessNote] = useState(preview?.processNote ?? '')
   const [processNoteLocked, setProcessNoteLocked] = useState(false)
   const [feedbackDirty, setFeedbackDirty] = useState(false)
@@ -187,6 +197,7 @@ export function SessionWrapUpWizard({
     id: line.id,
     procedure_name: line.procedure_name,
     procedure_code: line.procedure_code,
+    icd10_code: line.icd10_code,
     quantity: Number(line.quantity),
     unit_price: Number(line.unit_price),
     line_total: Number(line.line_total),
@@ -227,7 +238,12 @@ export function SessionWrapUpWizard({
       id: line.id,
       quantity: String(line.quantity),
       unitPrice: String(line.unit_price),
+      icd10Code: line.icd10_code ?? '',
     })))
+    if (detail.invoice.patient_id && supabase) {
+      const recent = await supabase.rpc('patient_recent_icd10_codes', { target_patient_id: detail.invoice.patient_id })
+      if (!recent.error && Array.isArray(recent.data)) setPreviousIcd10Codes(recent.data.filter(Boolean))
+    }
     if (isInvoiceConfirmed(detail.invoice.invoice_status) || Boolean(detail.invoice.issued_at)) setInvoiceConfirmed(true)
     const delivery = detail.invoice.metadata && typeof detail.invoice.metadata === 'object' && !Array.isArray(detail.invoice.metadata)
       ? detail.invoice.metadata.delivery
@@ -425,10 +441,21 @@ export function SessionWrapUpWizard({
   }
 
   const saveLineEdits = async () => {
-    if (previewMode || !invoiceEditable || !invoiceDetail || !supabase || !activeTenant?.id) return
+    if (previewMode || !invoiceDetail || !supabase || !activeTenant?.id) return
     for (const edit of lineEdits) {
       const existing = invoiceDetail.lines.find((line) => line.id === edit.id)
       if (!existing) continue
+      const icd10Error = validateIcd10Codes(edit.icd10Code)
+      if (icd10Error) throw new Error(icd10Error)
+      const normalizedIcd10 = formatIcd10Codes(parseIcd10Codes(edit.icd10Code))
+      if ((existing.icd10_code ?? '') !== normalizedIcd10) {
+        const icdResult = await supabase.rpc('save_wrap_up_line_icd10', {
+          target_line_id: edit.id,
+          icd10_codes_input: normalizedIcd10,
+        })
+        if (icdResult.error) throw new Error(icdResult.error.message)
+      }
+      if (!invoiceEditable) continue
       const quantity = Number(edit.quantity)
       const unitPrice = Number(edit.unitPrice)
       if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Quantity must be greater than zero.')
@@ -794,7 +821,8 @@ export function SessionWrapUpWizard({
                     <thead>
                       <tr>
                         <th>Service</th>
-                        <th>Code</th>
+                        <th>Tariff</th>
+                        <th>ICD-10</th>
                         <th>Qty</th>
                         <th>Price</th>
                         <th>Total</th>
@@ -807,6 +835,18 @@ export function SessionWrapUpWizard({
                           <tr key={line.id}>
                             <td>{line.procedure_name}</td>
                             <td>{line.procedure_code || '—'}</td>
+                            <td>
+                              {!invoiceConfirmed && edit ? (
+                                <input
+                                  className="session-wrapup-icd10"
+                                  aria-label={`ICD-10 codes for ${line.procedure_name}`}
+                                  value={edit.icd10Code}
+                                  disabled={saving}
+                                  placeholder="Z50.1"
+                                  onChange={(event) => setLineEdits((current) => current.map((item) => item.id === line.id ? { ...item, icd10Code: event.target.value } : item))}
+                                />
+                              ) : (line.icd10_code || '—')}
+                            </td>
                             <td>
                               {invoiceEditable && edit ? (
                                 <input className="session-wrapup-line" value={edit.quantity} disabled={saving} onChange={(event) => setLineEdits((current) => current.map((item) => item.id === line.id ? { ...item, quantity: event.target.value } : item))} />
@@ -824,6 +864,23 @@ export function SessionWrapUpWizard({
                     </tbody>
                   </table>
                   {!invoiceLines.length && <p>No invoice lines yet. Confirming will create the draft from the delivered services.</p>}
+                  {!invoiceConfirmed && previousIcd10Codes.length > 0 && (
+                    <div className="session-wrapup-icd10-reuse">
+                      <span>Reuse a previous ICD-10 code</span>
+                      <div>
+                        {previousIcd10Codes.map((code) => (
+                          <button
+                            type="button"
+                            key={code}
+                            disabled={saving}
+                            onClick={() => setLineEdits((current) => current.map((item, index) => index === 0 || !item.icd10Code ? { ...item, icd10Code: formatIcd10Codes([...parseIcd10Codes(item.icd10Code), code]) } : item))}
+                          >
+                            {code}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="session-wrapup-total"><span>Total</span><span>{formatMoney(invoiceTotal)}</span></div>
                   <p className="session-wrapup-destination">{destination}</p>
                   {billingIncomplete && !invoiceConfirmed && (

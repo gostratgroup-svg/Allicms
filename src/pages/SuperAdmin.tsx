@@ -11,6 +11,7 @@ import {
   listSuperAdminTenants,
   PENDING_QUEUE_EXPLANATION,
   planOptions,
+  practiceListSetupIncomplete,
   setupReadyCount,
   tenantStatusOptions,
   type SuperAdminTenantSummary,
@@ -26,12 +27,15 @@ function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger
   return 'neutral'
 }
 
-function practiceHealth(tenant: SuperAdminTenantSummary): { label: string; tone: 'success' | 'warning' | 'danger' } {
+function practiceHealth(tenant: SuperAdminTenantSummary, onboardingStatus?: string): { label: string; tone: 'success' | 'warning' | 'danger' } {
   if (tenant.failed_queue_count > 0) {
     return { label: `${tenant.failed_queue_count} failed`, tone: 'danger' }
   }
   if (tenant.pending_queue_count > 0) {
     return { label: `${tenant.pending_queue_count} pending`, tone: 'warning' }
+  }
+  if (practiceListSetupIncomplete(onboardingStatus)) {
+    return { label: onboardingStatus === 'invited' ? 'Invite not started' : 'Setup incomplete', tone: 'warning' }
   }
   const readyCount = setupReadyCount(tenant)
   if (readyCount < 3) {
@@ -147,7 +151,7 @@ export function SuperAdminPage() {
               <span title={PENDING_QUEUE_EXPLANATION}>Health</span>
             </div>
             {filteredTenants.map((tenant) => {
-              const health = practiceHealth(tenant)
+              const health = practiceHealth(tenant, onboardingByTenant[tenant.tenant_id])
               return (
                 <Link className="super-admin-practice-row" to={`/super-admin/tenants/${tenant.tenant_id}`} key={tenant.tenant_id} role="row">
                   <div>

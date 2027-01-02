@@ -3,12 +3,16 @@ import { Card, StatusBadge } from '../components/ui'
 import { AppShell, MainContent, Topbar } from '../layout/AppShell'
 import {
   buildSuperAdminHealthPractices,
+  formatWhen,
   PENDING_QUEUE_EXPLANATION,
   setupReadyCount,
   STUCK_PENDING_HOURS,
   type SuperAdminQueueSignal,
+  type SuperAdminTenantDetail,
   type SuperAdminTenantSummary,
 } from '../lib/superAdmin'
+import { onboardingStatusLabel } from '../lib/onboardingClient'
+import { SetupHealthPanel } from './SuperAdminTenant'
 
 const previewTenants: SuperAdminTenantSummary[] = [
   {
@@ -81,6 +85,85 @@ const previewSignals: SuperAdminQueueSignal[] = [
   { tenant_id: 'tenant-north', failed_count: 1, stuck_count: 0 },
 ]
 
+function previewTenantDetail(kind: 'fresh' | 'partial'): SuperAdminTenantDetail {
+  const fresh = kind === 'fresh'
+  return {
+    tenant: {
+      id: fresh ? 'tenant-fresh' : 'tenant-partial',
+      practice_name: fresh ? 'Willow Tree Therapy' : 'Harbour Kids Therapy',
+      trading_name: fresh ? 'Willow Tree Therapy' : 'Harbour Kids',
+      tenant_code: fresh ? 'willow-tree-therapy' : 'harbour-kids-therapy',
+      primary_contact_name: fresh ? 'Amina Patel' : 'Lebo Mokoena',
+      primary_contact_email: fresh ? 'amina@willow-tree.example' : 'lebo@harbour-kids.example',
+      primary_contact_phone: null,
+      country: 'South Africa',
+      time_zone: 'Africa/Johannesburg',
+      tenant_status: 'trial',
+      created_at: '2027-01-02T07:00:00.000Z',
+    },
+    subscription: {
+      subscription_status: 'trial',
+      billing_cycle: 'monthly',
+      trial_started_at: '2027-01-02T07:00:00.000Z',
+      trial_ends_at: '2027-02-01T07:00:00.000Z',
+      next_billing_date: '2027-02-01',
+      plan_code: 'starter',
+      plan_name: 'Starter',
+    },
+    practice_profile: {
+      id: fresh ? 'profile-fresh' : 'profile-partial',
+      legal_name: fresh ? 'Willow Tree Therapy' : 'Harbour Kids Therapy',
+      trading_name: fresh ? 'Willow Tree Therapy' : 'Harbour Kids',
+      main_email: fresh ? 'amina@willow-tree.example' : 'hello@harbour-kids.example',
+      main_phone: fresh ? null : '021 555 0148',
+      website: null,
+      default_time_zone: 'Africa/Johannesburg',
+      default_country: 'South Africa',
+      default_currency: 'ZAR',
+      profile_status: fresh ? 'draft' : 'active',
+    },
+    billing_settings: {
+      id: fresh ? 'billing-fresh' : 'billing-partial',
+      invoice_prefix: 'INV',
+      statement_prefix: 'ST',
+      payment_terms_days: 7,
+      billing_cycle: 'per_invoice',
+      statement_schedule: 'monthly',
+      monthly_statement_day: 27,
+      has_default_bank_account: !fresh,
+      vat_configured_at: null,
+    },
+    setup: {
+      has_practice_email: true,
+      has_price_list: false,
+      has_billing_settings: true,
+      has_main_location: true,
+      has_price_list_items: false,
+      main_location_has_address: !fresh,
+    },
+    onboarding: {
+      onboarding_status: fresh ? 'invited' : 'details_done',
+      admin_email: fresh ? 'amina@willow-tree.example' : 'lebo@harbour-kids.example',
+      invited_at: '2027-01-02T07:00:00.000Z',
+      details_completed_at: fresh ? null : '2027-01-02T08:15:00.000Z',
+      banking_saved_at: fresh ? null : '2027-01-02T09:00:00.000Z',
+      vat_saved_at: null,
+      prices_ready_at: null,
+      setup_completed_at: null,
+    },
+    health: {
+      staff_active_count: fresh ? 0 : 1,
+      staff_total_count: fresh ? 0 : 1,
+      active_patients_count: 0,
+      bookings_count: 0,
+      pending_queue_count: 0,
+      failed_queue_count: 0,
+    },
+    staff: [],
+    audit_logs: [],
+  }
+}
+
 function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'danger' | 'info' {
   if (status === 'active') return 'success'
   if (status === 'trial') return 'info'
@@ -105,7 +188,9 @@ function practiceHealth(tenant: SuperAdminTenantSummary): { label: string; tone:
 
 export function SuperAdminPreviewPage() {
   const params = new URLSearchParams(window.location.search)
-  const view = params.get('view') === 'health' ? 'health' : 'practices'
+  const requestedView = params.get('view')
+  const view = requestedView === 'health' || requestedView === 'fresh' || requestedView === 'partial' ? requestedView : 'practices'
+  const previewDetail = view === 'fresh' || view === 'partial' ? previewTenantDetail(view) : null
   const practices = buildSuperAdminHealthPractices(previewTenants, previewSignals)
   const issues = practices.flatMap((practice) => practice.issues)
   const counts = {
@@ -122,12 +207,36 @@ export function SuperAdminPreviewPage() {
         <nav className="main-nav platform-nav" aria-label="Super Admin preview">
           <Link to="/super-admin-preview">Practices</Link>
           <Link to="/super-admin-preview?view=health">Health</Link>
+          <Link to="/super-admin-preview?view=fresh">Fresh practice</Link>
+          <Link to="/super-admin-preview?view=partial">Partly set up</Link>
         </nav>
       )}
       topbar={<Topbar title="Super Admin" />}
     >
       <MainContent>
-        {view === 'practices' ? (
+        {previewDetail ? (
+          <div className="super-admin-console">
+            <header className="super-admin-page-header">
+              <div>
+                <p>Practice support</p>
+                <h2>{previewDetail.tenant.practice_name}</h2>
+                <span>{previewDetail.practice_profile?.trading_name || previewDetail.tenant.tenant_code} · {previewDetail.tenant.time_zone}</span>
+              </div>
+              <StatusBadge tone="info">{previewDetail.tenant.tenant_status}</StatusBadge>
+              <StatusBadge tone="warning">{onboardingStatusLabel(previewDetail.onboarding?.onboarding_status)}</StatusBadge>
+              {previewDetail.onboarding?.onboarding_status === 'invited' && (
+                <span>Invite sent {formatWhen(previewDetail.onboarding.invited_at)}</span>
+              )}
+            </header>
+            <SetupHealthPanel
+              detail={previewDetail}
+              onboarding={previewDetail.onboarding ? { tenant_id: previewDetail.tenant.id, ...previewDetail.onboarding } : null}
+              resending={false}
+              onResend={() => undefined}
+              onUpdated={async () => undefined}
+            />
+          </div>
+        ) : view === 'practices' ? (
           <div className="super-admin-console">
             <header className="super-admin-page-header">
               <div>
