@@ -1,4 +1,5 @@
 import type { Database } from './database.types.ts'
+import { formatClockTime } from './formatTime.ts'
 
 type PatientNameFields = Pick<Database['public']['Tables']['patients']['Row'], 'first_name' | 'last_name' | 'preferred_name'>
 type InvoiceLike = Pick<
@@ -36,16 +37,7 @@ export function formatDateInTimeZone(date: Date, timeZone?: string | null) {
 }
 
 export function formatTimeInTimeZone(dateValue: string | null | undefined, timeZone?: string | null) {
-  if (!dateValue) return 'No time'
-  try {
-    return new Date(dateValue).toLocaleTimeString('en-ZA', {
-      timeZone: getPracticeTimeZone(timeZone),
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  } catch {
-    return new Date(dateValue).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })
-  }
+  return formatClockTime(dateValue, getPracticeTimeZone(timeZone))
 }
 
 export function formatDisplayDate(dateKey: string, timeZone?: string | null) {

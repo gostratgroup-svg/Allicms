@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card } from './ui'
 import { formatFormAnswer, type PatientFormSubmission } from '../lib/practiceForms'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { formatClockDateTime } from '../lib/formatTime'
 
 export function PatientFormAnswersCard({
   patientId,
@@ -49,7 +50,7 @@ export function PatientFormAnswersCard({
             <article className="patient-form-submission" key={submission.id}>
               <span>
                 Version {submission.form_version_number} · {submission.captured_by === 'staff' ? `Captured by staff${submission.captured_by_name ? ` (${submission.captured_by_name})` : ''}` : 'Captured by patient'}
-                {submission.completed_at ? ` · ${new Date(submission.completed_at).toLocaleString()}` : ''}
+                {submission.completed_at ? ` · ${formatClockDateTime(submission.completed_at)}` : ''}
               </span>
               {submission.answers.map((answer) => (
                 <div key={`${submission.id}-${answer.question_key}`}>

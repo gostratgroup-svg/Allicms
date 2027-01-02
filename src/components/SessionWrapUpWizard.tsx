@@ -784,8 +784,8 @@ export function SessionWrapUpWizard({
                   </button>
                   {detailsOpen && (
                     <div className="session-wrapup-details">
-                      <label><span>Actual start</span><input type="datetime-local" value={actualStartAt} disabled={saving || invoiceConfirmed} onChange={(event) => setActualStartAt(event.target.value)} /></label>
-                      <label><span>Actual end</span><input type="datetime-local" value={actualEndAt} disabled={saving || invoiceConfirmed} onChange={(event) => setActualEndAt(event.target.value)} /></label>
+                      <label><span>Actual start</span><input type="datetime-local" lang="en-GB" value={actualStartAt} disabled={saving || invoiceConfirmed} onChange={(event) => setActualStartAt(event.target.value)} /></label>
+                      <label><span>Actual end</span><input type="datetime-local" lang="en-GB" value={actualEndAt} disabled={saving || invoiceConfirmed} onChange={(event) => setActualEndAt(event.target.value)} /></label>
                       <label><span>Attendance</span><select value={attendanceOutcome} disabled={saving || invoiceConfirmed} onChange={(event) => setAttendanceOutcome(event.target.value)}>{attendanceOutcomes.map((outcome) => <option value={outcome} key={outcome}>{formatLabel(outcome)}</option>)}</select></label>
                       <label><span>Outcome</span><select value={sessionOutcome} disabled={saving || invoiceConfirmed} onChange={(event) => setSessionOutcome(event.target.value)}>{sessionOutcomes.map((outcome) => <option value={outcome} key={outcome}>{formatLabel(outcome)}</option>)}</select></label>
                     </div>

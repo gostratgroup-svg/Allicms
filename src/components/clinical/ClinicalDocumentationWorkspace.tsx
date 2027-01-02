@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { EmptyState } from '../UiState'
 import { Button, Card, SearchBar, StatusBadge } from '../ui'
 import type { Json } from '../../lib/database.types'
+import { formatClockDateTime } from '../../lib/formatTime'
 
 export type ClinicalDocumentationPatient = {
   id: string
@@ -699,8 +700,8 @@ function renderFieldControl(
     return <input type="number" value={value} disabled={readOnly} placeholder={field.placeholder ?? ''} onChange={(event) => setValue(event.target.value)} />
   }
   if (field.field_type === 'date') return <input type="date" value={value} disabled={readOnly} onChange={(event) => setValue(event.target.value)} />
-  if (field.field_type === 'time') return <input type="time" value={value} disabled={readOnly} onChange={(event) => setValue(event.target.value)} />
-  if (field.field_type === 'datetime') return <input type="datetime-local" value={value} disabled={readOnly} onChange={(event) => setValue(event.target.value)} />
+  if (field.field_type === 'time') return <input type="time" lang="en-GB" value={value} disabled={readOnly} onChange={(event) => setValue(event.target.value)} />
+  if (field.field_type === 'datetime') return <input type="datetime-local" lang="en-GB" value={value} disabled={readOnly} onChange={(event) => setValue(event.target.value)} />
   if (field.field_type === 'boolean') {
     return (
       <label className="clinical-field-checkbox">
@@ -917,9 +918,7 @@ function formatLabel(value: string | null | undefined) {
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) return 'No date'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+  return formatClockDateTime(value, undefined, value)
 }
 
 function isRecord(value: Json): value is Record<string, Json> {

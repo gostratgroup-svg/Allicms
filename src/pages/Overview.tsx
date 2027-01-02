@@ -23,6 +23,7 @@ import {
   sortUnpaidInvoices,
 } from '../lib/overview'
 import { beginOverviewRefresh, endOverviewRefresh, OVERVIEW_REFRESH_EVENT } from '../lib/overviewRefresh'
+import { overviewBookingCalendarHref } from '../lib/formatTime'
 import { getDisplayedSessionStatus } from '../lib/sessionStatus'
 import { useNow } from '../lib/useNow'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -347,7 +348,7 @@ export function OverviewPage() {
                   now,
                   timeZone,
                 })
-                const bookingHref = `/bookings?booking=${booking.id}&date=${bookingDate}`
+                const bookingHref = overviewBookingCalendarHref(booking.id, bookingDate)
                 const openBooking = () => {
                   if (canViewBookings) navigate(bookingHref)
                 }
@@ -359,7 +360,7 @@ export function OverviewPage() {
                     key={booking.id}
                     role={canViewBookings ? 'link' : undefined}
                     tabIndex={canViewBookings ? 0 : undefined}
-                    aria-label={canViewBookings ? `Open booking for ${formatPatientPreferredName(patient)}` : undefined}
+                    aria-label={canViewBookings ? `Show ${formatPatientPreferredName(patient)} on the week calendar` : undefined}
                     onClick={(event) => {
                       if (!canViewBookings) return
                       if ((event.target as HTMLElement).closest('a, button')) return
