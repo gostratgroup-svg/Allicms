@@ -53,6 +53,7 @@
 }
 
 .external-patient-link-shell {
+  position: relative;
   width: min(1040px, 100%);
   margin: 0 auto;
 }
@@ -176,14 +177,36 @@
   gap: var(--space-2);
 }
 
-.external-patient-link-alert {
-  margin: var(--space-4) 0 0;
+.external-patient-link-alert,
+.external-patient-link-toast {
+  position: fixed;
+  top: var(--space-4);
+  left: 50%;
+  z-index: 20;
+  width: min(520px, calc(100% - 32px));
+  margin: 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-lg);
+  font-weight: 600;
+}
+
+.external-patient-link-alert {
   background: var(--patient-link-surface);
   color: var(--patient-link-text);
   border: 1px solid var(--patient-link-border);
-  font-weight: 500;
+}
+
+.external-patient-link-inline-status {
+  margin: var(--space-3) 0 0;
+  color: var(--patient-link-muted);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.external-patient-link-skeleton {
+  min-height: 148px;
 }
 
 .external-patient-link-card {
@@ -792,13 +815,9 @@
 }
 
 .external-patient-link-toast {
-  margin: var(--space-4) 0 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--patient-link-accent) 18%, #ffffff);
   color: var(--patient-link-text);
   border: 1px solid color-mix(in srgb, var(--patient-link-accent) 40%, #ffffff);
-  font-weight: 600;
 }
 
 .external-patient-link-flow {

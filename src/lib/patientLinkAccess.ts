@@ -27,6 +27,39 @@ export function patientLinkOnboardingOutstanding(intake: {
   return Boolean(intake.requires_forms && (intake.forms?.length ?? 0) > 0)
 }
 
+export function patientLinkIntakeReady(intake: { ok?: boolean } | null | undefined) {
+  return Boolean(intake && intake.ok !== false)
+}
+
+export function patientLinkShouldRedirectToOnboarding(options: {
+  portalActive: boolean
+  intake: {
+    ok?: boolean
+    requires_intake?: boolean
+    requires_forms?: boolean
+    forms?: unknown[] | null
+  } | null | undefined
+  previewOnboardingOutstanding?: boolean
+}) {
+  if (!options.portalActive) return false
+  if (typeof options.previewOnboardingOutstanding === 'boolean') {
+    return options.previewOnboardingOutstanding
+  }
+  if (!patientLinkIntakeReady(options.intake)) return false
+  return patientLinkOnboardingOutstanding(options.intake)
+}
+
+const MAX_TIMEOUT_MS = 2_147_483_647
+
+export function patientLinkSessionExpiryDelayMs(expiresAt?: string | null, now = Date.now()) {
+  if (!expiresAt) return null
+  const expires = new Date(expiresAt).getTime()
+  if (!Number.isFinite(expires)) return null
+  const delay = expires - now
+  if (delay <= 0) return 0
+  return Math.min(delay, MAX_TIMEOUT_MS)
+}
+
 export function capitalizeDisplayName(value?: string | null) {
   return (value ?? '')
     .trim()
