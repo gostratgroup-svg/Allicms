@@ -39,6 +39,16 @@
   margin-top: var(--space-1);
 }
 
+.setup-branding-preview .practice-brand-template-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .setup-branding-preview .practice-brand-template-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .onboarding-card h1,
 .onboarding-card h2 {
   color: var(--indigo);
@@ -88,7 +98,7 @@
   accent-color: var(--coral);
 }
 
-.onboarding-card button:not(.password-input-toggle):not(.setup-step-chip):not(.setup-choice-card):not(.setup-text-link):not(.setup-secondary-button),
+.onboarding-card button:not(.password-input-toggle):not(.setup-step-chip):not(.setup-choice-card):not(.setup-text-link):not(.setup-secondary-button):not(.practice-brand-preview-expand):not(.practice-brand-email-cta):not(.close-button),
 .onboarding-inline button:not(.password-input-toggle) {
   justify-self: start;
   border: 0;
@@ -127,6 +137,34 @@
 .onboarding-inline .password-input-toggle:focus-visible {
   background: transparent;
   color: var(--ink);
+}
+
+.onboarding-sections {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.onboarding-section {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: #fbf9ff;
+}
+
+.onboarding-section h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.onboarding-span-2 {
+  grid-column: 1 / -1;
+}
+
+.onboarding-field-error {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
 }
 
 .onboarding-error { color: #9b2c2c; }
@@ -314,6 +352,8 @@
 
 @media (max-width: 720px) {
   .onboarding-grid { grid-template-columns: 1fr; }
+  .onboarding-span-2 { grid-column: auto; }
+  .setup-card-branding { width: 100%; }
   .setup-branding-colours { grid-template-columns: 1fr; }
   .setup-choice-grid,
   .setup-service-form { grid-template-columns: 1fr; }
