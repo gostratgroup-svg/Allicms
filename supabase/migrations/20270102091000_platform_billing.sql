@@ -1,6 +1,6 @@
 -- AlliDesk platform billing: simplified plans and monthly AlliDesk invoices.
 -- File only. Do not apply this migration to a live Supabase project until approved.
--- Apply after 20270102071000.
+-- Apply after 20270102090000.
 --
 -- This is AlliDesk's own subscription billing to practices.
 -- It does not change practice patient invoices, payments, or statements.
