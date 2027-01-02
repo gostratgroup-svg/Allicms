@@ -303,6 +303,7 @@ export function AppRoutes() {
           key={route.path}
         />
       ))}
+      <Route path="/more" element={<Navigate to="/overview" replace />} />
       <Route path="*" element={<Navigate to="/overview" replace />} />
     </Routes>
   )
