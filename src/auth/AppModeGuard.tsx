@@ -5,6 +5,7 @@ import Login from '../pages/Login'
 import { PracticeSetupChecklist } from '../pages/PracticeSetupChecklist'
 import { onboardingClient } from '../lib/onboardingClient'
 import { useAuth } from './AuthContext'
+import { PracticeExperience } from '../mobile/PracticeExperience'
 
 export default function AppModeGuard() {
   const {
@@ -87,7 +88,7 @@ export default function AppModeGuard() {
     return <PracticeSetupGate />
   }
 
-  return <App />
+  return <PracticeExperience />
 }
 
 function PracticeSetupGate() {
@@ -114,7 +115,7 @@ function PracticeSetupGate() {
     return <PracticeSetupChecklist onFinished={() => setRequired(false)} />
   }
 
-  return <App />
+  return <PracticeExperience />
 }
 
 function IdentityLoading() {

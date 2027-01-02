@@ -22,6 +22,7 @@ import { PlatformBillingPreviewPage } from '../pages/PlatformBillingPreview'
 import { SuperAdminPreviewPage } from '../pages/SuperAdminPreview'
 import { SupportTicketsPreviewPage } from '../pages/SupportTicketsPreview'
 import { SharedResourcePage } from '../pages/SharedResource'
+import { MobilePreviewPage } from '../pages/MobilePreview'
 
 function AuthenticatedAppRoutes() {
   return (
@@ -41,6 +42,7 @@ function AuthenticatedAppRoutes() {
       {import.meta.env.DEV && <Route path="/super-admin-preview" element={<SuperAdminPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/platform-billing-preview" element={<PlatformBillingPreviewPage />} />}
       {import.meta.env.DEV && <Route path="/support-tickets-preview/*" element={<SupportTicketsPreviewPage />} />}
+      {import.meta.env.DEV && <Route path="/mobile-preview" element={<MobilePreviewPage />} />}
       <Route path="*" element={<AppModeGuard />} />
     </Routes>
   )
