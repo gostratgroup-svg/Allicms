@@ -26,6 +26,7 @@ import {
   patientLinkUrl,
   patientNeedsOnboarding,
   isPracticeFacingKind,
+  isSupportTicketKind,
   templateKeyForKind,
   type EmailKind,
 } from '../../../src/lib/notifications/templates.ts'
@@ -39,6 +40,9 @@ const NOTIFICATION_EVENT_TYPES = [
   'practice_onboarding_invited',
   'practice_staff_invited',
   'feedback_communication',
+  'support_ticket_created',
+  'support_ticket_replied',
+  'support_ticket_resolved',
   'platform_invoice_sent',
 ] as const
 
@@ -243,6 +247,13 @@ async function prepareEvent(supabase: SupabaseClient, event: OutboxEvent): Promi
   if (event.event_type === 'statement_available') return prepareStatement(supabase, event)
   if (event.event_type === 'feedback_communication') return prepareFeedbackCommunication(supabase, event)
   if (event.event_type === 'platform_invoice_sent') return preparePlatformInvoiceEmail(supabase, event)
+  if (
+    event.event_type === 'support_ticket_created'
+    || event.event_type === 'support_ticket_replied'
+    || event.event_type === 'support_ticket_resolved'
+  ) {
+    return prepareSupportTicketEmail(supabase, event)
+  }
   if (!event.booking_id) return 'skipped'
   return prepareBooking(supabase, {
     tenantId: event.tenant_id,
@@ -294,6 +305,50 @@ async function prepareJob(supabase: SupabaseClient, job: ScheduledJob): Promise<
 function payloadText(payload: Record<string, unknown>, key: string) {
   const value = payload[key]
   return typeof value === 'string' ? value : ''
+}
+
+async function prepareSupportTicketEmail(
+  supabase: SupabaseClient,
+  event: OutboxEvent,
+): Promise<'queued' | 'blocked' | 'skipped'> {
+  const payload = event.payload ?? {}
+  const kind = event.event_type as EmailKind
+  const recipientEmail = payloadText(payload, 'recipient_email').trim().toLowerCase()
+  const practiceName = payloadText(payload, 'practice_name') || 'A practice'
+  const rendered = renderBrandedEmail({
+    kind,
+    practiceName,
+    merge: {
+      contact_name: payloadText(payload, 'recipient_name') || 'there',
+      practice_name: practiceName,
+      ticket_number: payloadText(payload, 'ticket_number'),
+      topic_label: payloadText(payload, 'topic_label'),
+      kind_label: payloadText(payload, 'kind_label'),
+      urgency_label: payloadText(payload, 'urgency_label'),
+      staff_name: payloadText(payload, 'staff_name') || 'A staff member',
+      help_url: payloadText(payload, 'help_url'),
+    },
+  })
+
+  const missingRecipient = !recipientEmail.includes('@')
+  const status = missingRecipient ? 'cancelled' : 'ready'
+  const { error } = await supabase.from('communication_requests').insert({
+    tenant_id: event.tenant_id,
+    recipient_type: event.event_type === 'support_ticket_created' ? 'tenant_admin' : 'practice_user',
+    recipient_email: missingRecipient ? null : recipientEmail,
+    channel: 'email',
+    template_key: templateKeyForKind(kind),
+    template_version: 'email-v1',
+    approved_merge_fields: { ...rendered.merge, email_kind: kind, reply_to: '' },
+    subject: rendered.subject,
+    status,
+    delivery_status: status === 'ready' ? 'pending' : null,
+    last_error: missingRecipient ? 'missing_recipient_email' : null,
+    error_summary: missingRecipient ? 'missing_recipient_email' : null,
+    idempotency_key: `request:${kind}:${event.idempotency_key}`,
+  })
+  if (error && error.code !== '23505') throw new Error(error.message)
+  return missingRecipient ? 'skipped' : 'queued'
 }
 
 async function preparePracticeEmail(
@@ -1030,7 +1085,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
       request_id: request.id,
       template_key: templateKey,
       to,
-      from: fromHeader(kind === 'platform_invoice_available' ? 'AlliDesk' : practiceName),
+      from: fromHeader(kind === 'platform_invoice_available' || isSupportTicketKind(kind) ? 'AlliDesk' : practiceName),
       reply_to: merge.reply_to || null,
       subject: request.subject || rendered.subject,
       text: rendered.text,
@@ -1038,7 +1093,7 @@ async function deliverRequest(supabase: SupabaseClient, request: CommunicationRe
     }))
   } else {
     providerMessageId = await sendWithResend(resendApiKey, {
-      from: fromHeader(kind === 'platform_invoice_available' ? 'AlliDesk' : practiceName),
+      from: fromHeader(kind === 'platform_invoice_available' || isSupportTicketKind(kind) ? 'AlliDesk' : practiceName),
       to,
       replyTo: merge.reply_to || null,
       subject: request.subject || rendered.subject,

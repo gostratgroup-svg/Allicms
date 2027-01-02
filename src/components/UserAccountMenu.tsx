@@ -1,8 +1,11 @@
+import { Link } from 'react-router-dom'
+
 type UserAccountMenuProps = {
   displayName: string
   email?: string
   roleLabel: string
   workspaceName: string
+  helpHref?: string
   onLogout: () => void
 }
 
@@ -17,7 +20,7 @@ function getInitials(displayName: string, email?: string) {
   return source.slice(0, 2).toUpperCase()
 }
 
-export function UserAccountMenu({ displayName, email, roleLabel, workspaceName, onLogout }: UserAccountMenuProps) {
+export function UserAccountMenu({ displayName, email, roleLabel, workspaceName, helpHref, onLogout }: UserAccountMenuProps) {
   return (
     <details className="user-account-menu">
       <summary aria-label="Open account menu">
@@ -43,6 +46,12 @@ export function UserAccountMenu({ displayName, email, roleLabel, workspaceName, 
           <strong>{workspaceName}</strong>
           <small>{roleLabel}</small>
         </div>
+
+        {helpHref && (
+          <Link className="account-menu-help" to={helpHref} role="menuitem">
+            Ask AlliDesk
+          </Link>
+        )}
 
         <button type="button" className="account-menu-logout" onClick={onLogout}>
           Logout

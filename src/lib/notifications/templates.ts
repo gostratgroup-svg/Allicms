@@ -17,6 +17,9 @@ export const EMAIL_KINDS = [
   'practice_onboarding_reminder',
   'practice_staff_invite',
   'feedback_communication',
+  'support_ticket_created',
+  'support_ticket_replied',
+  'support_ticket_resolved',
   'platform_invoice_available',
 ] as const
 
@@ -26,8 +29,21 @@ export const PRACTICE_FACING_EMAIL_KINDS = [
   'practice_onboarding_invite',
   'practice_onboarding_reminder',
   'practice_staff_invite',
+  'support_ticket_created',
+  'support_ticket_replied',
+  'support_ticket_resolved',
   'platform_invoice_available',
 ] as const
+
+export const SUPPORT_TICKET_EMAIL_KINDS = [
+  'support_ticket_created',
+  'support_ticket_replied',
+  'support_ticket_resolved',
+] as const
+
+export function isSupportTicketKind(kind: EmailKind) {
+  return (SUPPORT_TICKET_EMAIL_KINDS as readonly string[]).includes(kind)
+}
 
 export function isPracticeFacingKind(kind: EmailKind) {
   return (PRACTICE_FACING_EMAIL_KINDS as readonly string[]).includes(kind)
@@ -56,6 +72,12 @@ export const VISIBLE_MERGE_KEYS = [
   'staff_role',
   'custom_subject',
   'custom_body',
+  'ticket_number',
+  'topic_label',
+  'kind_label',
+  'urgency_label',
+  'staff_name',
+  'help_url',
 ] as const
 
 export type VisibleMergeKey = (typeof VISIBLE_MERGE_KEYS)[number]
@@ -234,6 +256,48 @@ export const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateDefault> = {
       'The invoice PDF is attached. Pay by EFT and use the invoice number as the reference.',
     ].join('\n'),
   },
+  support_ticket_created: {
+    templateKey: 'support_ticket_created',
+    subject: 'New support ticket {{ticket_number}}',
+    automationTriggerKey: 'support_ticket_created',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      '{{staff_name}} at {{practice_name}} sent support ticket {{ticket_number}}.',
+      '',
+      'About: {{topic_label}}',
+      'Urgency: {{urgency_label}}',
+      '',
+      'Open the Super Admin tickets inbox to read the description and reply.',
+      '{{help_url}}',
+    ].join('\n'),
+  },
+  support_ticket_replied: {
+    templateKey: 'support_ticket_replied',
+    subject: 'AlliDesk replied to ticket {{ticket_number}}',
+    automationTriggerKey: 'support_ticket_replied',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      'The AlliDesk team replied to ticket {{ticket_number}} for {{practice_name}}.',
+      '',
+      'Open How it works, then Ask AlliDesk, to read the reply.',
+      '{{help_url}}',
+    ].join('\n'),
+  },
+  support_ticket_resolved: {
+    templateKey: 'support_ticket_resolved',
+    subject: 'Ticket {{ticket_number}} is resolved',
+    automationTriggerKey: 'support_ticket_resolved',
+    body: [
+      'Hello {{contact_name}},',
+      '',
+      'Ticket {{ticket_number}} for {{practice_name}} is now resolved.',
+      '',
+      'Open How it works, then Ask AlliDesk, if you still need help.',
+      '{{help_url}}',
+    ].join('\n'),
+  },
   patient_link_resent: {
     templateKey: 'patient_link_resent',
     subject: 'Your Patient Link',
@@ -277,6 +341,9 @@ export function templateKeyForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_reminder') return 'practice_onboarding_reminder'
   if (kind === 'practice_staff_invite') return 'practice_staff_invite'
   if (kind === 'feedback_communication') return 'feedback_communication'
+  if (kind === 'support_ticket_created') return 'support_ticket_created'
+  if (kind === 'support_ticket_replied') return 'support_ticket_replied'
+  if (kind === 'support_ticket_resolved') return 'support_ticket_resolved'
   if (kind === 'platform_invoice_available') return 'platform_invoice_available'
   return 'payment_due'
 }
@@ -307,6 +374,9 @@ export function headingForKind(kind: EmailKind) {
   if (kind === 'practice_onboarding_reminder') return 'Practice details reminder'
   if (kind === 'practice_staff_invite') return 'Practice invitation'
   if (kind === 'feedback_communication') return 'Message from your practice'
+  if (kind === 'support_ticket_created') return 'New support ticket'
+  if (kind === 'support_ticket_replied') return 'AlliDesk replied'
+  if (kind === 'support_ticket_resolved') return 'Ticket resolved'
   if (kind === 'platform_invoice_available') return 'AlliDesk invoice'
   return 'Appointment booked'
 }

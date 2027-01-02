@@ -13,6 +13,7 @@ export function SuperAdminRoutes() {
       <Route path="/super-admin" element={<SuperAdminPage />} />
       <Route path="/super-admin/users" element={<SuperAdminUsersPage />} />
       <Route path="/super-admin/tickets" element={<SuperAdminTicketsPage />} />
+      <Route path="/super-admin/tickets/:ticketId" element={<SuperAdminTicketsPage />} />
       <Route path="/super-admin/plans" element={<SuperAdminPlansPage />} />
       <Route path="/super-admin/billing" element={<SuperAdminBillingPage />} />
       <Route path="/super-admin/health" element={<SuperAdminHealthPage />} />

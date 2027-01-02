@@ -6,18 +6,21 @@ import { helpGuides, type HelpGuide } from '../help/guides'
 import { filterHelpGuides, groupHelpGuides } from '../help/searchGuides'
 import { formatWhatsNewDate, groupWhatsNewByDate, whatsNewStorageKey } from '../help/whatsNew'
 import { whatsNewFeed } from '../help/whatsNewFeed'
+import { HelpSupportPage } from './HelpSupport'
 
 export function HelpCentrePage() {
   const location = useLocation()
   const showWhatsNew = location.pathname === '/help/whats-new' || location.pathname.startsWith('/help/whats-new/')
+  const showSupport = location.pathname === '/help/support' || location.pathname.startsWith('/help/support/')
 
   return (
     <div className="help-centre">
       <nav className="help-centre-tabs" aria-label="Help centre">
         <NavLink to="/help" end className={({ isActive }) => (isActive ? 'active' : '')}>Guides</NavLink>
         <NavLink to="/help/whats-new" className={({ isActive }) => (isActive ? 'active' : '')}>What&apos;s new</NavLink>
+        <NavLink to="/help/support" className={({ isActive }) => (isActive || showSupport ? 'active' : '')}>Ask AlliDesk</NavLink>
       </nav>
-      {showWhatsNew ? <WhatsNewFeed /> : <HelpGuides />}
+      {showSupport ? <HelpSupportPage /> : showWhatsNew ? <WhatsNewFeed /> : <HelpGuides />}
     </div>
   )
 }
